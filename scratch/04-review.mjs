@@ -1,0 +1,12 @@
+import { launch, context, shot, settle, sql, BASE } from "./lib.mjs";
+const ALEX = "00000000-0000-4000-8000-00000000a1ec";
+sql(`UPDATE "user" SET "applicationStatus"='pending' WHERE id='${ALEX}';
+     UPDATE "hackerApplication" SET "submissionStatus"='submitted' WHERE "userId"='${ALEX}';`);
+const b = await launch();
+const ctx = await context(b, { user: "alex", phase: "registration-open" });
+const p = await ctx.newPage();
+await p.goto(BASE + "/apply/review"); await settle(p, 2500);
+await shot(p, "apply-review");
+await p.goto(BASE + "/apply"); await settle(p, 3000);
+await shot(p, "apply-submitted");
+await b.close();

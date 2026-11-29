@@ -58,6 +58,8 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
+  // THROWAWAY (writeup screenshots): node runtime so auth() can use the node-postgres driver.
+  runtime: "nodejs",
   matcher: [
     "/((?!static|favicon.ico|_next|.*\\..*|api|trpc|opengraph-image).*)",
     "/",

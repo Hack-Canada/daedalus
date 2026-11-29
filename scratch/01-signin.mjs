@@ -1,0 +1,15 @@
+import { launch, context, shot, settle, login, BASE } from "./lib.mjs";
+const b = await launch();
+let ctx = await context(b);
+let p = await ctx.newPage();
+await p.goto(BASE + "/sign-in"); await settle(p, 2500);
+await shot(p, "sign-in");
+await ctx.close();
+ctx = await context(b, { width: 390, height: 844, mobile: true });
+p = await ctx.newPage();
+await p.goto(BASE + "/sign-in"); await settle(p, 2500);
+await shot(p, "sign-in-mobile");
+await ctx.close();
+await login(b, "alex", "alex.rivera@example.com");
+await login(b, "org", "jordan.organizer@example.com");
+await b.close();

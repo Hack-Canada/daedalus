@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
@@ -97,6 +97,29 @@ export async function POST(
           },
           { status: 400 },
         );
+      }
+
+      if (item.maxPerUser !== null) {
+        const [{ bought }] = await tx
+          .select({ bought: count() })
+          .from(shopPurchases)
+          .where(
+            and(
+              eq(shopPurchases.userId, userId),
+              eq(shopPurchases.itemId, itemId),
+            ),
+          );
+
+        if (bought >= item.maxPerUser) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Limit reached: ${item.maxPerUser} per hacker`,
+              error: "Purchase limit reached",
+            },
+            { status: 400 },
+          );
+        }
       }
 
       const [balance] = await tx

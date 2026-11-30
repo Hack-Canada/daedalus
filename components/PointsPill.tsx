@@ -1,4 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Star } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -9,25 +13,47 @@ type Props = {
   className?: string;
 };
 
-export const PointsPill = ({ points, compact, className }: Props) => (
-  <Link
-    href="/points-history"
-    className={cn(
-      "flex items-center gap-2 rounded-xl border border-border bg-surface py-1.5 pr-4 pl-1.5 shadow-card transition-colors hover:border-black/15",
-      compact && "py-1 pr-3 pl-1",
-      className,
-    )}
-  >
-    <span className="grid size-7 place-items-center rounded-full bg-brandSoft text-brand">
-      <Star className="size-3.5" strokeWidth={2.25} />
-    </span>
-    <span className="flex flex-col leading-none">
-      {!compact && (
-        <span className="text-[10px] text-textMuted">Your points</span>
+// The dashboard layout doesn't re-render on client navigation, so the pill refetches the
+// balance on every route change to pick up redemptions, bets and organizer adjustments.
+export const PointsPill = ({ points: initial, compact, className }: Props) => {
+  const pathname = usePathname();
+  // A fetched balance only counts while the server value it was fetched over is still current.
+  const [fetched, setFetched] = useState<{ over: number; value: number }>();
+  const points = fetched?.over === initial ? fetched.value : initial;
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/points/me", { cache: "no-store", signal: ctrl.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (typeof data?.points === "number")
+          setFetched({ over: initial, value: data.points });
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch per route, not per render
+  }, [pathname]);
+
+  return (
+    <Link
+      href="/points-history"
+      className={cn(
+        "border-border bg-surface shadow-card flex items-center gap-2 rounded-xl border py-1.5 pr-4 pl-1.5 transition-colors hover:border-black/15",
+        compact && "py-1 pr-3 pl-1",
+        className,
       )}
-      <span className="text-sm font-bold text-textPrimary tabular-nums">
-        {points.toLocaleString()} pts
+    >
+      <span className="bg-brandSoft text-brand grid size-7 place-items-center rounded-full">
+        <Star className="size-3.5" strokeWidth={2.25} />
       </span>
-    </span>
-  </Link>
-);
+      <span className="flex flex-col leading-none">
+        {!compact && (
+          <span className="text-textMuted text-[10px]">Your points</span>
+        )}
+        <span className="text-textPrimary text-sm font-bold tabular-nums">
+          {points.toLocaleString()} pts
+        </span>
+      </span>
+    </Link>
+  );
+};

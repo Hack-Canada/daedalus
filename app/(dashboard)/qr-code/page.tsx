@@ -41,7 +41,7 @@ export default async function QRCodePage() {
           </p>
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
           <div className="relative mx-auto w-full max-w-[420px] overflow-hidden rounded-3xl bg-ink text-white shadow-float">
             <div className="absolute -top-20 -right-16 size-56 rounded-full bg-primary/50 blur-3xl" aria-hidden />
             <div className="absolute -bottom-24 -left-16 size-56 rounded-full bg-gold/25 blur-3xl" aria-hidden />

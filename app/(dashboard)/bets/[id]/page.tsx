@@ -108,7 +108,7 @@ export default async function MarketPage({
           ))}
         </div>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div className="space-y-4">
             <div className="border-border bg-surface shadow-card rounded-2xl border p-5">
               <div className="bg-backgroundMuted flex h-3 overflow-hidden rounded-full">

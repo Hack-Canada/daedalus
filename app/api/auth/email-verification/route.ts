@@ -33,12 +33,17 @@ export async function GET(request: NextRequest) {
   }
 }
 
+class VerificationError extends Error {}
+
 export async function POST(request: Request) {
   try {
     const { code, token } = await request.json();
 
     if (!code || !token) {
-      return NextResponse.json({ error: "Code and token are required" });
+      return NextResponse.json(
+        { error: "Code and token are required" },
+        { status: 400 },
+      );
     }
 
     // Use transaction for atomic operations
@@ -47,12 +52,12 @@ export async function POST(request: Request) {
       const verificationToken = await getVerificationTokenById(token, tx);
 
       if (!verificationToken) {
-        throw new Error("Invalid or expired token");
+        throw new VerificationError("Invalid or expired token");
       }
 
       // Verify the code
       if (verificationToken.code !== code) {
-        throw new Error("Invalid verification code");
+        throw new VerificationError("Invalid verification code");
       }
 
       // Update user's email verification status
@@ -70,6 +75,9 @@ export async function POST(request: Request) {
       { status: 200 },
     );
   } catch (error) {
+    if (error instanceof VerificationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("Error verifying email:", error);
     return NextResponse.json(
       { error: "Failed to verify email" },

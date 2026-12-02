@@ -99,7 +99,6 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
       const emailResult = await sendWelcomeEmail({
         name,
         email,
-        subject: "Verify your email address for Hack Canada",
         token: tokenId,
         verificationCode: code,
       });

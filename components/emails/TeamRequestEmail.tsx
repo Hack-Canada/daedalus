@@ -15,7 +15,6 @@ const TeamRequestEmail = ({
 }: Props) => (
   <EmailShell
     preview={`${requesterName} asked to join ${teamName}`}
-    scene="request"
     title={`${requesterName} wants in!`}
     action={{ href: reviewUrl, label: "Review the request" }}
     footnote={`You're getting this because you own ${teamName}.`}

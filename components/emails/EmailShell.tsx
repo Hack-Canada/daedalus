@@ -4,7 +4,6 @@ import {
   Container,
   Head,
   Html,
-  Img,
   Link,
   Preview,
   Section,
@@ -16,16 +15,8 @@ export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://app.hackcanad
 const navy = "#043251";
 const ink = "#102b3d";
 const muted = "#6b7f8e";
-const display = "'Londrina Solid', 'Trebuchet MS', Arial, sans-serif";
-const body = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif";
-
-export type EmailScene = "code" | "request" | "accepted";
-
-const SCENE_ALT: Record<EmailScene, string> = {
-  code: "A message in a bottle floating on the sea",
-  request: "The Hack Canada beaver waving hello",
-  accepted: "The Hack Canada beaver sailing with a flag",
-};
+const display = "Trebuchet MS, Arial, sans-serif";
+const body = "'Helvetica Neue', Helvetica, Arial, sans-serif";
 
 export const paragraph = {
   color: ink,
@@ -58,14 +49,12 @@ export function CodeBlock({ code }: { code: string }) {
 
 export function EmailShell({
   preview,
-  scene,
   title,
   children,
   action,
   footnote,
 }: {
   preview: string;
-  scene: EmailScene;
   title: ReactNode;
   children: ReactNode;
   action: { href: string; label: string };
@@ -76,11 +65,6 @@ export function EmailShell({
       <Head>
         <meta name="color-scheme" content="light" />
         <meta name="supported-color-schemes" content="light" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font -- email markup, not a Next page */}
-        <link
-          href="https://fonts.googleapis.com/css2?family=Londrina+Solid&family=Inter:wght@400;600&display=swap"
-          rel="stylesheet"
-        />
         <style>{`@media (max-width: 600px) {
   .card { border-radius: 0 !important; }
   .pad { padding-left: 24px !important; padding-right: 24px !important; }
@@ -101,19 +85,6 @@ export function EmailShell({
             width: "100%",
           }}
         >
-          <Img
-            src={`${APP_URL}/emails/${scene}.jpg`}
-            width="560"
-            alt={SCENE_ALT[scene]}
-            style={{
-              border: 0,
-              display: "block",
-              height: "auto",
-              maxWidth: "560px",
-              width: "100%",
-            }}
-          />
-
           <Section className="pad" style={{ padding: "36px 44px 0" }}>
             <h1
               className="title"

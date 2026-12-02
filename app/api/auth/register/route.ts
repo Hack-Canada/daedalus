@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { sql } from "drizzle-orm";
 
 import { ApiResponse } from "@/types/api";
 import { db } from "@/lib/db";
@@ -14,6 +15,23 @@ import { sendWelcomeEmail } from "@/lib/emails/ses";
 import { getPhaseState } from "@/lib/phase";
 import { generateRandomCode } from "@/lib/utils";
 import { registerSchema } from "@/lib/validations/register";
+
+// ponytail: one global ceiling, shared by every serverless instance via the user table.
+// Not per-IP. A launch bigger than 20/minute or 300/hour needs a higher cap or a real limiter.
+const MAX_SIGNUPS_PER_MINUTE = 20;
+const MAX_SIGNUPS_PER_HOUR = 300;
+
+export function signupFlooded(perMinute: number, perHour: number) {
+  return perMinute >= MAX_SIGNUPS_PER_MINUTE || perHour >= MAX_SIGNUPS_PER_HOUR;
+}
+
+function selfCheck() {
+  if (signupFlooded(0, 0)) throw new Error("signup cap: quiet traffic must pass");
+  if (signupFlooded(19, 299)) throw new Error("signup cap: under the ceiling must pass");
+  if (!signupFlooded(20, 0)) throw new Error("signup cap: minute burst must block");
+  if (!signupFlooded(0, 300)) throw new Error("signup cap: hour drip must block");
+}
+selfCheck();
 
 export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
   try {
@@ -50,6 +68,23 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
           message: "Registrations are not open yet. Please check back later.",
         });
       }
+    }
+
+    const [recentSignups] = await db
+      .select({
+        perMinute: sql<number>`count(*) filter (where ${users.createdAt} > now() - interval '1 minute')::int`,
+        perHour: sql<number>`count(*) filter (where ${users.createdAt} > now() - interval '1 hour')::int`,
+      })
+      .from(users);
+
+    if (signupFlooded(recentSignups?.perMinute ?? 0, recentSignups?.perHour ?? 0)) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Too many signups right now. Try again in a minute.",
+        },
+        { status: 429 },
+      );
     }
 
     const existingUser = await getUserByEmail(email);

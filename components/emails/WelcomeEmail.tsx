@@ -12,18 +12,16 @@ const WelcomeEmail = ({
   verificationUrl,
 }: WelcomeEmailProps) => (
   <EmailShell
-    preview={`${verificationCode} is your Hack Canada code`}
-    title="Here's your code"
-    action={{ href: verificationUrl, label: "Verify my email" }}
-    footnote="Didn't ask for this? You can ignore this email."
+    preview={`Hack Canada sign-in code ${verificationCode}`}
+    title="Your sign-in code"
+    action={{ href: verificationUrl, label: "Open Hack Canada" }}
+    footnote="If you did not create an account, delete this message."
   >
     <p style={paragraph}>Hi {name},</p>
     <p style={paragraph}>
-      Pop this into the Hack Canada sign-in page to verify your email. It works
-      for the next hour.
+      Enter this code on the Hack Canada site. It expires in 60 minutes.
     </p>
     <CodeBlock code={verificationCode} />
-    <p style={paragraph}>Or skip the typing and use the button.</p>
   </EmailShell>
 );
 

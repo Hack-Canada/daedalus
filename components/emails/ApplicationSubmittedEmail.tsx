@@ -9,7 +9,6 @@ interface ApplicationSubmittedEmailProps {
 const ApplicationSubmittedEmail = ({ name }: ApplicationSubmittedEmailProps) => (
   <EmailShell
     preview="Your Hack Canada application is in"
-    scene="request"
     title="Thanks for applying!"
     action={{ href: `${APP_URL}/apply`, label: "See your application" }}
     footnote="You're getting this because you applied to Hack Canada."

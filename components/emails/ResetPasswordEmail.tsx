@@ -8,7 +8,6 @@ interface ResetPasswordEmailProps {
 const ResetPasswordEmail = ({ name, resetUrl }: ResetPasswordEmailProps) => (
   <EmailShell
     preview="Reset your Hack Canada password"
-    scene="code"
     title="Reset your password"
     action={{ href: resetUrl, label: "Reset my password" }}
     footnote="Didn't ask for this? Ignore this email and your password stays the same."

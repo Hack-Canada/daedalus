@@ -13,7 +13,6 @@ const WelcomeEmail = ({
 }: WelcomeEmailProps) => (
   <EmailShell
     preview={`${verificationCode} is your Hack Canada code`}
-    scene="code"
     title="Here's your code"
     action={{ href: verificationUrl, label: "Verify my email" }}
     footnote="Didn't ask for this? You can ignore this email."

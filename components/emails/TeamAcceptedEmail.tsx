@@ -9,7 +9,6 @@ type Props = {
 const TeamAcceptedEmail = ({ name, teamName, teamUrl }: Props) => (
   <EmailShell
     preview={`You're on ${teamName}`}
-    scene="accepted"
     title={`Welcome aboard ${teamName}!`}
     action={{ href: teamUrl, label: "Meet your team" }}
     footnote={`You're getting this because you asked to join ${teamName}.`}

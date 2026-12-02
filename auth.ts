@@ -75,7 +75,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const result = await sendWelcomeEmail({
           name: existingUser.name,
           email: existingUser.email,
-          subject: "Verify your email address for Hack Canada",
           token: tokenId,
           verificationCode: code,
         });

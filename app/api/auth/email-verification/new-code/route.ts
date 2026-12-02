@@ -74,7 +74,6 @@ export async function POST(
     const emailResult = await sendWelcomeEmail({
       name: existingUser.name,
       email: existingUser.email,
-      subject: "Your new email verification code for Hack Canada",
       token: tokenId,
       verificationCode: code,
     });

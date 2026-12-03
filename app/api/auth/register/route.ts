@@ -21,7 +21,7 @@ import { registerSchema } from "@/lib/validations/register";
 const MAX_SIGNUPS_PER_MINUTE = 20;
 const MAX_SIGNUPS_PER_HOUR = 300;
 
-export function signupFlooded(perMinute: number, perHour: number) {
+function signupFlooded(perMinute: number, perHour: number) {
   return perMinute >= MAX_SIGNUPS_PER_MINUTE || perHour >= MAX_SIGNUPS_PER_HOUR;
 }
 

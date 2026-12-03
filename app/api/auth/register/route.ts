@@ -21,15 +21,19 @@ import { registerSchema } from "@/lib/validations/register";
 const MAX_SIGNUPS_PER_MINUTE = 20;
 const MAX_SIGNUPS_PER_HOUR = 300;
 
-export function signupFlooded(perMinute: number, perHour: number) {
+function signupFlooded(perMinute: number, perHour: number) {
   return perMinute >= MAX_SIGNUPS_PER_MINUTE || perHour >= MAX_SIGNUPS_PER_HOUR;
 }
 
 function selfCheck() {
-  if (signupFlooded(0, 0)) throw new Error("signup cap: quiet traffic must pass");
-  if (signupFlooded(19, 299)) throw new Error("signup cap: under the ceiling must pass");
-  if (!signupFlooded(20, 0)) throw new Error("signup cap: minute burst must block");
-  if (!signupFlooded(0, 300)) throw new Error("signup cap: hour drip must block");
+  if (signupFlooded(0, 0))
+    throw new Error("signup cap: quiet traffic must pass");
+  if (signupFlooded(19, 299))
+    throw new Error("signup cap: under the ceiling must pass");
+  if (!signupFlooded(20, 0))
+    throw new Error("signup cap: minute burst must block");
+  if (!signupFlooded(0, 300))
+    throw new Error("signup cap: hour drip must block");
 }
 selfCheck();
 
@@ -77,7 +81,9 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
       })
       .from(users);
 
-    if (signupFlooded(recentSignups?.perMinute ?? 0, recentSignups?.perHour ?? 0)) {
+    if (
+      signupFlooded(recentSignups?.perMinute ?? 0, recentSignups?.perHour ?? 0)
+    ) {
       return NextResponse.json(
         {
           success: false,

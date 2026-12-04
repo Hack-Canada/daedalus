@@ -1,0 +1,24 @@
+import { launch, context, shot, settle, BASE } from "./lib.mjs";
+const b = await launch();
+const ctx = await context(b, { user: "org", phase: "during-event" });
+const p = await ctx.newPage();
+await p.goto(BASE + "/scanner"); await settle(p, 2500);
+await shot(p, "scanner");
+await p.goto(BASE + "/scanner/hackathon-check-in"); await settle(p, 4000);
+await shot(p, "scanner-event", { full: false });
+
+await p.goto(BASE + "/points-manager"); await settle(p, 2500);
+const search = p.getByPlaceholder("Search hacker by name or email...");
+await search.pressSequentially("ri", { delay: 60 });
+await p.waitForTimeout(2500);
+await shot(p, "points-manager", { full: false });
+await search.fill("");
+await search.pressSequentially("alex", { delay: 60 });
+await p.waitForTimeout(2000);
+await p.getByRole("button", { name: /Alex Rivera/ }).first().click();
+await p.waitForTimeout(800);
+await p.getByPlaceholder("Enter points (1-500)").fill("5");
+await p.getByPlaceholder("Reason for adjustment").fill("Won the cup-stacking tiebreak");
+await p.mouse.click(5, 5); await p.waitForTimeout(500);
+await shot(p, "points-manager-selected", { full: false });
+await b.close();

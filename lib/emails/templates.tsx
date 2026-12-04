@@ -8,6 +8,9 @@ import ResetPasswordEmail from "@/components/emails/ResetPasswordEmail";
 import TeamAcceptedEmail from "@/components/emails/TeamAcceptedEmail";
 import TeamRequestEmail from "@/components/emails/TeamRequestEmail";
 import WelcomeEmail from "@/components/emails/WelcomeEmail";
+// THROWAWAY (writeup screenshots): preview entry for the QR email, which the registry omits.
+import QRCodeEmail from "@/components/emails/QRCodeEmail";
+import { ALEX_QR_DATA_URL } from "@/scratch/qr-data-url";
 
 export interface EmailTemplate {
   id: string;
@@ -20,6 +23,14 @@ export interface EmailTemplate {
 // Email template registry
 // Add new email templates here - they'll automatically appear in the preview
 export const emailTemplates: EmailTemplate[] = [
+  // THROWAWAY (writeup screenshots)
+  {
+    id: "qr-code",
+    name: "QR code (writeup)",
+    description: "Sent by Send to Email on /qr-code",
+    component: <QRCodeEmail name="Alex" qrCodeSrc={ALEX_QR_DATA_URL} />,
+    subject: "Your Hack Canada QR Code",
+  },
   {
     id: "hackathon-prep",
     name: "Hackathon Prep",

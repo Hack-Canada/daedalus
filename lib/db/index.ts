@@ -1,5 +1,7 @@
-import { Pool } from "@neondatabase/serverless";
-import { drizzle } from "drizzle-orm/neon-serverless";
+// THROWAWAY (writeup screenshots): swapped the Neon websocket driver for
+// node-postgres so the app can talk to a plain local Postgres container.
+import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 
 import * as schema from "./schema";
 

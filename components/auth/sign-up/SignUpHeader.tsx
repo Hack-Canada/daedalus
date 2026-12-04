@@ -3,11 +3,11 @@ type Props = {};
 const SignUpHeader = ({}: Props) => {
   return (
     <div className="space-y-1">
-      <h1 className="font-display text-4xl text-white md:text-5xl">
-        Sign Up
+      <h1 className="font-display text-[32px] leading-10 font-medium tracking-[-0.01em] text-textPrimary">
+        Create your account
       </h1>
-      <p className="text-white/60 text-sm md:text-base">
-        to get started with Hack Canada
+      <p className="text-textMuted text-sm md:text-base">
+        Then apply to Hack Canada.
       </p>
     </div>
   );

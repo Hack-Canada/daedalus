@@ -8,10 +8,8 @@ import PageWrapper from "@/components/PageWrapper";
 import { Scanner } from "@/components/scanner/Scanner";
 
 const formatEventName = (event: string) => {
-  return event
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  const text = event.replace("hackathon-check-in", "hackathon-check--in").split("-").join(" ").replace("  ", "-");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 export default async function ScannerEventPage(props: {
@@ -40,13 +38,13 @@ export default async function ScannerEventPage(props: {
     <PageWrapper>
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-2">
-          <div className="w-fit bg-linear-to-r from-primary via-sky-400 to-primary bg-clip-text text-transparent">
-            <h1 className="font-rubik text-3xl font-bold">
+          <div className="w-fit text-textPrimary">
+            <h1 className="text-[28px] leading-tight font-medium md:text-[32px]">
               {formatEventName(selectedEvent)}
             </h1>
           </div>
           <p className="text-textMuted max-md:text-sm">
-            Point the camera at a participant&apos;s QR code to check them in.
+            Point the camera at a hacker&apos;s QR code.
           </p>
         </div>
 

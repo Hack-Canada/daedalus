@@ -75,7 +75,7 @@ export default async function MarketPage({
           >
             {status.label}
           </span>
-          <h1 className="text-textPrimary text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             {market.question}
           </h1>
           {market.description && (

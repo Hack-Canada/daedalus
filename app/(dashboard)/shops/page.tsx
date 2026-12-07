@@ -55,10 +55,10 @@ export default async function ShopsPage() {
     <PageWrapper>
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-1">
-          <h1 className="text-[28px] leading-tight font-medium text-textPrimary md:text-[32px]">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             General Shop
           </h1>
-          <p className="text-sm text-textMuted md:text-[15px]">
+          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
             Browse everything on the shelf and redeem prizes with your points.
           </p>
         </div>

@@ -116,10 +116,10 @@ export default async function PointsHistoryPage() {
     <PageWrapper>
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-1.5">
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-textPrimary md:text-[32px]">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             Points
           </h1>
-          <p className="text-[15px] text-textSecondary">
+          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
             Everything you&apos;ve earned and spent during the event.
           </p>
         </div>

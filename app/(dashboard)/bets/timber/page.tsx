@@ -35,7 +35,7 @@ export default async function TimberPage() {
             Open full screen <ArrowTopRightOnSquareIcon className="size-4" />
           </a>
         </div>
-        <h1 className="text-textPrimary text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">
+        <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           Timber Tycoon
         </h1>
         <div className="border-border bg-ink shadow-card overflow-hidden rounded-2xl border">

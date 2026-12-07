@@ -22,7 +22,7 @@ export default async function ScannerPage() {
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-2">
           <div className="w-fit text-textPrimary">
-            <h1 className="text-[28px] leading-tight font-medium md:text-[32px]">Scanner</h1>
+            <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">Scanner</h1>
           </div>
           <p className="text-textMuted max-md:text-sm">
             Pick what you’re scanning for, then point the camera at a hacker’s QR code.

@@ -36,7 +36,7 @@ export default async function ApplyPage({
       <div className="flex h-dvh items-center justify-center px-6 text-center">
         <ApplyMark />
         <div className="max-w-md space-y-3">
-          <h1 className="font-display text-3xl font-semibold text-textPrimary md:text-4xl">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             Applications are not open yet
           </h1>
           <p className="text-textSecondary">

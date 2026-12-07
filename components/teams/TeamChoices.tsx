@@ -71,7 +71,7 @@ export function TeamChoices() {
       </div>
 
       <section className="rounded-2xl border border-border bg-surface px-5 py-6 shadow-card md:px-8">
-        <h2 className="text-sm font-bold text-textPrimary">How teams work</h2>
+        <h2 className="text-sm font-medium text-textPrimary">How teams work</h2>
         <ol className="mt-5 grid grid-cols-3">
           {steps.map(([label, body], i) => (
             <li key={label} className="relative flex flex-col items-center gap-2 px-2 text-center">
@@ -79,7 +79,7 @@ export function TeamChoices() {
               <span className="relative grid size-6 place-items-center rounded-full border border-ink bg-ink text-[11px] font-bold text-white dark:border-primary dark:bg-primary">
                 {i + 1}
               </span>
-              <span className="text-sm font-bold leading-tight text-textPrimary">{label}</span>
+              <span className="text-sm font-medium leading-tight text-textPrimary">{label}</span>
               <span className="hidden max-w-[220px] text-xs leading-snug text-textMuted sm:block">{body}</span>
             </li>
           ))}

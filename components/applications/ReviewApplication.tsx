@@ -15,7 +15,7 @@ const focus =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 const link = `rounded text-primary underline-offset-4 hover:underline ${focus}`;
 const promptNumber =
-  "font-display mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-base text-white";
+  "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-base text-white";
 const empty = <span className="text-textMuted/80">Not provided</span>;
 
 function external(href: string | null) {
@@ -41,7 +41,7 @@ function Section({
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-display text-3xl text-textPrimary md:text-4xl">
+        <h2 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           {title}
         </h2>
         {action}

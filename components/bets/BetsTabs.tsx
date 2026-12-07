@@ -45,10 +45,10 @@ export function BetsHeader({ title, lede }: { title: string; lede: string }) {
   return (
     <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="space-y-1.5">
-        <h1 className="text-textPrimary text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">
+        <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           {title}
         </h1>
-        <p className="text-textSecondary max-w-xl text-[15px]">{lede}</p>
+        <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">{lede}</p>
       </div>
       <BetsTabs />
     </div>

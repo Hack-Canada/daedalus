@@ -29,7 +29,7 @@ export function BasicQuestions({
 
   return (
     <fieldset className="space-y-4">
-      <legend className="font-display mb-6 text-3xl font-semibold text-textPrimary md:text-4xl">
+      <legend className="font-display mb-6 text-3xl leading-[1.1] text-textPrimary md:text-4xl">
         Basic questions
       </legend>
       <div className="grid gap-4 sm:grid-cols-2">

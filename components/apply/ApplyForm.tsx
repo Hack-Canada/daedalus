@@ -221,7 +221,7 @@ export function ApplyForm({
           >
             Go back (all application types)
           </Link>
-          <h1 className="font-display text-4xl font-semibold text-textPrimary md:text-6xl">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             {title}
           </h1>
           {hasSecondPage && (

@@ -39,7 +39,7 @@ export default async function ScannerEventPage(props: {
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-2">
           <div className="w-fit text-textPrimary">
-            <h1 className="text-[28px] leading-tight font-medium md:text-[32px]">
+            <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
               {formatEventName(selectedEvent)}
             </h1>
           </div>

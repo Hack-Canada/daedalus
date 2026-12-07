@@ -9,7 +9,7 @@ const ApplicationStatusHeader = ({ heading, status, description }: Props) => {
     <div
       className="mt-4 mb-6 w-fit text-textPrimary"
     >
-      <h1 className="pb-2 text-2xl font-semibold md:text-3xl">{heading}</h1>
+      <h1 className="font-display pb-2 text-3xl leading-[1.1] text-textPrimary md:text-4xl">{heading}</h1>
       <p className="text-textMuted max-md:text-sm">{description}</p>
     </div>
   );

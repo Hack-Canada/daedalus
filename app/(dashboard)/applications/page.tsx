@@ -80,7 +80,7 @@ const ApplicationsOpenHeader = () => {
   return (
     <header className="mb-8 space-y-2">
       <div className="text-textPrimary  w-fit">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">
+        <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           Applications
         </h1>
       </div>
@@ -130,7 +130,7 @@ const ApplicationsClosedHeader = ({ phase }: { phase: string }) => {
   return (
     <header className="mb-8 space-y-2">
       <div className="text-textPrimary  w-fit">
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">{title}</h1>
+        <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">{title}</h1>
       </div>
       <p className="text-[15px] text-textSecondary">{message}</p>
     </header>

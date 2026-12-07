@@ -28,7 +28,7 @@ export function NormalQuestions({
 }) {
   return (
     <fieldset className="space-y-10">
-      <legend className="font-display mb-6 text-3xl font-semibold text-textPrimary md:text-4xl">
+      <legend className="font-display mb-6 text-3xl leading-[1.1] text-textPrimary md:text-4xl">
         Normal application questions
       </legend>
       <FormField

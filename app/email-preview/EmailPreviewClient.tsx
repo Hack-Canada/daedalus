@@ -129,7 +129,7 @@ export default function EmailPreviewClient() {
         {/* Toolbar */}
         <header className="flex items-center justify-between border-b border-[#333] bg-[#111111] px-4 py-2">
           <div className="flex items-center gap-4">
-            <h1 className="text-sm font-medium text-white">
+            <h1 className="font-sans text-sm font-medium text-white">
               {currentTemplate?.name}
             </h1>
           </div>

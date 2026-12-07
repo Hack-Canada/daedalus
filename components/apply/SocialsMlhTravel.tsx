@@ -31,7 +31,7 @@ export function SocialsMlhTravel({
   return (
     <div className="space-y-10">
       <fieldset className="space-y-4">
-        <legend className="font-display mb-6 text-3xl font-semibold text-textPrimary md:text-4xl">
+        <legend className="font-display mb-6 text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           Socials
         </legend>
 
@@ -95,14 +95,14 @@ export function SocialsMlhTravel({
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className="font-display mb-6 text-3xl font-semibold text-textPrimary md:text-4xl">
+        <legend className="font-display mb-6 text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           MLH agreements
         </legend>
         <MLHStep control={control} />
       </fieldset>
 
       <fieldset className="space-y-4">
-        <legend className="font-display mb-6 text-3xl font-semibold text-textPrimary md:text-4xl">
+        <legend className="font-display mb-6 text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           Travel
         </legend>
         <FormField

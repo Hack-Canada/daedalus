@@ -19,7 +19,7 @@ import { postTeam, useTeamAction } from "./use-team-action";
 
 const promptLabel = "flex gap-3 text-lg leading-relaxed text-textPrimary";
 const promptNumber =
-  "font-display mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-base text-white";
+  "mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary text-base text-white";
 const answerBox = "rounded-xl px-5 py-4 text-lg leading-relaxed";
 
 function editedLabel(iso: string) {

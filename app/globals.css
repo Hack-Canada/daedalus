@@ -58,12 +58,11 @@
   }
 }
 
-/* Inline so the utilities resolve var() where they are used: next/font sets the fonts on <body>, and a
-   .dark class on any element (the sign-in pages) re-themes everything inside it. */
+/* Inline so font utilities resolve var() on the element. next/font sets Rubik and Londrina on body. */
 @theme inline {
-  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-satoshi), sans-serif;
-  --font-rubik: var(--font-satoshi), sans-serif;
+  --font-sans: var(--font-rubik-family), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-londrina), sans-serif;
+  --font-rubik: var(--font-rubik-family), sans-serif;
 }
 
 @theme inline {
@@ -312,6 +311,10 @@
   }
   body {
     @apply bg-background font-sans text-textSecondary antialiased selection:bg-brandSoft selection:text-textPrimary;
+  }
+  h1 {
+    font-family: var(--font-londrina), sans-serif;
+    font-weight: 400;
   }
 }
 

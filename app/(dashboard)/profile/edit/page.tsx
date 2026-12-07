@@ -24,7 +24,7 @@ export default async function EditProfilePage() {
     <PageWrapper className="3xl:max-w-screen-lg max-w-screen-lg">
       <div className="mb-8">
         <div className="text-textPrimary  w-fit">
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-textPrimary md:text-[32px]">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             Edit Profile
           </h1>
         </div>

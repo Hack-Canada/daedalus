@@ -35,7 +35,7 @@ export const CountdownTimer = ({ targetDate }: { targetDate: Date }) => {
 
   return (
     <div className="text-textPrimary  w-full max-sm:text-center sm:w-fit">
-      <h1 className="text-[28px] leading-tight font-medium md:text-[32px] sm:text-4xl xl:text-5xl">
+      <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl xl:text-5xl">
         {timeLeft.days}d {timeLeft.hours}h {timeLeft.minutes}m
       </h1>
       <p className="text-textMuted sm:text-lg">till Hack Canada {hackathonYear}</p>

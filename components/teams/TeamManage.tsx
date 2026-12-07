@@ -212,7 +212,7 @@ export function TeamManage({
                 className="flex flex-wrap items-center gap-3 rounded-2xl bg-black/[0.03] px-3 py-2.5"
               >
                 <span
-                  className={`font-display grid size-10 shrink-0 place-items-center rounded-full text-lg text-textPrimary ${AVATAR_COLORS[index % AVATAR_COLORS.length]}`}
+                  className={`grid size-10 shrink-0 place-items-center rounded-full text-lg font-medium text-textPrimary ${AVATAR_COLORS[index % AVATAR_COLORS.length]}`}
                   aria-hidden
                 >
                   {member.firstName.charAt(0).toUpperCase()}

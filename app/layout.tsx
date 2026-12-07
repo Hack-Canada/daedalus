@@ -9,7 +9,7 @@ import { SessionProvider } from "next-auth/react";
 
 import { eventVenue, hackathonYear, siteConfig } from "@/config/site";
 import { getActiveBanners } from "@/lib/db/queries/banner";
-import { londrina, rubik, satoshi } from "@/lib/fonts";
+import { londrina, rubik } from "@/lib/fonts";
 import { getPhaseState } from "@/lib/phase";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
@@ -131,7 +131,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={cn(satoshi.variable, satoshi.className, rubik.variable, londrina.variable)}>
+      <body className={cn(rubik.variable, londrina.variable)}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
         <PhaseProvider value={phase}>
           <SiteBanner banners={banners} />

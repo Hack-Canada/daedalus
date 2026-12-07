@@ -34,10 +34,10 @@ export default async function QRCodePage() {
     <PageWrapper>
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-1.5">
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight text-textPrimary md:text-[32px]">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
             Your pass
           </h1>
-          <p className="text-[15px] text-textSecondary">
+          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
             Show this at check-in, meals and workshops. It also opens your public profile.
           </p>
         </div>

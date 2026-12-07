@@ -13,10 +13,10 @@ export default function ScheduleView({ schedule }: ScheduleViewProps) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-textPrimary text-[28px] leading-tight font-bold tracking-tight md:text-[32px]">
+        <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
           Event Schedule
         </h1>
-        <p className="text-textSecondary">
+        <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
           All times are in Eastern Time (ET). Events and times are subject to
           change.
         </p>

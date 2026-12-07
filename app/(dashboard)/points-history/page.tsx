@@ -18,6 +18,7 @@ import { db } from "@/lib/db";
 import { pointsTransactions, userBalance } from "@/lib/db/schema";
 import { cn, formatDate } from "@/lib/utils";
 import { BackButton } from "@/components/ui/back-button";
+import { requireDuringEvent } from "@/lib/phase";
 import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
@@ -36,6 +37,8 @@ export default async function PointsHistoryPage() {
   if (!currentUser?.id) {
     redirect("/sign-in");
   }
+
+  await requireDuringEvent();
 
   if (currentUser.role === "unassigned") {
     return (

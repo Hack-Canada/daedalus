@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Star } from "lucide-react";
 
+import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -17,6 +18,7 @@ type Props = {
 // balance on every route change to pick up redemptions, bets and organizer adjustments.
 export const PointsPill = ({ points: initial, compact, className }: Props) => {
   const pathname = usePathname();
+  const { isEventActive } = useHackathonPhase();
   // A fetched balance only counts while the server value it was fetched over is still current.
   const [fetched, setFetched] = useState<{ over: number; value: number }>();
   const points = fetched?.over === initial ? fetched.value : initial;
@@ -34,15 +36,14 @@ export const PointsPill = ({ points: initial, compact, className }: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch per route, not per render
   }, [pathname]);
 
-  return (
-    <Link
-      href="/points-history"
-      className={cn(
-        "border-border bg-surface shadow-card flex items-center gap-2 rounded-xl border py-1.5 pr-4 pl-1.5 transition-colors hover:border-black/15",
-        compact && "py-1 pr-3 pl-1",
-        className,
-      )}
-    >
+  const pillClass = cn(
+    "border-border bg-surface shadow-card flex items-center gap-2 rounded-xl border py-1.5 pr-4 pl-1.5 transition-colors hover:border-black/15",
+    compact && "py-1 pr-3 pl-1",
+    className,
+  );
+
+  const body = (
+    <>
       <span className="bg-brandSoft text-brand grid size-7 place-items-center rounded-full">
         <Star className="size-3.5" strokeWidth={2.25} />
       </span>
@@ -54,6 +55,16 @@ export const PointsPill = ({ points: initial, compact, className }: Props) => {
           {points.toLocaleString()} pts
         </span>
       </span>
+    </>
+  );
+
+  if (!isEventActive) {
+    return <div className={pillClass}>{body}</div>;
+  }
+
+  return (
+    <Link href="/points-history" className={pillClass}>
+      {body}
     </Link>
   );
 };

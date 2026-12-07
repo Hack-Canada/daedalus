@@ -3,6 +3,7 @@
 import { useSession } from "next-auth/react";
 
 import { navSections, type NavItem } from "@/config/navigation";
+import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 import { isOrganizer, isVolunteer } from "@/lib/utils";
 
 import SidebarNavLink from "./SidebarNavLink";
@@ -14,6 +15,7 @@ type SidebarNavProps = {
 
 const SidebarNav = ({ setIsOpen }: SidebarNavProps) => {
   const { data } = useSession();
+  const { isEventActive } = useHackathonPhase();
   const role = data?.user?.role;
 
   const allowed = (item: NavItem) => {
@@ -25,6 +27,7 @@ const SidebarNav = ({ setIsOpen }: SidebarNavProps) => {
   return (
     <nav className="flex flex-col gap-5">
       {navSections.map((section, i) => {
+        if (section.label === "Beaver Games" && !isEventActive) return null;
         const items = section.items.filter(allowed);
         if (!items.length) return null;
         return (

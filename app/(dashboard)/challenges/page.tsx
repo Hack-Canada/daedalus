@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { BackButton } from "@/components/ui/back-button";
 import { ChallengeGrid } from "@/components/challenges/ChallengeGrid";
+import { requireDuringEvent } from "@/lib/phase";
 import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
@@ -32,6 +33,8 @@ export default async function ChallengesPage() {
   if (!currentUser?.id) {
     redirect("/sign-in");
   }
+
+  await requireDuringEvent();
 
   // Determine user's application status to block if needed
   if (currentUser.role === "unassigned") {

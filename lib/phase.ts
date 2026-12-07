@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 
 import {
@@ -98,3 +99,8 @@ export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
     preview: cookiePhase && isHackathonPhase(cookiePhase) ? cookiePhase : null,
   };
 });
+
+export async function requireDuringEvent() {
+  const { phase } = await getPhaseState();
+  if (phase !== "during-event") redirect("/");
+}

@@ -7,9 +7,9 @@ import { ArrowRightIcon, CalendarDaysIcon, ShoppingBagIcon, StarIcon } from "@he
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 const links = [
-  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon },
-  { href: "/challenges", label: "Challenges", icon: StarIcon },
-  { href: "/shops", label: "Store", icon: ShoppingBagIcon },
+  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon, games: false },
+  { href: "/challenges", label: "Challenges", icon: StarIcon, games: true },
+  { href: "/shops", label: "Store", icon: ShoppingBagIcon, games: true },
 ];
 
 export function HomeHero() {
@@ -43,7 +43,7 @@ export function HomeHero() {
             : "Pack your charger, find a team, and look over the schedule before you arrive."}
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
-          {links.map(({ href, label, icon: Icon }, i) => (
+          {links.filter((link) => live || !link.games).map(({ href, label, icon: Icon }, i) => (
             <Link
               key={href}
               href={href}

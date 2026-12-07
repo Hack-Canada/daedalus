@@ -13,7 +13,7 @@ export const REQUEST_NOTE_LIMIT = 280;
 export const NORMAL_WORD_LIMIT = 100;
 export const MARS_WORD_LIMIT = 100;
 export const ESSAY_WORD_LIMIT = 200;
-export const TRAVEL_REIMBURSEMENT_MAX = 200;
+export const TRAVEL_REIMBURSEMENT_MAX = 350;
 
 export const TRACK_SECTIONS: Record<ApplyTrack, readonly ApplySection[]> = {
   quick: ["basic", "socials"],

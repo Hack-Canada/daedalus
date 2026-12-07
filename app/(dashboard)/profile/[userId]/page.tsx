@@ -97,6 +97,7 @@ export default async function ProfilePage(props: {
         <ProfileHeader
           name={profile.user.name.split(" ")[0]}
           role={profile.user.role}
+          image={profile.user.image}
           bio={profile.bio}
           isOwner={isOwner}
         />

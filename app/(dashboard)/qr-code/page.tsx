@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { QRCodeSVG } from "qrcode.react";
 
 import { QR_LOGO_SRC } from "@/config/qr-code";
+import { displayRole } from "@/lib/role-label";
 import { BackButton } from "@/components/ui/back-button";
 import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
@@ -27,7 +28,7 @@ export default async function QRCodePage() {
 
   const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
 
-  const role = currentUser.role ? currentUser.role[0].toUpperCase() + currentUser.role.slice(1) : "Hacker";
+  const role = displayRole(currentUser.role);
 
   return (
     <PageWrapper>

@@ -23,6 +23,7 @@ export type ProfileWithUser = {
     id: string;
     name: string;
     role: string;
+    image: string | null;
   };
 };
 
@@ -44,6 +45,7 @@ export async function getProfileWithUser(
             ${users.name}
           )`.as("name"),
           role: users.role,
+          image: users.image,
         },
       })
       .from(profiles)

@@ -1,23 +1,16 @@
 "use client";
 
-import Image from "next/image";
 import { LogOut } from "lucide-react";
 import { useSession } from "next-auth/react";
+
+import { displayRole } from "@/lib/role-label";
+import { UserAvatar } from "@/components/UserAvatar";
 
 import { LogoutButton } from "../auth/LoginButton";
 import { ThemeToggle } from "../ThemeToggle";
 
 type SidebarUserProps = {
   dark?: boolean;
-};
-
-const roleLabel: Record<string, string> = {
-  hacker: "Hacker",
-  organizer: "Organizer",
-  admin: "Admin",
-  volunteer: "Volunteer",
-  mentor: "Mentor",
-  judge: "Judge",
 };
 
 const SidebarUser = ({}: SidebarUserProps) => {
@@ -30,20 +23,17 @@ const SidebarUser = ({}: SidebarUserProps) => {
   return (
     <div className="border-t border-textPrimary/40 pt-4">
       <div className="flex items-center gap-2.5">
-        <Image
-          src={data.user.image || "/default-avatar.webp"}
-          alt=""
-          width={36}
-          height={36}
-          unoptimized
-          className="size-9 shrink-0 rounded-full object-cover ring-2 ring-[#f3c25a]"
+        <UserAvatar
+          src={data.user.image}
+          size={36}
+          className="size-9 shrink-0 rounded-full object-cover ring-2 ring-gold"
         />
         <div className="min-w-0 flex-1 leading-tight">
           <div className="truncate text-sm font-medium text-textPrimary">
             {data.user.name}
           </div>
           <div className="text-[11px] font-medium text-brand">
-            {roleLabel[data.user.role] ?? "Guest"}
+            {displayRole(data.user.role)}
           </div>
         </div>
         <ThemeToggle />

@@ -66,10 +66,10 @@ const AVATAR_COLORS = [
 
 export function TeamManage({
   team,
-  open,
+  answersOpen,
 }: {
   team: MyTeamView;
-  open: boolean;
+  answersOpen: boolean;
 }) {
   const { pending, run } = useTeamAction();
   const [name, setName] = useState(team.name);
@@ -129,12 +129,7 @@ export function TeamManage({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-6">
-        {!open && (
-          <p className="rounded-xl bg-black/[0.03] px-4 py-3 text-textSecondary">
-            Applications are closed, so the team can no longer change.
-          </p>
-        )}
-        <TeamAnswers team={team} open={open} />
+        <TeamAnswers team={team} open={answersOpen} />
       </div>
 
       <aside className="space-y-8" aria-label="Team tools">
@@ -181,7 +176,7 @@ export function TeamManage({
             <button
               type="button"
               className="mt-4 text-sm text-white/75 underline-offset-4 transition-colors hover:text-white hover:underline disabled:opacity-50"
-              disabled={!open || pending}
+              disabled={pending}
               onClick={() => {
                 if (
                   !window.confirm(
@@ -240,7 +235,7 @@ export function TeamManage({
                       variant="ghost"
                       size="sm"
                       className="min-h-9 px-2 text-xs"
-                      disabled={!open || pending}
+                      disabled={pending}
                       onClick={() => {
                         if (
                           !window.confirm(`Make ${member.firstName} the owner?`)
@@ -260,7 +255,7 @@ export function TeamManage({
                       variant="ghost"
                       size="sm"
                       className="min-h-9 px-2 text-xs hover:text-red-300"
-                      disabled={!open || pending}
+                      disabled={pending}
                       onClick={() => {
                         if (
                           !window.confirm(
@@ -364,7 +359,7 @@ export function TeamManage({
                     id="settings-name"
                     value={name}
                     maxLength={60}
-                    disabled={!open || pending}
+                    disabled={pending}
                     onChange={(event) => setName(event.target.value)}
                   />
                 </div>
@@ -380,7 +375,7 @@ export function TeamManage({
                     value={lookingFor}
                     maxLength={LOOKING_FOR_LIMIT}
                     rows={4}
-                    disabled={!open || pending}
+                    disabled={pending}
                     aria-describedby="settings-looking-count"
                     onChange={(event) => setLookingFor(event.target.value)}
                   />
@@ -407,7 +402,7 @@ export function TeamManage({
                   <Switch
                     id="settings-public"
                     checked={isPublic}
-                    disabled={!open || pending}
+                    disabled={pending}
                     onCheckedChange={setIsPublic}
                   />
                 </label>
@@ -421,7 +416,7 @@ export function TeamManage({
                 <Button
                   type="submit"
                   className="min-h-11 w-full"
-                  disabled={!open || pending || !name.trim() || !settingsDirty}
+                  disabled={pending || !name.trim() || !settingsDirty}
                 >
                   Save settings
                 </Button>
@@ -431,7 +426,7 @@ export function TeamManage({
           <button
             type="button"
             className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50 hover:text-red-800 disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
-            disabled={!open || pending}
+            disabled={pending}
             onClick={() => {
               const prompt =
                 team.members.length <= 1
@@ -453,7 +448,7 @@ export function TeamManage({
         <RequestPane
           shown={pane}
           requests={team.requests}
-          open={open}
+          open
           onClose={() => setPane(false)}
         />
       )}

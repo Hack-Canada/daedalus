@@ -107,7 +107,7 @@ export default async function JoinTeamPage({ params, searchParams }: Props) {
     );
   }
 
-  const { userId, open, backHref } = await loadTeamPage(path);
+  const { userId, backHref } = await loadTeamPage(path);
   const [team, share] = await Promise.all([
     getInvitePreview(token, userId),
     getApplicantShare(userId),
@@ -160,7 +160,7 @@ export default async function JoinTeamPage({ params, searchParams }: Props) {
         <JoinRequestButton
           teamName={team.name}
           share={share}
-          open={open}
+          open
           token={token}
           requestStatus={team.requestStatus}
           requestId={team.requestId}

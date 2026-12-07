@@ -1,12 +1,12 @@
 import { NextRequest } from "next/server";
 
-import { guardApplicationEdit } from "@/lib/apply/guard";
+import { guardSignedIn } from "@/lib/apply/guard";
 import { invalid, notifyTeam, teamResponse } from "@/lib/apply/team-http";
 import { decideTeamRequest } from "@/lib/db/queries/team";
 import { decideRequestSchema, teamIssue } from "@/lib/validations/team";
 
 export async function POST(req: NextRequest) {
-  const guard = await guardApplicationEdit();
+  const guard = await guardSignedIn();
   if (!guard.ok) return guard.response;
 
   const parsed = decideRequestSchema.safeParse(

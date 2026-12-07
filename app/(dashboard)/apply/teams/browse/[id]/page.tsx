@@ -31,7 +31,7 @@ function LookingFor({ text }: { text: string }) {
 
 export default async function PublicTeamPage({ params }: Props) {
   const { id } = await params;
-  const { userId, open } = await loadTeamPage(`/apply/teams/browse/${id}`);
+  const { userId } = await loadTeamPage(`/apply/teams/browse/${id}`);
   const [team, share] = await Promise.all([
     getPublicTeam(id, userId),
     getApplicantShare(userId),
@@ -64,7 +64,7 @@ export default async function PublicTeamPage({ params }: Props) {
         <JoinRequestButton
           teamName={team.name}
           share={share}
-          open={open}
+          open
           teamId={team.id}
           requestStatus={team.requestStatus}
           requestId={team.requestId}

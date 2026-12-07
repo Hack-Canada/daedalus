@@ -1,3 +1,17 @@
+/* Dashboard inputs are light. Auth stays on the dark page, so fields here keep the glass look. */
+.shell :global(input),
+.shell :global(textarea) {
+  border-color: rgb(255 255 255 / 0.1);
+  background-color: rgb(255 255 255 / 0.05);
+  color: #fff;
+  border-radius: 0.375rem;
+}
+
+.shell :global(input::placeholder),
+.shell :global(textarea::placeholder) {
+  color: rgb(255 255 255 / 0.4);
+}
+
 .viewport {
   height: 100dvh;
   min-height: 0;
@@ -18,7 +32,7 @@
    tabs pill at its top, stay put when switching between the shorter sign-in form. */
 .viewport main > div {
   height: 100%;
-  max-height: 840px;
+  max-height: 776px;
 }
 
 .viewport main > div > :global(.animate-page-in) {
@@ -26,9 +40,9 @@
 }
 
 /* Keep every sign-in and sign-up control visible on shorter laptop and mobile screens. */
-@media (max-height: 880px) {
+@media (max-height: 760px) {
   .viewport {
-    --auth-gap: clamp(8px, calc((100dvh - 700px) / 8), 16px);
+    --auth-gap: clamp(8px, calc((100dvh - 550px) / 8), 16px);
   }
 
   .viewport main {
@@ -55,10 +69,6 @@
   .viewport :global(.auth-back) {
     margin-top: var(--auth-gap);
   }
-
-  .viewport :global(.auth-panel) {
-    padding: 16px 24px;
-  }
 }
 
 @media (max-height: 600px) {
@@ -70,21 +80,5 @@
   .viewport form input,
   .viewport form button {
     height: 36px;
-  }
-}
-
-/* Leave room for the fixed logo in the corner on phones and tablets. */
-@media (max-width: 1023px) {
-  .viewport {
-    height: auto;
-    min-height: 100dvh;
-    overflow: visible;
-  }
-
-  /* The beach shows whole above the form; the form starts where the art fades out. */
-  .viewport main {
-    padding-top: max(72px, calc(55.8vw - 24px));
-    padding-bottom: 32px;
-    align-items: flex-start;
   }
 }

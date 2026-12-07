@@ -18,7 +18,7 @@ const buttonVariants = cva(
         secondary: "bg-ink text-white hover:bg-black",
         ghost: "text-textSecondary hover:bg-wash hover:text-textPrimary",
         link: "text-primary underline-offset-4 hover:text-primaryDark hover:underline",
-        auth: "rounded-full bg-primary text-white hover:bg-primaryDark",
+        auth: "rounded-full bg-[#85B7F1] text-[#043251] hover:bg-[#a9cdf6] focus-visible:ring-[#85B7F1] focus-visible:ring-offset-[#0a0a0f]",
         unstyled: "",
       },
       size: {

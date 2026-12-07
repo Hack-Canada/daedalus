@@ -22,24 +22,24 @@ const AuthFooter = ({
       {(showSignIn || showSignUp) && (
         <div className="flex flex-col gap-2">
           {showSignIn && (
-            <p className="text-center text-sm text-textMuted">
+            <p className="text-center text-sm text-white/60">
               {customSignInLabel || "Already have an account?"}{" "}
               <Link
                 href="/sign-in"
-                className="cursor-pointer font-medium text-primary transition-all hover:text-textPrimary hover:underline"
+                className="cursor-pointer font-medium text-[#85B7F1] transition-all hover:text-white hover:underline"
               >
-                Sign in
+                Sign In
               </Link>
             </p>
           )}
           {showSignUp && (
-            <p className="text-center text-sm text-textMuted">
+            <p className="text-center text-sm text-white/60">
               New to Hack Canada?{" "}
               <Link
                 href="/sign-up"
-                className="cursor-pointer font-medium text-primary transition-all hover:text-textPrimary hover:underline"
+                className="cursor-pointer font-medium text-[#85B7F1] transition-all hover:text-white hover:underline"
               >
-                Sign up
+                Sign Up
               </Link>
             </p>
           )}
@@ -50,7 +50,7 @@ const AuthFooter = ({
           {showResetPassword && (
             <Link
               href="/forgot-password"
-              className="cursor-pointer font-medium text-primary transition-all hover:text-textPrimary hover:underline"
+              className="cursor-pointer font-medium text-[#85B7F1] transition-all hover:text-white hover:underline"
             >
               Forgot password?
             </Link>
@@ -59,7 +59,7 @@ const AuthFooter = ({
             <Link
               href="mailto:hi@hackcanada.org"
               target="_blank"
-              className="cursor-pointer font-medium text-primary transition-all hover:text-textPrimary hover:underline"
+              className="cursor-pointer font-medium text-[#85B7F1] transition-all hover:text-white hover:underline"
             >
               Need help?
             </Link>

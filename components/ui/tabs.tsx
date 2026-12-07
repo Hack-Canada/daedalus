@@ -12,32 +12,32 @@ export function Tabs() {
   const isSignUp = pathname?.includes("sign-up");
 
   return (
-    <div className="relative grid w-full grid-cols-2 border-b border-border">
-      {/* Underline that slides to the active tab */}
+    <div className="relative flex w-fit rounded-full bg-white/[0.06] p-1">
+      {/* Animated background indicator */}
       <motion.div
-        className="absolute -bottom-px left-0 h-0.5 w-1/2 rounded-full bg-primary"
+        className="absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[#85B7F1]"
         initial={false}
         animate={{ x: isSignUp ? "100%" : "0%" }}
-        transition={{ duration: 0.3, ease: "easeOut" }}
+        transition={{ duration: 0.6, ease: [0.65, 0, 0.35, 1] }}
       />
 
       <Link
         href="/sign-in"
         className={cn(
-          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden",
-          isSignIn ? "text-textPrimary" : "text-textMuted hover:text-textSecondary",
+          "relative z-10 cursor-pointer px-5 py-2 text-sm font-medium transition-colors duration-500 md:px-6 md:text-base",
+          isSignIn ? "text-[#043251]" : "text-white/60 hover:text-white/80",
         )}
       >
-        Sign in
+        Sign In
       </Link>
       <Link
         href="/sign-up"
         className={cn(
-          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden",
-          isSignUp ? "text-textPrimary" : "text-textMuted hover:text-textSecondary",
+          "relative z-10 cursor-pointer px-5 py-2 text-sm font-medium transition-colors duration-500 md:px-6 md:text-base",
+          isSignUp ? "text-[#043251]" : "text-white/60 hover:text-white/80",
         )}
       >
-        Sign up
+        Sign Up
       </Link>
     </div>
   );

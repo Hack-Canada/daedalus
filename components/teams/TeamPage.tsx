@@ -22,7 +22,7 @@ export function TeamPage({
       {backHref && (
         <Link
           href={backHref}
-          className="group inline-flex w-fit items-center gap-1.5 rounded-full py-1 pr-3 text-sm text-textMuted transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+          className="group inline-flex w-fit items-center gap-1.5 rounded-full py-1 pr-3 text-sm text-textMuted transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
           <ArrowLeft
             className="size-4 transition-transform duration-200 group-hover:-translate-x-0.5"

@@ -22,7 +22,7 @@ export function TeamHowItWorks() {
   return (
     <Popover>
       <PopoverTrigger
-        className="grid size-7 place-items-center rounded-full text-textMuted transition-colors hover:bg-black/[0.05] hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white data-[state=open]:bg-black/[0.05] data-[state=open]:text-white"
+        className="grid size-7 place-items-center rounded-full text-textMuted transition-colors hover:bg-wash hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary data-[state=open]:bg-wash data-[state=open]:text-textPrimary"
         aria-label="How teams work"
       >
         <Info className="size-4" aria-hidden />

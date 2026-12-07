@@ -6,7 +6,7 @@ import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors duration-200 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+  "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors duration-200 ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -16,7 +16,7 @@ const buttonVariants = cva(
         outline:
           "border border-border bg-surface text-textPrimary hover:border-black/15 hover:bg-backgroundMuted",
         secondary: "bg-ink text-white hover:bg-black",
-        ghost: "text-textSecondary hover:bg-black/[0.04] hover:text-textPrimary",
+        ghost: "text-textSecondary hover:bg-wash hover:text-textPrimary",
         link: "text-primary underline-offset-4 hover:text-primaryDark hover:underline",
         auth: "rounded-full bg-primary text-white hover:bg-primaryDark",
         unstyled: "",

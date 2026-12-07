@@ -33,7 +33,7 @@ const platformIcons: Record<Platform, React.ReactNode> = {
 };
 
 const platformGradients: Record<Platform, string> = {
-  github: "from-white/8 to-white/4 hover:from-white/12 hover:to-white/8",
+  github: "from-ink/5 to-ink/0 hover:from-ink/10 hover:to-ink/5",
   linkedin: "from-blue-500/15 to-blue-600/8 hover:from-blue-500/25 hover:to-blue-600/15",
   instagram: "from-fuchsia-500/15 to-purple-600/8 hover:from-fuchsia-500/25 hover:to-purple-600/15",
   youtube: "from-red-500/15 to-red-600/8 hover:from-red-500/25 hover:to-red-600/15",
@@ -51,7 +51,7 @@ const platformBorders: Record<Platform, string> = {
 };
 
 const platformTextColors: Record<Platform, string> = {
-  github: "text-textSecondary group-hover/card:text-white",
+  github: "text-textSecondary group-hover/card:text-textPrimary",
   linkedin: "text-textSecondary group-hover/card:text-blue-400",
   instagram: "text-textSecondary group-hover/card:text-fuchsia-400",
   youtube: "text-textSecondary group-hover/card:text-red-400",

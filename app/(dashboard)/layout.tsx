@@ -52,9 +52,11 @@ const DashboardLayout = async ({ children }: Props) => {
       <Sidebar />
       <main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
         <Navbar points={points} />
-        <div className="mx-auto hidden h-20 max-w-[1180px] items-center justify-end px-10 lg:flex">
-          {points != null && <PointsPill points={points} />}
-        </div>
+        {points != null && (
+          <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">
+            <PointsPill points={points} />
+          </div>
+        )}
         <PageTransition>{children}</PageTransition>
       </main>
     </div>

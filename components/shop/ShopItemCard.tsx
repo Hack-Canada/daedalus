@@ -109,7 +109,7 @@ export function ShopItemCard({ item, userId, points, purchaseCount = 0 }: ShopIt
       ) : (
       <Dialog>
         <DialogTrigger asChild>
-          <button type="button" aria-label={`See the full photo of ${item.itemName}`} className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+          <button type="button" aria-label={`See the full photo of ${item.itemName}`} className="block w-full cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <ItemImage item={item} className="h-44" />
           </button>
         </DialogTrigger>

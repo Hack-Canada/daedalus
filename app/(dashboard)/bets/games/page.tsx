@@ -81,7 +81,7 @@ export default async function GamesPage() {
             <Link
               key={g.href}
               href={g.href}
-              className="group border-border bg-surface shadow-card hover:border-primary/40 hover:shadow-float focus-visible:ring-primary/40 flex flex-col overflow-hidden rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:outline-none"
+              className="group border-border bg-surface shadow-card hover:border-primary/40 hover:shadow-float focus-visible:ring-primary flex flex-col overflow-hidden rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:outline-none"
             >
               <div className="border-border relative aspect-[3/2] overflow-hidden border-b">
                 {g.art}

@@ -21,7 +21,7 @@ export function MyRequests({
       <h2 id="my-requests-title" className="font-display text-2xl text-textPrimary">
         Your requests
       </h2>
-      <ul className="divide-y divide-white/10 border-y border-border">
+      <ul className="divide-y divide-border border-y border-border">
         {requests.map((request) => (
           <li
             key={request.id}
@@ -31,7 +31,7 @@ export function MyRequests({
               <span
                 className={cn(
                   "size-2 shrink-0 rounded-full",
-                  request.status === "pending" ? "bg-sky-300" : "bg-white/25",
+                  request.status === "pending" ? "bg-primary" : "bg-textMuted",
                 )}
                 aria-hidden
               />

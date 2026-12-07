@@ -41,7 +41,7 @@ const SidebarUser = ({}: SidebarUserProps) => {
           title="Log out"
           label=""
           icon={<LogOut className="size-4" />}
-          className="grid size-8 shrink-0 place-items-center rounded-md p-0 text-textMuted transition-colors hover:bg-black/[0.05] hover:text-textPrimary [&>span]:mr-0"
+          className="grid size-8 shrink-0 place-items-center rounded-md p-0 text-textMuted transition-colors hover:bg-wash hover:text-textPrimary [&>span]:mr-0"
         />
       </div>
     </div>

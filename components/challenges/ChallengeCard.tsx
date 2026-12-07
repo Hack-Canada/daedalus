@@ -84,7 +84,7 @@ export function ChallengeCard({
       <DialogTrigger asChild>
         <button
           className={cn(
-            "group flex w-full flex-col overflow-hidden rounded-2xl border text-left shadow-card transition-shadow hover:shadow-float focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none",
+            "group flex w-full flex-col overflow-hidden rounded-2xl border text-left shadow-card transition-shadow hover:shadow-float focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none",
             p.ring,
             p.band,
           )}

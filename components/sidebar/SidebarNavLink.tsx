@@ -32,7 +32,7 @@ const SidebarNavLink = ({
         "group flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors duration-150",
         isActive
           ? "bg-brand text-white shadow-card"
-          : "text-textSecondary hover:bg-black/[0.04] hover:text-textPrimary",
+          : "text-textSecondary hover:bg-wash hover:text-textPrimary",
       )}
       onClick={() => setIsOpen?.(false)}
     >

@@ -37,7 +37,7 @@ export function TeamChoices() {
           <Link
             key={href}
             href={href}
-            className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-float focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-none"
           >
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">

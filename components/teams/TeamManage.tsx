@@ -295,7 +295,7 @@ export function TeamManage({
             <button
               type="button"
               onClick={openRequests}
-              className={`group flex cursor-pointer items-center gap-2 text-sm transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white ${team.pendingCount > 0 ? "text-primary" : "text-textMuted"}`}
+              className={`group flex cursor-pointer items-center gap-2 text-sm transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${team.pendingCount > 0 ? "text-primary" : "text-textMuted"}`}
             >
               <span className="relative">
                 <Inbox className="size-4" aria-hidden />
@@ -325,7 +325,7 @@ export function TeamManage({
         <div className="space-y-1 border-t border-border pt-4">
           {team.isOwner && (
             <details className="group/settings">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-textSecondary transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-textSecondary transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-2">
                   <Settings2 className="size-4" aria-hidden />
                   Team settings

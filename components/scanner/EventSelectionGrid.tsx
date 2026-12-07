@@ -90,7 +90,7 @@ export function EventSelectionGrid() {
             <Link
               key={href}
               href={href}
-              className="group border-border bg-surface shadow-card hover:shadow-float focus-visible:ring-primary/40 flex items-start gap-4 rounded-2xl border p-5 transition-shadow focus-visible:ring-2 focus-visible:outline-hidden"
+              className="group border-border bg-surface shadow-card hover:shadow-float focus-visible:ring-primary flex items-start gap-4 rounded-2xl border p-5 transition-shadow focus-visible:ring-2 focus-visible:outline-hidden"
             >
               <span
                 className={cn(
@@ -127,7 +127,7 @@ export function EventSelectionGrid() {
               <Link
                 key={event}
                 href={`/scanner/${event}`}
-                className="group border-border bg-surface hover:border-primary/40 focus-visible:ring-primary/40 flex h-14 items-center gap-3 rounded-2xl border px-4 transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+                className="group border-border bg-surface hover:border-primary/40 focus-visible:ring-primary flex h-14 items-center gap-3 rounded-2xl border px-4 transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
               >
                 <span className="bg-backgroundMuted text-textSecondary group-hover:bg-primaryLight group-hover:text-primary flex size-8 shrink-0 items-center justify-center rounded-lg transition-colors">
                   <Icon className="size-4" />

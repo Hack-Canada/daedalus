@@ -19,7 +19,8 @@
   --hc-surface: #ffffff;
   --hc-text: #0f2233;
   --hc-text-2: #3b4a5a;
-  --hc-text-3: #5c6b7e;
+  --hc-text-3: #3e4e62;
+  --hc-wash: rgba(16, 43, 61, 0.05);
   --hc-border: #e5eaf0;
   --hc-shadow-card: 0 1px 2px rgba(16, 43, 61, 0.04), 0 2px 8px rgba(16, 43, 61, 0.05);
   --hc-shadow-float: 0 4px 12px rgba(16, 43, 61, 0.06), 0 12px 32px rgba(16, 43, 61, 0.08);
@@ -41,6 +42,7 @@
   --hc-text: #eef3f8;
   --hc-text-2: #c3cfdb;
   --hc-text-3: #8b9bb0;
+  --hc-wash: rgba(255, 255, 255, 0.08);
   --hc-border: #1c2e40;
   --hc-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --hc-shadow-float: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -81,7 +83,8 @@
   --color-textSecondary: var(--hc-text-2);
   --color-textMuted: var(--hc-text-3);
   --color-border: var(--hc-border);
-  --color-ink: #102b3d;
+  --color-ink: var(--hc-ink);
+  --color-wash: var(--hc-wash);
   --color-brand: var(--hc-primary);
   --color-brandSoft: var(--hc-brand-soft);
   --color-gold: var(--hc-gold);
@@ -268,7 +271,7 @@
     --secondary: 212 82% 95%;
     --secondary-foreground: 208 55% 13%;
     --muted: 214 33% 95%;
-    --muted-foreground: 213 15% 47%;
+    --muted-foreground: 213 18% 36%;
     --accent: 212 82% 95%;
     --accent-foreground: 208 55% 13%;
     --destructive: 0 61% 54%;
@@ -315,6 +318,46 @@
   h1 {
     font-family: var(--font-londrina), sans-serif;
     font-weight: 400;
+  }
+  /* Pointer on anything you can activate. Disabled stays not-allowed. */
+  a[href],
+  button,
+  summary,
+  label,
+  select,
+  [role="button"],
+  [role="link"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="reset"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift,
+  .animate-bob,
+  .animate-twinkle,
+  .animate-flicker,
+  .animate-beaver-peek,
+  .animate-page-in,
+  .animate-fadeIn,
+  .animate-glow-pulse,
+  .animate-border-glow,
+  .animate-pulse,
+  .animate-ping,
+  .animate-in {
+    animation: none !important;
   }
 }
 

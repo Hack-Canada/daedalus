@@ -24,7 +24,7 @@ export function Tabs() {
       <Link
         href="/sign-in"
         className={cn(
-          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden",
+          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden",
           isSignIn ? "text-textPrimary" : "text-textMuted hover:text-textSecondary",
         )}
       >
@@ -33,7 +33,7 @@ export function Tabs() {
       <Link
         href="/sign-up"
         className={cn(
-          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-hidden",
+          "relative z-10 cursor-pointer rounded-md pt-2 pb-3 text-center text-base font-medium transition-colors duration-300 ease-out focus-visible:ring-2 focus-visible:ring-primary focus-visible:outline-hidden",
           isSignUp ? "text-textPrimary" : "text-textMuted hover:text-textSecondary",
         )}
       >

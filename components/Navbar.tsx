@@ -27,7 +27,7 @@ const Navbar = ({ points }: Props) => {
               size="icon"
               aria-label={isOpen ? "Close menu" : "Open menu"}
               onClick={() => setIsOpen(!isOpen)}
-              className={isOpen ? "bg-black/[0.05] text-textPrimary" : "text-textPrimary"}
+              className={isOpen ? "bg-wash text-textPrimary" : "text-textPrimary"}
             >
               <AnimatedMenuIcon isOpen={isOpen} />
             </Button>

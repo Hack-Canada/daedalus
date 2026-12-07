@@ -53,7 +53,7 @@ export function TeamStep({
           </div>
           <Link
             href="/apply/teams"
-            className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-textSecondary transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            className="group inline-flex min-h-11 items-center gap-1.5 text-sm text-textSecondary transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
           >
             {ready ? "Manage team" : "Invite people"}
             <ArrowRight

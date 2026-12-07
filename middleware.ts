@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { auth } from "@/auth";
+import { auth, SESSION_COOKIE_NAME } from "@/auth";
 
 import { safeCallbackUrl } from "@/lib/apply/callback";
 
@@ -19,27 +19,51 @@ function nextWithPath(req: NextRequest) {
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
+function staleSessionCookies(req: NextRequest) {
+  return req.cookies
+    .getAll()
+    .map((cookie) => cookie.name)
+    .filter(
+      (name) =>
+        name === SESSION_COOKIE_NAME ||
+        name.startsWith(`${SESSION_COOKIE_NAME}.`),
+    );
+}
+
+function finish(res: NextResponse, stale: string[]) {
+  for (const name of stale) {
+    res.cookies.set(name, "", {
+      path: "/",
+      maxAge: 0,
+      httpOnly: true,
+      sameSite: "lax",
+    });
+  }
+  return res;
+}
+
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const session = await auth();
+  const stale = session ? [] : staleSessionCookies(req);
 
   // If the user is authenticated and trying to access an auth page, redirect to dashboard
   if (session && authPages.includes(pathname)) {
     const nextPath = safeCallbackUrl(
       req.nextUrl.searchParams.get("callbackUrl"),
     );
-    return NextResponse.redirect(new URL(nextPath, req.url));
+    return finish(NextResponse.redirect(new URL(nextPath, req.url)), stale);
   }
 
   // Allow access to profile pages without authentication
   if (pathname.startsWith("/profile/") && pathname !== "/profile/edit") {
-    return nextWithPath(req);
+    return finish(nextWithPath(req), stale);
   }
 
   // Schedule and team invite links are public. The invite page shows only
   // what the share card shows until the visitor signs in.
   if (pathname === "/schedule" || pathname.startsWith("/apply/teams/join/")) {
-    return nextWithPath(req);
+    return finish(nextWithPath(req), stale);
   }
 
   // If the user is not authenticated and trying to access a protected route, redirect to login
@@ -50,11 +74,11 @@ export async function middleware(req: NextRequest) {
   ) {
     const signInUrl = new URL("/sign-in", req.url);
     signInUrl.searchParams.set("callbackUrl", pathname);
-    return NextResponse.redirect(signInUrl);
+    return finish(NextResponse.redirect(signInUrl), stale);
   }
 
   // Otherwise, allow the request to continue
-  return nextWithPath(req);
+  return finish(nextWithPath(req), stale);
 }
 
 export const config = {

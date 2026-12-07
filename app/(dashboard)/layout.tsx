@@ -21,7 +21,13 @@ const DashboardLayout = async ({ children }: Props) => {
     getPhaseState(),
     getCurrentUser(),
   ]);
-  // Applicants stay on /apply until their decision is released (status leaves pending).
+  const path = (await headers()).get("x-pathname") ?? "";
+  // Accepted hackers can RSVP while applications are still open. Everyone else
+  // stays on /apply until their decision is released.
+  const acceptedRsvp =
+    phase === "registration-open" &&
+    user?.status === "accepted" &&
+    (path === "/rsvp" || path.startsWith("/rsvp/"));
   const early =
     EARLY_PHASES.has(phase) ||
     (phase === "pre-event" &&
@@ -29,8 +35,7 @@ const DashboardLayout = async ({ children }: Props) => {
       UNDECIDED.has(user.status) &&
       !STAFF.has(user.role));
 
-  if (early) {
-    const path = (await headers()).get("x-pathname") ?? "";
+  if (early && !acceptedRsvp) {
     if (path && !path.startsWith("/apply")) redirect("/apply");
 
     return (

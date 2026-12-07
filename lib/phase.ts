@@ -78,11 +78,8 @@ export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
     process.env.NODE_ENV === "development"
       ? jar.get(PHASE_PREVIEW_COOKIE)?.value
       : undefined;
-  // ponytail: missing dev cookie means registration-open. "config" is the explicit fallthrough.
-  const cookiePhase =
-    process.env.NODE_ENV === "development" && rawCookie == null
-      ? "registration-open"
-      : rawCookie;
+  // "config" and a missing cookie both use the database phase, then the dates.
+  const cookiePhase = rawCookie === "config" ? null : rawCookie;
   const phase = resolvePhase({
     now: new Date(),
     dates,

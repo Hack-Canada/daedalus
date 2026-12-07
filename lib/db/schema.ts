@@ -557,6 +557,26 @@ export type EmailCampaignRecipient =
 export type NewEmailCampaignRecipient =
   typeof emailCampaignRecipients.$inferInsert;
 
+export const emailTemplateRevisions = pgTable("emailTemplateRevision", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  templateId: text("templateId").notNull(),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  status: text("status").notNull().default("pending"),
+  proposedById: text("proposedById")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  reviewedById: text("reviewedById").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("createdAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  reviewedAt: timestamp("reviewedAt"),
+});
+
 export const shopItems = pgTable("shopItem", {
   id: text("id")
     .primaryKey()

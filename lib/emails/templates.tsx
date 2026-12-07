@@ -38,7 +38,7 @@ export const emailTemplates: EmailTemplate[] = [
         verificationUrl={`${APP_URL}/email-verification?token=abc123&code=123456&email=john@example.com`}
       />
     ),
-    subject: "Welcome to Hack Canada!",
+    subject: "123456 is your Hack Canada code",
   },
   {
     id: "new-application-submitted-email",

@@ -14,7 +14,6 @@ const ApplicationReminderEmail = ({
   hasDraft ? (
     <EmailShell
       preview="Your Hack Canada application is saved. Just hit submit."
-      scene="request"
       title="Almost there!"
       action={{ href: `${APP_URL}/apply`, label: "Finish my application" }}
       footnote="You're getting this because you started a Hack Canada application."
@@ -30,7 +29,6 @@ const ApplicationReminderEmail = ({
   ) : (
     <EmailShell
       preview="Your Hack Canada application is waiting for you"
-      scene="request"
       title="Still thinking about it?"
       action={{ href: `${APP_URL}/apply`, label: "Start my application" }}
       footnote="You're getting this because you have a Hack Canada account."

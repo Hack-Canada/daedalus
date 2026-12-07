@@ -23,6 +23,8 @@ export const users = pgTable("user", {
   password: text("password"),
   role: text("role").default("unassigned").notNull(),
   applicationStatus: text("applicationStatus").notNull().default("not_applied"),
+  // True only after the accept/reject email for the current status was sent.
+  decisionEmailSent: boolean("decisionEmailSent"),
   acceptedAt: timestamp("acceptedAt"),
   rsvpAt: timestamp("rsvpAt"),
   createdAt: timestamp("createdAt")
@@ -380,6 +382,16 @@ export const checkIns = pgTable("checkIn", {
 export type CheckIn = typeof checkIns.$inferSelect;
 export type NewCheckIn = typeof checkIns.$inferInsert;
 
+// Snapshot of last year's submitted applicants, keyed by normalized email.
+export const priorYear = pgTable("priorYear", {
+  email: text("email").primaryKey(),
+  status: text("status").notNull(),
+  rsvped: boolean("rsvped").notNull(),
+  checkedIn: boolean("checkedIn").notNull(),
+});
+
+export type PriorYear = typeof priorYear.$inferSelect;
+
 export const challenges = pgTable("challenges", {
   id: text("id")
     .primaryKey()
@@ -544,6 +556,26 @@ export type EmailCampaignRecipient =
   typeof emailCampaignRecipients.$inferSelect;
 export type NewEmailCampaignRecipient =
   typeof emailCampaignRecipients.$inferInsert;
+
+export const emailTemplateRevisions = pgTable("emailTemplateRevision", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  templateId: text("templateId").notNull(),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  status: text("status").notNull().default("pending"),
+  proposedById: text("proposedById")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  reviewedById: text("reviewedById").references(() => users.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("createdAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  reviewedAt: timestamp("reviewedAt"),
+});
 
 export const shopItems = pgTable("shopItem", {
   id: text("id")

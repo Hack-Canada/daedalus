@@ -57,7 +57,7 @@ export async function POST(req: Request) {
 
     // Accepted people are still unassigned. Submitting this form sets role to hacker.
     const canRsvp =
-      existingUser.status === "accepted" && existingUser.role !== "hacker";
+      existingUser.applicationStatus === "accepted" && existingUser.role !== "hacker";
 
     if (!canRsvp) {
       return NextResponse.json<RsvpResponse>({

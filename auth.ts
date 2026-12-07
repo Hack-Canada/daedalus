@@ -1,9 +1,11 @@
 import { cache } from "react";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { and, eq, isNull } from "drizzle-orm";
 import NextAuth, { DefaultSession } from "next-auth";
 
 import authConfig from "./auth.config";
 import { db } from "./lib/db";
+import { users } from "./lib/db/schema";
 import {
   createVerificationToken,
   getVerificationTokenByEmail,
@@ -46,6 +48,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const existingUser = await getUserByEmail(email);
         if (!existingUser && !features.userRegistration) return false;
+        if (existingUser && !existingUser.emailVerified) {
+          await markOauthEmailVerified(existingUser.id);
+        }
 
         return true;
       }
@@ -132,8 +137,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
   },
+  events: {
+    async createUser({ user }) {
+      if (user.id) await markOauthEmailVerified(user.id);
+    },
+  },
   ...authConfig,
 });
+
+async function markOauthEmailVerified(userId: string) {
+  await db
+    .update(users)
+    .set({ emailVerified: new Date() })
+    .where(and(eq(users.id, userId), isNull(users.emailVerified)));
+}
 
 export const getCurrentUser = cache(async () => {
   const session = await auth();

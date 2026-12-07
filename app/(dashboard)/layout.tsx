@@ -22,13 +22,17 @@ const DashboardLayout = async ({ children }: Props) => {
     getPhaseState(),
     getCurrentUser(),
   ]);
+  // Role stays unassigned until RSVP, which is what promotes them to hacker.
+  const awaitingRsvp =
+    !!user && user.status === "accepted" && user.role !== "hacker";
   // Applicants stay on /apply until their decision is released (status leaves pending).
   const early =
-    EARLY_PHASES.has(phase) ||
-    (phase === "pre-event" &&
-      !!user &&
-      UNDECIDED.has(user.status) &&
-      !STAFF.has(user.role));
+    !awaitingRsvp &&
+    (EARLY_PHASES.has(phase) ||
+      (phase === "pre-event" &&
+        !!user &&
+        UNDECIDED.has(user.status) &&
+        !STAFF.has(user.role)));
 
   if (early) {
     const path = (await headers()).get("x-pathname") ?? "";

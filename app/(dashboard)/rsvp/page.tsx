@@ -12,11 +12,9 @@ const RSVPPage = async () => {
     redirect("/");
   }
 
-  // Ensure that the user is qualified to RSVP
-  // - user must be accepted
-  // - user must not ALREADY be a hacker
+  // Accepted people are still unassigned. RSVP is what sets role to hacker.
   const canRsvp =
-    currentUser?.status === "accepted" && currentUser.role !== "hacker";
+    currentUser.status === "accepted" && currentUser.role !== "hacker";
 
   if (!canRsvp) {
     redirect("/");
@@ -28,9 +26,9 @@ const RSVPPage = async () => {
     redirect("/");
   }
 
-  // Calculate 5 days from the acceptedAt date
+  // Calculate 7 days from the acceptedAt date
   const rsvpDeadline = new Date(acceptedAt);
-  rsvpDeadline.setDate(rsvpDeadline.getDate() + 5);
+  rsvpDeadline.setDate(rsvpDeadline.getDate() + 7);
 
   // Format the date for display
   const rsvpDeadlineFormatted = rsvpDeadline.toLocaleDateString("en-US", {
@@ -41,7 +39,7 @@ const RSVPPage = async () => {
     day: "numeric",
   });
 
-  // TODO (maybe): If exactly 5 days has passed, process an automatic rejection
+  // TODO (maybe): If exactly 7 days has passed, process an automatic rejection
 
   return (
     <PageWrapper className="3xl:max-w-screen-lg">

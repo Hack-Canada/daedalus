@@ -55,11 +55,9 @@ export async function POST(req: Request) {
       });
     }
 
-    // Ensure that the user is qualified to RSVP
-    // - user must be accepted
-    // - user must not ALREADY be a hacker
+    // Accepted people are still unassigned. Submitting this form sets role to hacker.
     const canRsvp =
-      currentUser?.status === "accepted" && currentUser.role !== "hacker";
+      existingUser.status === "accepted" && existingUser.role !== "hacker";
 
     if (!canRsvp) {
       return NextResponse.json<RsvpResponse>({

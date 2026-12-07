@@ -11,7 +11,7 @@ export function SpotsMeter({
   const spotsLeft = Math.max(0, MAX_TEAM_SIZE - memberCount);
   return (
     <p
-      className={cn("flex items-center gap-3 text-sm text-white/70", className)}
+      className={cn("flex items-center gap-3 text-sm text-textSecondary", className)}
     >
       <span className="flex gap-1.5" aria-hidden>
         {Array.from({ length: MAX_TEAM_SIZE }, (_, index) => (
@@ -19,7 +19,7 @@ export function SpotsMeter({
             key={index}
             className={cn(
               "size-2.5 rounded-full",
-              index < memberCount ? "bg-sky-300" : "ring-1 ring-white/30",
+              index < memberCount ? "bg-brand" : "opacity-35 ring-1 ring-current",
             )}
           />
         ))}
@@ -27,8 +27,8 @@ export function SpotsMeter({
       <span>
         {memberCount} of {MAX_TEAM_SIZE}
         {spotsLeft > 0
-          ? ` · ${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} open`
-          : " · full"}
+          ? `, ${spotsLeft} ${spotsLeft === 1 ? "spot" : "spots"} open`
+          : ", team is full"}
       </span>
     </p>
   );

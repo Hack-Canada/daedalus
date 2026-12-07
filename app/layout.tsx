@@ -1,3 +1,4 @@
+import { ThemeProvider } from "next-themes";
 import type { Metadata } from "next";
 
 import "./globals.css";
@@ -8,7 +9,7 @@ import { SessionProvider } from "next-auth/react";
 
 import { eventVenue, hackathonYear, siteConfig } from "@/config/site";
 import { getActiveBanners } from "@/lib/db/queries/banner";
-import { fredoka, londrina, rubik } from "@/lib/fonts";
+import { londrina, rubik, satoshi } from "@/lib/fonts";
 import { getPhaseState } from "@/lib/phase";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
@@ -111,7 +112,7 @@ export default async function RootLayout({
   };
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <script
           type="application/ld+json"
@@ -130,7 +131,8 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={cn("", fredoka.className, rubik.variable, londrina.variable)}>
+      <body className={cn(satoshi.variable, satoshi.className, rubik.variable, londrina.variable)}>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
         <PhaseProvider value={phase}>
           <SiteBanner banners={banners} />
           <Toaster richColors position="bottom-center" />
@@ -139,6 +141,7 @@ export default async function RootLayout({
           </SessionProvider>
           {process.env.NODE_ENV === "development" ? <PhaseSwitcher /> : null}
         </PhaseProvider>
+        </ThemeProvider>
       </body>
       <Script id="clarity-script" strategy="afterInteractive">
         {`

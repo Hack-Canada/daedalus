@@ -42,19 +42,20 @@ const RSVPPage = async () => {
   // TODO (maybe): If exactly 7 days has passed, process an automatic rejection
 
   return (
-    <PageWrapper className="3xl:max-w-screen-lg">
-      <div className="mb-8">
-        <div className="mb-2 w-fit text-textPrimary">
-          <h1 className="text-[28px] leading-tight font-medium md:text-[32px] md:text-4xl">RSVP</h1>
+    <PageWrapper>
+      <div className="flex max-w-3xl flex-col gap-6 md:gap-8">
+        <div className="space-y-1.5">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
+            RSVP
+          </h1>
+          <p className="text-[15px] leading-relaxed text-textSecondary">
+            Congratulations {currentUser.name?.split(" ")[0]}! Welcome to Hack
+            Canada. Confirm your spot by {rsvpDeadlineFormatted}.
+          </p>
         </div>
-        <p className="mb-1 max-w-3xl text-textMuted max-md:text-sm">
-          Congratulations {currentUser.name?.split(" ")[0]}! Welcome to Hack
-          Canada! To confirm your acceptance, please complete the form below by{" "}
-          {rsvpDeadlineFormatted}.
-        </p>
-      </div>
 
-      <RSVPForm />
+        <RSVPForm />
+      </div>
     </PageWrapper>
   );
 };

@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { db } from "@/lib/db";
+import { db, ensureBettingTables } from "@/lib/db";
 import { betMarkets, bets, miniGamePlays, users } from "@/lib/db/schema";
 
 const pools = {
@@ -12,6 +12,7 @@ const pools = {
 export type MarketSummary = Awaited<ReturnType<typeof listMarkets>>[number];
 
 export async function listMarkets() {
+  await ensureBettingTables();
   return db
     .select({
       id: betMarkets.id,
@@ -51,6 +52,7 @@ export async function getMarket(id: string) {
 }
 
 export async function getUserBets(userId: string) {
+  await ensureBettingTables();
   return db
     .select({
       id: bets.id,
@@ -71,6 +73,7 @@ export async function getUserBets(userId: string) {
 
 /** Net points won from resolved bets and mini games, best first. */
 export async function getBetLeaderboard(limit = 10) {
+  await ensureBettingTables();
   const betNet = await db
     .select({
       userId: bets.userId,
@@ -117,6 +120,7 @@ export async function getBetLeaderboard(limit = 10) {
 }
 
 export async function getCupsPlaysToday(userId: string) {
+  await ensureBettingTables();
   const since = new Date();
   since.setHours(0, 0, 0, 0);
   const [row] = await db

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "@/lib/db";
+import { db, ensureBettingTables } from "@/lib/db";
 import { betMarkets, bets } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
@@ -18,6 +18,7 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureBettingTables();
     const user = await getCurrentUser();
     if (!user?.id || !isOrganizer(user.role)) return fail("Only organizers can settle markets", 401);
     const { marketId, outcome } = schema.parse(await req.json());

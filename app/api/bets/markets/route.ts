@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
 
-import { db } from "@/lib/db";
+import { db, ensureBettingTables } from "@/lib/db";
 import { betMarkets } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
 import { fail, handleError } from "@/lib/betting/respond";
@@ -21,6 +21,7 @@ const updateSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  await ensureBettingTables();
   try {
     const user = await getCurrentUser();
     if (!user?.id || !isOrganizer(user.role)) return fail("Only organizers can open markets", 401);
@@ -38,6 +39,7 @@ export async function POST(req: NextRequest) {
 /** Pause or reopen betting on a market before it's settled. */
 export async function PATCH(req: NextRequest) {
   try {
+    await ensureBettingTables();
     const user = await getCurrentUser();
     if (!user?.id || !isOrganizer(user.role)) return fail("Only organizers can change markets", 401);
     const { marketId, status } = updateSchema.parse(await req.json());

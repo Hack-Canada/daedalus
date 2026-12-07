@@ -6,7 +6,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { CUPS_COUNT, CUPS_MAX_STAKE, CUPS_MIN_STAKE, CUPS_PLAYS_PER_DAY } from "@/config/betting";
-import { db } from "@/lib/db";
+import { db, ensureBettingTables } from "@/lib/db";
 import { miniGamePlays } from "@/lib/db/schema";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { fail, handleError } from "@/lib/betting/respond";
@@ -18,6 +18,7 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureBettingTables();
     const user = await getCurrentUser();
     if (!user?.id) return fail("Sign in to play", 401);
     if (user.role === "unassigned") return fail("Only event participants can play", 403);

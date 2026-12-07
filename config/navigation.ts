@@ -11,6 +11,7 @@ import {
   ShoppingBag,
   Star,
   User,
+  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -33,7 +34,8 @@ export const navSections: NavSection[] = [
     items: [
       { name: "Home", href: "/", icon: Home },
       { name: "Profile", href: "/profile", icon: User },
-      { name: "Applications", href: "/applications", icon: NotebookPen },
+      { name: "Application review", href: "/apply/review", icon: NotebookPen },
+      { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },
       { name: "QR Code", href: "/qr-code", icon: QrCode },
     ],

@@ -84,7 +84,7 @@ export const ApplicationCard = ({
       {alreadyApplied && (
         <div className="max-xs:w-full relative z-30 mt-4">
           <Link
-            href="/apply"
+            href="/apply/review"
             className="border-transparent bg-primary text-white hover:bg-primaryDark max-xs:w-full max-xs:justify-center pointer-events-auto inline-flex cursor-pointer items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-all"
           >
             <svg

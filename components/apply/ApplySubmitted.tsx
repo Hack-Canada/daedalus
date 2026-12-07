@@ -183,9 +183,9 @@ export function ApplySubmitted({
                 )}
                 <Link
                   href="/apply/review"
-                  className="inline-block text-textMuted underline underline-offset-4 transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                  className="inline-block text-textMuted underline underline-offset-4 transition-colors hover:text-textPrimary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
                 >
-                  Review your answers
+                  Review your application
                 </Link>
               </div>
             </TeamPage>

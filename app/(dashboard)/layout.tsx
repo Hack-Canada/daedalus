@@ -14,8 +14,6 @@ type Props = {
 };
 
 const EARLY_PHASES = new Set(["pre-registration", "registration-open"]);
-const UNDECIDED = new Set(["not_applied", "pending"]);
-const STAFF = new Set(["admin", "organizer", "mentor", "volunteer"]);
 
 const DashboardLayout = async ({ children }: Props) => {
   const [{ phase }, user] = await Promise.all([
@@ -31,13 +29,8 @@ const DashboardLayout = async ({ children }: Props) => {
     phase === "registration-open" &&
     user?.status === "accepted" &&
     (path === "/rsvp" || path.startsWith("/rsvp/"));
-  const early =
-    !awaitingRsvp &&
-    (EARLY_PHASES.has(phase) ||
-      (phase === "pre-event" &&
-        !!user &&
-        UNDECIDED.has(user.status) &&
-        !STAFF.has(user.role)));
+  // Once applications close, not-applied and pending users get the normal shell.
+  const early = !awaitingRsvp && EARLY_PHASES.has(phase);
 
   if (early && !acceptedRsvp) {
     // Match /apply exactly. startsWith("/apply") also matches /applications,

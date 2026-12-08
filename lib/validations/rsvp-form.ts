@@ -2,7 +2,7 @@ import { z } from "zod";
 import { isValidPhoneNumber, parsePhoneNumber } from "libphonenumber-js";
 
 // T-shirt size options
-export const TSHIRT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"] as const;
+export const TSHIRT_SIZES = ["S", "M", "L"] as const;
 
 // Dietary restriction options
 export const DIETARY_RESTRICTIONS = [

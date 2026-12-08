@@ -48,14 +48,16 @@ export const AcceptedContent = ({ role }: AcceptedContentProps) => {
         />
       }
     >
-      <div className="mb-6 flex items-center gap-3 rounded-xl bg-brandSoft px-4 py-3">
-        <CalendarClock className="size-4 shrink-0 text-brand" aria-hidden />
-        <p className="text-sm leading-snug text-textPrimary">
-          <span className="font-medium">RSVP within 7 days</span>
-          <span className="text-textSecondary"> to keep your spot.</span>
-        </p>
+      <div className="mt-5 space-y-4">
+        <div className="flex w-fit max-w-full items-center gap-3 rounded-xl bg-brandSoft px-4 py-3">
+          <CalendarClock className="size-4 shrink-0 text-brand" aria-hidden />
+          <p className="text-sm leading-snug text-textPrimary">
+            <span className="font-medium">RSVP within 7 days</span>
+            <span className="text-textSecondary"> to keep your spot.</span>
+          </p>
+        </div>
+        <CancelRSVP />
       </div>
-      <CancelRSVP />
     </StatusContent>
   );
 };

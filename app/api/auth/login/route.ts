@@ -24,7 +24,6 @@ async function getEmailVerificationRedirect(email: string, name: string) {
   const result = await sendWelcomeEmail({
     name,
     email,
-    subject: "Verify your email address for Hack Canada",
     token: tokenId,
     verificationCode: code,
   });

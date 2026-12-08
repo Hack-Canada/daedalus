@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 
-import { db } from "..";
+import { db, ensureDecisionEmailColumn } from "..";
 import { users } from "../schema";
 
 export const getUserById = async (userId: string) => {
   try {
+    await ensureDecisionEmailColumn();
     const [user] = await db.select().from(users).where(eq(users.id, userId));
     return user;
   } catch (error) {
@@ -15,6 +16,7 @@ export const getUserById = async (userId: string) => {
 
 export const getUserByEmail = async (email: string) => {
   try {
+    await ensureDecisionEmailColumn();
     const user = await db
       .select()
       .from(users)

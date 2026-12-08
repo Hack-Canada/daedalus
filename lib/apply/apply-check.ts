@@ -13,7 +13,8 @@ assert.equal(wordCount(""), 0);
 assert.equal(wordCount("   "), 0);
 assert.equal(travelAmountError(""), null);
 assert.equal(travelAmountError("200"), null);
-assert.equal(travelAmountError("201"), TRAVEL_CAP_MESSAGE);
+assert.equal(travelAmountError("350"), null);
+assert.equal(travelAmountError("351"), TRAVEL_CAP_MESSAGE);
 assert.equal(travelAmountError("nope"), "Enter a whole dollar amount.");
 
 assert.equal(safeCallbackUrl("/apply"), "/apply");

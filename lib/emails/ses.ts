@@ -28,6 +28,7 @@ const REPLY_TO = "hi@hackcanada.org";
 type SendEmailResult = {
   success: boolean;
   error?: string;
+  messageId?: string;
 };
 
 type InlineImage = {
@@ -124,8 +125,9 @@ export const sendEmail = async (
   });
 
   try {
-    await ses.send(command);
-    return { success: true };
+    const response = await ses.send(command);
+    console.log("Email sent", { to, messageId: response.MessageId });
+    return { success: true, messageId: response.MessageId };
   } catch (error) {
     console.error("Error sending email with SES:", error);
     return {
@@ -138,13 +140,12 @@ export const sendEmail = async (
 type WelcomeEmailProps = {
   name: string;
   email: string;
-  subject: string;
   verificationCode: string;
   token: string;
 };
 
 export const sendWelcomeEmail = async (data: WelcomeEmailProps) => {
-  const { name, email, subject, verificationCode, token } = data;
+  const { name, email, verificationCode, token } = data;
 
   const verificationUrl = `${APP_URL}/email-verification?${new URLSearchParams({ token, code: verificationCode, email })}`;
 
@@ -158,11 +159,10 @@ export const sendWelcomeEmail = async (data: WelcomeEmailProps) => {
 
   const result = await sendEmail(
     email,
-    subject,
+    `${verificationCode} is your Hack Canada code`,
     body,
     process.env.AWS_SES_NO_REPLY_EMAIL,
   );
-  console.log("Email result:", result);
   return result;
 };
 

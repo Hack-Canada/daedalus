@@ -6,27 +6,23 @@ const BLOCKED = [
   "/email-verification",
 ];
 
-const APPLY = "/apply";
+const HOME = "/";
 
-/** Same-origin path only. A missing, blocked, or dashboard-home callback opens apply. */
+/** Same-origin path only. A missing or blocked callback opens home. */
 export function safeCallbackUrl(value: string | null | undefined) {
   if (
     !value ||
-    value === "/" ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
     value.includes("\\") ||
     value.includes("://")
   ) {
-    return APPLY;
+    return HOME;
   }
 
   const path = value.split("?")[0];
-  if (
-    path === "/" ||
-    BLOCKED.some((page) => path === page || path.startsWith(`${page}/`))
-  ) {
-    return APPLY;
+  if (BLOCKED.some((page) => path === page || path.startsWith(`${page}/`))) {
+    return HOME;
   }
 
   return value;

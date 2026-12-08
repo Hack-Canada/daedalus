@@ -177,7 +177,7 @@ const SignUpForm = ({}: Props) => {
         <div className="h-px flex-1 bg-white/20" />
       </div>
 
-      <OAuthButtons mode="sign-up" callbackUrl="/apply" />
+      <OAuthButtons mode="sign-up" callbackUrl="/" />
     </Form>
   );
 };

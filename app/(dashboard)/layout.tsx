@@ -40,7 +40,7 @@ const DashboardLayout = async ({ children }: Props) => {
         !STAFF.has(user.role)));
 
   if (early && !acceptedRsvp) {
-    if (path && !path.startsWith("/apply")) redirect("/apply");
+    if (path && path !== "/" && !path.startsWith("/apply")) redirect("/apply");
 
     return (
       <div className="relative min-h-dvh bg-background">

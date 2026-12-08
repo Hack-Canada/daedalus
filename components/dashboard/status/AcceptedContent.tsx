@@ -48,13 +48,10 @@ export const AcceptedContent = ({ role }: AcceptedContentProps) => {
         />
       }
     >
-      <div className="mb-6 flex items-center gap-3 rounded-xl bg-brandSoft px-4 py-3">
-        <CalendarClock className="size-4 shrink-0 text-brand" aria-hidden />
-        <p className="text-sm leading-snug text-textPrimary">
-          <span className="font-medium">RSVP within 7 days</span>
-          <span className="text-textSecondary"> to keep your spot.</span>
-        </p>
-      </div>
+      <hr className="my-4 border-border md:my-6" />
+      <p className="mb-6 flex animate-pulse items-center justify-center gap-2 rounded-md border border-primary/50 bg-primary/20 px-3 py-2.5 text-center font-semibold text-primary max-md:text-sm">
+        😾 Action Required - RSVP 😾
+      </p>
       <CancelRSVP />
     </StatusContent>
   );

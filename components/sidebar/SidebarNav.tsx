@@ -21,10 +21,6 @@ const SidebarNav = ({ setIsOpen }: SidebarNavProps) => {
   const allowed = (item: NavItem) => {
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
-    if (item.href === "/profile" || item.href === "/qr-code") {
-      return !!role && role !== "unassigned";
-    }
-    if (item.href === "/schedule") return isEventActive;
     return true;
   };
 

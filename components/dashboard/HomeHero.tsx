@@ -49,8 +49,8 @@ export function HomeHero() {
               href={href}
               className={
                 i === 0
-                  ? "group inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-white/90"
-                  : "inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/15"
+                  ? "group inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-[#e8f2fd]"
+                  : "inline-flex items-center gap-2 rounded-lg bg-white/10 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-white/25"
               }
             >
               <Icon className="size-4" aria-hidden />

@@ -254,7 +254,7 @@ export function TeamManage({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="min-h-9 px-2 text-xs hover:text-red-300"
+                      className="min-h-9 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                       disabled={pending}
                       onClick={() => {
                         if (

@@ -48,7 +48,7 @@ export function ApplyMark() {
           <button
             type="button"
             onClick={() => signOut({ callbackUrl: "/sign-in" })}
-            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm text-textSecondary transition-colors hover:bg-black/[0.03] hover:text-textPrimary focus-visible:bg-black/[0.03] focus-visible:text-textPrimary focus-visible:outline-none"
+            className="flex w-full cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm text-textSecondary transition-colors hover:bg-wash hover:text-textPrimary focus-visible:bg-wash focus-visible:text-textPrimary focus-visible:outline-none"
           >
             <LogOut className="size-4" aria-hidden />
             Log out

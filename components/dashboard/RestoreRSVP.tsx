@@ -67,10 +67,10 @@ const RestoreRSVP = () => {
               type="button"
               onClick={onSubmit}
               disabled={isPending}
-              className="group relative cursor-pointer text-xs text-success transition-colors hover:text-green-300 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+              className="group relative cursor-pointer text-xs text-[#146b3a] transition-colors hover:text-[#0d4a28] disabled:cursor-not-allowed disabled:opacity-50 dark:text-[#8ee0b0] dark:hover:text-[#c8f5dc] md:text-sm"
             >
               {isPending ? "Restoring..." : "Yes, Restore My RSVP"}
-              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-green-300 transition-transform group-hover:scale-x-100" />
+              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-current transition-transform group-hover:scale-x-100" />
             </button>
           </div>
         </div>
@@ -83,10 +83,10 @@ const RestoreRSVP = () => {
             <button
               type="button"
               onClick={() => setShowConfirmation(true)}
-              className="group relative cursor-pointer text-xs text-success transition-colors hover:text-green-300 md:text-sm"
+              className="group relative cursor-pointer text-xs text-[#146b3a] transition-colors hover:text-[#0d4a28] dark:text-[#8ee0b0] dark:hover:text-[#c8f5dc] md:text-sm"
             >
               Restore My RSVP
-              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-green-300 transition-transform group-hover:scale-x-100" />
+              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-current transition-transform group-hover:scale-x-100" />
             </button>
           </form>
         </div>

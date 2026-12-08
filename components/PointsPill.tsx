@@ -37,7 +37,7 @@ export const PointsPill = ({ points: initial, compact, className }: Props) => {
   }, [pathname]);
 
   const pillClass = cn(
-    "border-border bg-surface shadow-card flex items-center gap-2 rounded-xl border py-1.5 pr-4 pl-1.5 transition-colors hover:border-black/15",
+    "border-border bg-surface shadow-card flex items-center gap-2 rounded-xl border py-1.5 pr-4 pl-1.5 transition-colors hover:border-primary/40",
     compact && "py-1 pr-3 pl-1",
     className,
   );

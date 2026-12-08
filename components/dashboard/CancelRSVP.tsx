@@ -60,7 +60,7 @@ const CancelRSVP = () => {
             <button
               type="button"
               onClick={() => setShowConfirmation(false)}
-              className="cursor-pointer text-xs text-success hover:text-green-300 md:text-sm"
+              className="cursor-pointer text-xs text-[#146b3a] hover:text-[#0d4a28] dark:text-[#8ee0b0] dark:hover:text-[#c8f5dc] md:text-sm"
             >
               Let&apos;s keep it!
             </button>
@@ -69,10 +69,10 @@ const CancelRSVP = () => {
               type="button"
               onClick={onSubmit}
               disabled={isPending}
-              className="group relative cursor-pointer text-xs text-primary transition-colors hover:text-primaryLight disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
+              className="group relative cursor-pointer text-xs text-primary transition-colors hover:text-primaryDark disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-[#9ecbff] md:text-sm"
             >
               {isPending ? "Cancelling..." : "Confirm Cancellation"}
-              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-primaryLight transition-transform group-hover:scale-x-100" />
+              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-current transition-transform group-hover:scale-x-100" />
             </button>
           </div>
         </div>
@@ -86,10 +86,10 @@ const CancelRSVP = () => {
             <button
               type="button"
               onClick={() => setShowConfirmation(true)}
-              className="group relative cursor-pointer text-xs text-primary transition-colors hover:text-primaryLight md:text-sm"
+              className="group relative cursor-pointer text-xs text-primary transition-colors hover:text-primaryDark dark:hover:text-[#9ecbff] md:text-sm"
             >
               Cancel RSVP
-              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-primaryLight transition-transform group-hover:scale-x-100" />
+              <span className="absolute inset-x-0 bottom-0 h-px origin-center scale-x-0 bg-current transition-transform group-hover:scale-x-100" />
             </button>
           </form>
         </div>

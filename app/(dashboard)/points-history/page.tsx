@@ -135,7 +135,7 @@ export default async function PointsHistoryPage() {
               <Link href="/challenges" className="rounded-lg bg-gold px-3.5 py-2 text-sm font-medium text-ink transition-opacity hover:opacity-90">
                 Earn more
               </Link>
-              <Link href="/shops" className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-white/15">
+              <Link href="/shops" className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-white/25">
                 Spend in the store
               </Link>
             </div>

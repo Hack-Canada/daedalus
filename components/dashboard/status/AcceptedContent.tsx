@@ -1,4 +1,4 @@
-import { Angry } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 
 import { statusConfig } from "@/config/status";
 import { Confetti } from "@/components/ui/confetti";

@@ -6,7 +6,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { QR_LOGO_SRC } from "@/config/qr-code";
 import { displayRole } from "@/lib/role-label";
 import { BackButton } from "@/components/ui/back-button";
-import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 import { QRCodeActions } from "@/components/qr-code/QRCodeActions";
 
@@ -17,14 +16,7 @@ export default async function QRCodePage() {
     redirect("/sign-in");
   }
 
-  if (currentUser.role === "unassigned") {
-    return (
-      <EmptyPage
-        title="QR Code Page"
-        message="Sorry, this feature is only available to participants."
-      />
-    );
-  }
+  if (currentUser.role === "unassigned") redirect("/");
 
   const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
 

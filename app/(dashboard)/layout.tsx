@@ -23,8 +23,10 @@ const DashboardLayout = async ({ children }: Props) => {
     getCurrentUser(),
   ]);
   const path = (await headers()).get("x-pathname") ?? "";
-  // Accepted hackers can RSVP while applications are still open. Everyone else
-  // stays on /apply until their decision is released.
+  // Role stays unassigned until RSVP, which is what promotes them to hacker.
+  const awaitingRsvp =
+    !!user && user.status === "accepted" && user.role !== "hacker";
+  // The RSVP URL itself also stays open while applications are still open.
   const acceptedRsvp =
     phase === "registration-open" &&
     user?.status === "accepted" &&

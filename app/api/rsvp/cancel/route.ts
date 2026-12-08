@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { ApiResponse } from "@/types/api";
 import { db } from "@/lib/db";
 import { hackerApplications, rsvp, users } from "@/lib/db/schema";
+import { sendRsvpCancelEmail } from "@/lib/emails/ses";
 
 export async function POST(
   req: NextRequest,
@@ -18,6 +19,8 @@ export async function POST(
         message: "You must be logged in to cancel your RSVP.",
       });
     }
+
+    const accountId = currentUser.id;
 
     const body = await req.json();
     const { userId } = body;
@@ -43,12 +46,18 @@ export async function POST(
       });
     }
 
-    // Update user status
-    await db.transaction(async (tx) => {
-      if (!currentUser.id) {
-        throw new Error("User not found");
-      }
+    if (!currentUser.email) {
+      return NextResponse.json({
+        success: false,
+        message: "We couldn't find an email for this account.",
+      });
+    }
 
+    const email = currentUser.email;
+    const name = currentUser.name?.trim() || "there";
+
+    // Update user status. Email failure rolls the cancel back.
+    await db.transaction(async (tx) => {
       await tx
         .update(users)
         .set({
@@ -56,17 +65,28 @@ export async function POST(
           rsvpAt: new Date(0), // Set to Unix epoch time
           applicationStatus: "cancelled",
         })
-        .where(eq(users.id, currentUser.id));
+        .where(eq(users.id, accountId));
 
       await tx
         .update(hackerApplications)
         .set({
           internalResult: "cancelled",
         })
-        .where(eq(hackerApplications.userId, currentUser.id));
+        .where(eq(hackerApplications.userId, accountId));
 
       // Delete rsvp info
-      await tx.delete(rsvp).where(eq(rsvp.userId, currentUser.id));
+      await tx.delete(rsvp).where(eq(rsvp.userId, accountId));
+
+      const emailResult = await sendRsvpCancelEmail({
+        name,
+        email,
+        userId: accountId,
+      });
+      if (!emailResult.success) {
+        throw new Error(
+          "Failed to send cancellation email. Please try again.",
+        );
+      }
     });
 
     return NextResponse.json({

@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
 import { rsvp, users } from "@/lib/db/schema";
-import { sendHackathonPrepEmail } from "@/lib/emails/ses";
+import { sendRsvpConfirmEmail } from "@/lib/emails/ses";
 import { getPhaseState } from "@/lib/phase";
 import { RsvpFormSchema } from "@/lib/validations/rsvp-form";
 
@@ -95,9 +95,8 @@ export async function POST(req: Request) {
 
       await tx.insert(rsvp).values(rsvpInsertData);
 
-      // Send hackathon prep email after DB updates
-      const emailResult = await sendHackathonPrepEmail({
-        name: existingUser.name.split(" ")[0],
+      const emailResult = await sendRsvpConfirmEmail({
+        name: existingUser.name,
         email: existingUser.email,
         userId,
       });

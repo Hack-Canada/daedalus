@@ -4,6 +4,7 @@ import ApplicationReminderEmail from "@/components/emails/ApplicationReminderEma
 import ApplicationSubmittedEmail from "@/components/emails/ApplicationSubmittedEmail";
 import { APP_URL } from "@/components/emails/EmailShell";
 import HackathonPrepEmail from "@/components/emails/HackathonPrepEmail";
+import { RsvpCancelEmail, RsvpConfirmEmail } from "@/components/emails/RsvpEmails";
 import ResetPasswordEmail from "@/components/emails/ResetPasswordEmail";
 import TeamAcceptedEmail from "@/components/emails/TeamAcceptedEmail";
 import TeamRequestEmail from "@/components/emails/TeamRequestEmail";
@@ -26,6 +27,20 @@ export const emailTemplates: EmailTemplate[] = [
     description: "Pre-event preparation",
     component: <HackathonPrepEmail name="Taylor Davis" userId="user_12345" />,
     subject: "Get Ready for Hack Canada!",
+  },
+  {
+    id: "rsvp-confirm",
+    name: "RSVP Confirmation",
+    description: "Sent when someone confirms their RSVP",
+    component: <RsvpConfirmEmail name="Taylor Davis" />,
+    subject: "You're confirmed for Hack Canada",
+  },
+  {
+    id: "rsvp-cancel",
+    name: "RSVP Cancel",
+    description: "Sent when someone cancels their RSVP",
+    component: <RsvpCancelEmail name="Taylor Davis" />,
+    subject: "Your Hack Canada RSVP is cancelled",
   },
   {
     id: "new-welcome-email",

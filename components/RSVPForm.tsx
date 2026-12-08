@@ -37,7 +37,7 @@ const RSVPForm = () => {
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-6 rounded-lg border-border sm:border sm:p-6 sm:shadow-xs"
+        className="space-y-8 rounded-2xl border border-border bg-surface p-6 shadow-card md:p-8"
       >
         <div className="grid gap-6 md:grid-cols-2 md:gap-8">
           <FormField
@@ -288,8 +288,7 @@ const RSVPForm = () => {
         <Button
           type="submit"
           disabled={isPending}
-          variant="primary"
-          className="w-full"
+          className="min-h-11 w-full sm:w-auto"
         >
           {isPending ? "Submitting..." : "Confirm Attendance"}
         </Button>

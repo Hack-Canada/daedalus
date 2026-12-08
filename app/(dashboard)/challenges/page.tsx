@@ -12,6 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { BackButton } from "@/components/ui/back-button";
 import { ChallengeGrid } from "@/components/challenges/ChallengeGrid";
+import { requireDuringEvent } from "@/lib/phase";
 import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
@@ -32,6 +33,8 @@ export default async function ChallengesPage() {
   if (!currentUser?.id) {
     redirect("/sign-in");
   }
+
+  await requireDuringEvent();
 
   // Determine user's application status to block if needed
   if (currentUser.role === "unassigned") {
@@ -99,17 +102,14 @@ export default async function ChallengesPage() {
   return (
     <PageWrapper>
       <div className="flex flex-col gap-6 md:gap-8">
-        {/* Page Header */}
-        <div className="space-y-2">
-          <div className="w-fit bg-linear-to-r from-primary via-sky-400 to-primary bg-clip-text text-transparent">
-            <h1 className="font-rubik text-3xl font-bold">Challenges</h1>
-          </div>
-          <p className="text-textMuted max-md:text-sm">
-            Complete challenges to earn points and unlock rewards. Click a card
-            to view full details and submission steps.
+        <div className="space-y-1">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
+            Challenges
+          </h1>
+          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
+            Finish missions around the venue to earn points for the shop.
           </p>
         </div>
-
         {/* Challenge Grid */}
         <ChallengeGrid
           challenges={challengesWithStatus}

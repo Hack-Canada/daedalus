@@ -12,13 +12,15 @@
     "format": "prettier --write .",
     "db:studio": "drizzle-kit studio --config drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
-    "db:migrate": "bun ./scripts/db-migrate.ts"
+    "db:migrate": "bun ./scripts/db-migrate.ts",
+    "db:seed-economy": "bun ./scripts/seed-economy.ts"
   },
   "dependencies": {
     "@auth/core": "^0.37.4",
     "@auth/drizzle-adapter": "^1.7.4",
     "@aws-sdk/client-s3": "^3.975.0",
     "@aws-sdk/client-ses": "^3.721.0",
+    "@heroicons/react": "^2.2.0",
     "@neondatabase/serverless": "^0.10.4",
     "@next/env": "^16.0.10",
     "@radix-ui/react-accordion": "^1.2.12",

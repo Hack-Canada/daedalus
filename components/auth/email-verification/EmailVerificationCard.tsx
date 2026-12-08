@@ -213,7 +213,7 @@ export function EmailVerificationCard() {
 
           <Button
             variant="outline"
-            className="w-full text-sm"
+            className="w-full border-white/15 bg-white/5 text-sm text-white/80 hover:border-white/30 hover:bg-white/10 hover:text-white"
             onClick={handleCheckStatus}
             disabled={isLoading || isCheckingStatus}
           >

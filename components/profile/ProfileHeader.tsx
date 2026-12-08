@@ -2,11 +2,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { Pencil } from "lucide-react";
 
+import { displayRole } from "@/lib/role-label";
+import { UserAvatar } from "@/components/UserAvatar";
 import { buttonVariants } from "@/components/ui/button";
 
 interface ProfileHeaderProps {
   name: string;
   role: string;
+  image?: string | null;
   bio?: string | null;
   isOwner: boolean;
 }
@@ -14,6 +17,7 @@ interface ProfileHeaderProps {
 export function ProfileHeader({
   name,
   role,
+  image,
   bio,
   isOwner,
 }: ProfileHeaderProps) {
@@ -37,11 +41,10 @@ export function ProfileHeader({
       <div className="mb-5 flex items-start justify-between gap-4">
         <div className="space-y-2.5">
           <div className="flex items-center gap-3">
-            <Image
-              src="/default-avatar.webp"
+            <UserAvatar
+              src={image}
               alt={name + "'s Avatar"}
-              width={48}
-              height={48}
+              size={48}
               className="aspect-square size-10 rounded-full ring-2 ring-primary/20 sm:size-12"
             />
             <h1 className="font-rubik text-2xl font-black tracking-wider text-textPrimary md:text-3xl lg:text-4xl">
@@ -49,11 +52,11 @@ export function ProfileHeader({
             </h1>
           </div>
           <span className="inline-block rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
-            {role}
+            {displayRole(role)}
           </span>
         </div>
 
-        {isOwner && (
+        {isOwner && role !== "unassigned" && (
           <Link
             title="Edit Profile"
             aria-label="Edit Profile"

@@ -12,11 +12,9 @@ const RSVPPage = async () => {
     redirect("/");
   }
 
-  // Ensure that the user is qualified to RSVP
-  // - user must be accepted
-  // - user must not ALREADY be a hacker
+  // Accepted people are still unassigned. RSVP is what sets role to hacker.
   const canRsvp =
-    currentUser?.status === "accepted" && currentUser.role !== "hacker";
+    currentUser.status === "accepted" && currentUser.role !== "hacker";
 
   if (!canRsvp) {
     redirect("/");
@@ -28,9 +26,9 @@ const RSVPPage = async () => {
     redirect("/");
   }
 
-  // Calculate 5 days from the acceptedAt date
+  // Calculate 7 days from the acceptedAt date
   const rsvpDeadline = new Date(acceptedAt);
-  rsvpDeadline.setDate(rsvpDeadline.getDate() + 5);
+  rsvpDeadline.setDate(rsvpDeadline.getDate() + 7);
 
   // Format the date for display
   const rsvpDeadlineFormatted = rsvpDeadline.toLocaleDateString("en-US", {
@@ -41,22 +39,23 @@ const RSVPPage = async () => {
     day: "numeric",
   });
 
-  // TODO (maybe): If exactly 5 days has passed, process an automatic rejection
+  // TODO (maybe): If exactly 7 days has passed, process an automatic rejection
 
   return (
-    <PageWrapper className="3xl:max-w-screen-lg">
-      <div className="mb-8">
-        <div className="mb-2 w-fit bg-linear-to-r from-primary via-sky-400 to-primary bg-clip-text text-transparent">
-          <h1 className="font-rubik text-3xl font-bold md:text-4xl">RSVP</h1>
+    <PageWrapper>
+      <div className="flex max-w-3xl flex-col gap-6 md:gap-8">
+        <div className="space-y-1.5">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
+            RSVP
+          </h1>
+          <p className="text-[15px] leading-relaxed text-textSecondary">
+            Congratulations {currentUser.name?.split(" ")[0]}! Welcome to Hack
+            Canada. Confirm your spot by {rsvpDeadlineFormatted}.
+          </p>
         </div>
-        <p className="mb-1 max-w-3xl text-textMuted max-md:text-sm">
-          Congratulations {currentUser.name?.split(" ")[0]}! Welcome to Hack
-          Canada! To confirm your acceptance, please complete the form below by{" "}
-          {rsvpDeadlineFormatted}.
-        </p>
-      </div>
 
-      <RSVPForm />
+        <RSVPForm />
+      </div>
     </PageWrapper>
   );
 };

@@ -1,9 +1,11 @@
 import { cache } from "react";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
+import { and, eq, isNull } from "drizzle-orm";
 import NextAuth, { DefaultSession } from "next-auth";
 
 import authConfig from "./auth.config";
 import { db } from "./lib/db";
+import { users } from "./lib/db/schema";
 import {
   createVerificationToken,
   getVerificationTokenByEmail,
@@ -21,14 +23,29 @@ declare module "next-auth" {
   }
 }
 
+export const SESSION_COOKIE_NAME = "authjs.session-token";
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   pages: {
     signIn: "/sign-in",
     error: "/sign-in",
   },
+  logger: {
+    error(error) {
+      const cause = error.cause instanceof Error ? error.cause.message : "";
+      // A cookie from another secret cannot be decrypted. Middleware deletes it.
+      if (
+        error.name === "JWTSessionError" ||
+        cause.includes("no matching decryption secret")
+      ) {
+        return;
+      }
+      console.error("[auth][error]", error);
+    },
+  },
   cookies: {
     sessionToken: {
-      name: "authjs.session-token",
+      name: SESSION_COOKIE_NAME,
     },
   },
   adapter: DrizzleAdapter(db),
@@ -46,6 +63,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const existingUser = await getUserByEmail(email);
         if (!existingUser && !features.userRegistration) return false;
+        if (existingUser && !existingUser.emailVerified) {
+          await markOauthEmailVerified(existingUser.id);
+        }
 
         return true;
       }
@@ -109,6 +129,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         session.user.name = token.name;
+        session.user.image =
+          typeof token.picture === "string" ? token.picture : null;
       }
 
       return session;
@@ -118,12 +140,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return token;
       }
 
-      const existingUser = await getUserById(token.sub);
+      let existingUser = await getUserById(token.sub);
+      // A dev database swap keeps the old session id. Follow the email so the
+      // session lands on the account in the database this server is using.
+      if (!existingUser && token.email) {
+        existingUser = await getUserByEmail(token.email);
+        if (existingUser) token.sub = existingUser.id;
+      }
 
       if (!existingUser) return token;
 
       token.name = existingUser.name;
       token.email = existingUser.email;
+      token.picture = existingUser.image ?? token.picture;
       token.role = existingUser.role as UserRole | "unassigned";
       token.status = existingUser.applicationStatus as
         | ApplicationStatus
@@ -132,8 +161,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
   },
+  events: {
+    async createUser({ user }) {
+      if (user.id) await markOauthEmailVerified(user.id);
+    },
+  },
   ...authConfig,
 });
+
+async function markOauthEmailVerified(userId: string) {
+  await db
+    .update(users)
+    .set({ emailVerified: new Date() })
+    .where(and(eq(users.id, userId), isNull(users.emailVerified)));
+}
 
 export const getCurrentUser = cache(async () => {
   const session = await auth();

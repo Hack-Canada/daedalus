@@ -11,11 +11,8 @@ import { ContactSection } from "./ContactSection";
 import { CountdownSection } from "./CountdownSection";
 import { DashboardHeader } from "./DashboardHeader";
 import DashboardQRCode from "./DashboardQRCode";
-import DevpostCard from "./DevpostCard";
 import { HackathonConclusion } from "./HackathonConclusion";
 import { HomeHero } from "./HomeHero";
-import HackathonsCanadaDiscord from "./HackathonsCanadaDiscord";
-import HackerPackageCard from "./HackerPackageCard";
 import ProfileCard from "./ProfileCard";
 import ProjectsCard from "./ProjectsCard";
 import { ThankYouCard } from "./ThankYouCard";
@@ -58,13 +55,8 @@ export const DashboardContent = ({ user }: DashboardContentProps) => {
 
         <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {!isLocked && <DashboardQRCode isLocked={isLocked} userId={user.id!} />}
-          <PhaseGuard phases={["pre-event", "during-event"]}>
-            <HackerPackageCard isLocked={isLocked} />
-            <DevpostCard />
-          </PhaseGuard>
           {!isLocked && <ProfileCard isLocked={isLocked} userId={user.id!} />}
           <ProjectsCard />
-          <HackathonsCanadaDiscord />
         </div>
       </div>
 

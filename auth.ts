@@ -129,6 +129,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         }
 
         session.user.name = token.name;
+        session.user.image =
+          typeof token.picture === "string" ? token.picture : null;
       }
 
       return session;
@@ -150,6 +152,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       token.name = existingUser.name;
       token.email = existingUser.email;
+      token.picture = existingUser.image ?? token.picture;
       token.role = existingUser.role as UserRole | "unassigned";
       token.status = existingUser.applicationStatus as
         | ApplicationStatus

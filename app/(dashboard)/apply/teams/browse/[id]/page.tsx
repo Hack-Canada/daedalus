@@ -20,18 +20,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 function LookingFor({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-      <p className="text-xs font-medium tracking-[0.14em] text-white/45 uppercase">
+    <div className="rounded-2xl border border-border bg-black/[0.03] p-5">
+      <p className="text-xs font-medium tracking-[0.14em] text-textMuted uppercase">
         What they are looking for
       </p>
-      <p className="mt-2 whitespace-pre-line text-white/85">{text}</p>
+      <p className="mt-2 whitespace-pre-line text-textSecondary">{text}</p>
     </div>
   );
 }
 
 export default async function PublicTeamPage({ params }: Props) {
   const { id } = await params;
-  const { userId, open } = await loadTeamPage(`/apply/teams/browse/${id}`);
+  const { userId } = await loadTeamPage(`/apply/teams/browse/${id}`);
   const [team, share] = await Promise.all([
     getPublicTeam(id, userId),
     getApplicantShare(userId),
@@ -64,7 +64,7 @@ export default async function PublicTeamPage({ params }: Props) {
         <JoinRequestButton
           teamName={team.name}
           share={share}
-          open={open}
+          open
           teamId={team.id}
           requestStatus={team.requestStatus}
           requestId={team.requestId}

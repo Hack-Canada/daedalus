@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { Globe, Lock } from "lucide-react";
 
 import { MAX_TEAM_SIZE, MIN_TEAM_APPLY } from "@/config/apply";
@@ -16,8 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function TeamsPage() {
-  const { userId, open, backHref, submitted } =
-    await loadTeamPage("/apply/teams");
+  const { userId, open, backHref } = await loadTeamPage("/apply/teams");
   const team = await getTeamForUser(userId);
 
   if (team) {
@@ -28,30 +26,33 @@ export default async function TeamsPage() {
         title={team.name}
         backHref={backHref}
         meta={
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/60">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-textMuted">
             <span>
-              {ready
-                ? "Ready to apply as a team"
-                : `Needs ${MIN_TEAM_APPLY - team.members.length} more to apply as a team`}
+              {open
+                ? ready
+                  ? "Ready to apply as a team"
+                  : `Needs ${MIN_TEAM_APPLY - team.members.length} more to apply as a team`
+                : `${team.members.length} ${team.members.length === 1 ? "person" : "people"}`}
             </span>
-            <span aria-hidden className="text-white/25">
+            <span aria-hidden className="text-textMuted/70">
               ·
             </span>
             <span className="inline-flex items-center gap-1.5">
               <Visibility className="size-4" aria-hidden />
               {team.isPublic ? "Public" : "Link only"}
             </span>
-            <TeamHowItWorks />
+            {open ? (
+              <TeamHowItWorks />
+            ) : (
+              <span>This group does not change your application.</span>
+            )}
           </div>
         }
       >
-        <TeamManage team={team} open={open} />
+        <TeamManage team={team} answersOpen={open} />
       </TeamPage>
     );
   }
-
-  // After submitting, /apply shows these same choices.
-  if (submitted) redirect("/apply");
 
   const requests = await listMyRequests(userId);
   return (
@@ -62,7 +63,7 @@ export default async function TeamsPage() {
     >
       <div className="space-y-10">
         <TeamChoices />
-        <MyRequests requests={requests} open={open} />
+        <MyRequests requests={requests} open />
       </div>
     </TeamPage>
   );

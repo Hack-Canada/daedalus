@@ -21,6 +21,7 @@ import {
   SharedProfile,
 } from "@/lib/apply/team-types";
 import { wordCount } from "@/lib/apply/words";
+import { getPhaseState } from "@/lib/phase";
 
 import { db } from "..";
 import {
@@ -488,6 +489,24 @@ export async function getPublicTeam(
   };
 }
 
+async function applicationsOpen() {
+  const { features } = await getPhaseState();
+  return features.applicationSaving || features.applicationSubmission;
+}
+
+async function setIsTeam(
+  writer: Pick<typeof db, "update">,
+  userId: string,
+  isTeam: boolean,
+  updatedAt = new Date(),
+) {
+  if (!(await applicationsOpen())) return;
+  await writer
+    .update(hackerApplications)
+    .set({ isTeam, updatedAt })
+    .where(eq(hackerApplications.userId, userId));
+}
+
 export async function createTeam(
   userId: string,
   name: string,
@@ -527,10 +546,7 @@ export async function createTeam(
           })
           .returning();
         await tx.insert(teamMembers).values({ teamId: created.id, userId });
-        await tx
-          .update(hackerApplications)
-          .set({ isTeam: true, updatedAt: new Date() })
-          .where(eq(hackerApplications.userId, userId));
+        await setIsTeam(tx, userId, true);
       });
       return { success: true, message: "Team created." };
     } catch (error) {
@@ -886,10 +902,7 @@ export async function decideTeamRequest(
             eq(teamRequests.status, "pending"),
           ),
         );
-      await tx
-        .update(hackerApplications)
-        .set({ isTeam: true, updatedAt: now })
-        .where(eq(hackerApplications.userId, request.userId));
+      await setIsTeam(tx, request.userId, true, now);
 
       const [person] = await tx
         .select({
@@ -947,10 +960,7 @@ export async function removeMember(
   if (!removed)
     return { success: false, message: "That person is not on your team." };
 
-  await db
-    .update(hackerApplications)
-    .set({ isTeam: false, updatedAt: new Date() })
-    .where(eq(hackerApplications.userId, memberUserId));
+  await setIsTeam(db, memberUserId, false);
   return { success: true, message: "Removed from the team." };
 }
 
@@ -1033,10 +1043,7 @@ export async function leaveTeam(userId: string): Promise<Result> {
       }
     }
 
-    await tx
-      .update(hackerApplications)
-      .set({ isTeam: false, updatedAt: new Date() })
-      .where(eq(hackerApplications.userId, userId));
+    await setIsTeam(tx, userId, false);
     return { success: true as const, message: "You left the team." };
   });
 }

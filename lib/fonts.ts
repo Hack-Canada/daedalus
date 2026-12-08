@@ -1,6 +1,4 @@
-import { Fredoka, Londrina_Solid, Rubik } from "next/font/google";
-
-export const fredoka = Fredoka({ subsets: ["latin"] });
+import { Londrina_Solid, Rubik } from "next/font/google";
 
 export const rubik = Rubik({
   subsets: ["latin"],

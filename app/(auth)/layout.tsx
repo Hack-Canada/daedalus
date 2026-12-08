@@ -19,7 +19,7 @@ export default function AuthLayout({
 
   return (
     <div
-      className={`flex min-h-svh w-full bg-[#0a0a0f] ${fitViewport ? styles.viewport : ""}`}
+      className={`flex min-h-svh w-full bg-[#0a0a0f] ${styles.shell} ${fitViewport ? styles.viewport : ""}`}
     >
       <ApplyMark />
       <AuthScene />

@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { ApiResponse } from "@/types/api";
 import { getPhaseState } from "@/lib/phase";
 
-export async function guardApplicationEdit() {
+async function signedIn() {
   const user = await getCurrentUser();
 
   if (!user?.id) {
@@ -17,6 +17,17 @@ export async function guardApplicationEdit() {
     };
   }
 
+  return { ok: true as const, userId: user.id, user };
+}
+
+export async function guardSignedIn() {
+  return signedIn();
+}
+
+export async function guardApplicationEdit() {
+  const guard = await signedIn();
+  if (!guard.ok) return guard;
+
   const { features } = await getPhaseState();
   if (!features.applicationSaving && !features.applicationSubmission) {
     return {
@@ -28,5 +39,5 @@ export async function guardApplicationEdit() {
     };
   }
 
-  return { ok: true as const, userId: user.id, user };
+  return guard;
 }

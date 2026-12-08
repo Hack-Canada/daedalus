@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function NewTeamPage() {
-  const { userId, open } = await loadTeamPage("/apply/teams/new");
+  const { userId } = await loadTeamPage("/apply/teams/new");
   if (await getTeamForUser(userId)) redirect("/apply/teams");
 
   return (
@@ -20,12 +20,7 @@ export default async function NewTeamPage() {
       lede="You become the owner. People use your link to ask to join, and you accept or decline each one."
       backHref="/apply/teams"
     >
-      {!open && (
-        <p className="mb-4 text-sm text-white/60">
-          Applications are closed, so new teams cannot be created.
-        </p>
-      )}
-      <TeamCreateForm open={open} />
+      <TeamCreateForm open />
     </TeamPage>
   );
 }

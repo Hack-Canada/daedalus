@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 
+import { requireDuringEvent } from "@/lib/phase";
 import { ScheduleService } from "@/lib/services/schedule";
 import PageWrapper from "@/components/PageWrapper";
 import ScheduleView from "@/components/schedule/ScheduleView";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function SchedulePage() {
-  // Public page - no authentication required
+  await requireDuringEvent();
   const {
     data: scheduleData,
     source,

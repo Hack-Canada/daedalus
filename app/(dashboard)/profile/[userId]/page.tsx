@@ -23,6 +23,7 @@ export default async function ProfilePage(props: {
 }) {
   const params = await props.params;
   const currentUser = await getCurrentUser();
+  if (currentUser?.role === "unassigned") redirect("/");
 
   const profile = await getProfileWithUser(params.userId);
 
@@ -59,15 +60,6 @@ export default async function ProfilePage(props: {
     .then((res) => res[0] || { totalPoints: 0, completedCount: 0 });
 
   if (!profile?.id) {
-    if (currentUser?.role === "unassigned") {
-      return (
-        <EmptyPage
-          title="Unauthorized"
-          message="This feature is only available to participants."
-        />
-      );
-    }
-
     if (currentUser?.id === params.userId) {
       redirect("/profile/edit");
     }

@@ -10,7 +10,8 @@ interface StatusBadgeProps {
 const badgeStyles = {
   not_applied: "bg-primary/20 text-primary border border-primary/30",
   pending: "bg-primary/20 text-primary border border-primary/30",
-  accepted: "bg-green-500/20 text-green-400 border border-green-500/30",
+  accepted:
+    "border border-emerald-700/25 bg-emerald-100 text-emerald-800 dark:border-emerald-300/30 dark:bg-emerald-400/15 dark:text-emerald-200",
   rejected: "bg-error/20 text-red-400 border border-error/30",
   waitlisted: "bg-warning/20 text-amber-400 border border-warning/30",
   coming_soon: "bg-primary/20 text-primary border border-primary/30",

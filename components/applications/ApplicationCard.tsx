@@ -31,20 +31,23 @@ export const ApplicationCard = ({
   } = application;
 
   const isExternalLink = href.startsWith("http");
+  const canOpen = !disabled && !alreadyApplied;
 
   return (
     <div
       className={cn(
-        "group hover:border-primary/40 relative block overflow-hidden rounded-xl border border-border bg-surface p-6 backdrop-blur-sm transition-all duration-500 shadow-card hover:-translate-y-0.5 hover:shadow-float",
-        disabled && "bg-backgroundMuted/60 shadow-none",
-        alreadyApplied && "border-primary/50 cursor-default",
+        "relative block overflow-hidden rounded-xl border border-border bg-surface p-6 backdrop-blur-sm transition-all duration-500 shadow-card",
+        canOpen &&
+          "group hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-float",
+        disabled && "cursor-default bg-backgroundMuted/60 shadow-none",
+        alreadyApplied && "cursor-default border-primary/50",
       )}
+      aria-disabled={disabled || undefined}
     >
-
-      {!alreadyApplied && (
+      {canOpen && (
         <Link
-          href={disabled ? "" : href}
-          className={`absolute inset-0 z-20 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+          href={href}
+          className="absolute inset-0 z-20 cursor-pointer"
           aria-label={`Apply for ${title}`}
           {...(isExternalLink && {
             target: "_blank",

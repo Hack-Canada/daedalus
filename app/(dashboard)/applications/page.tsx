@@ -7,6 +7,7 @@ import { hackathonYear } from "@/config/site";
 import { getPhaseState } from "@/lib/phase";
 import { BackButton } from "@/components/ui/back-button";
 import { ApplicationCard } from "@/components/applications/ApplicationCard";
+import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
 export const metadata: Metadata = {
@@ -47,6 +48,14 @@ const ApplicationPage = async () => {
     new Date(phaseState.dates.registrationClose),
   );
   const currentPhase = phaseState.phase;
+  const allClosed = applications.every(
+    (application) => application.status === "closed",
+  );
+
+  if (allClosed && !alreadyApplied) {
+    const { title, message } = closedCopy(currentPhase);
+    return <EmptyPage title={title} message={message} />;
+  }
 
   return (
     <PageWrapper>
@@ -93,39 +102,38 @@ const ApplicationsOpenHeader = () => {
   );
 };
 
-const ApplicationsClosedHeader = ({ phase }: { phase: string }) => {
-  // Dynamic title and message based on phase
-  const getHeaderContent = () => {
-    switch (phase) {
-      case "pre-registration":
-        return {
-          title: "Applications open soon",
-          message: `Hack Canada ${hackathonYear} applications open soon. Check back here when they do.`,
-        };
-      case "pre-event":
-        return {
-          title: "Applications are closed",
-          message: `Decisions are out. If you were accepted, your home page has everything you need for the weekend.`,
-        };
-      case "during-event":
-        return {
-          title: "Applications are closed",
-          message: `Hack Canada ${hackathonYear} is happening now. Applications for next year open in the fall.`,
-        };
-      case "post-event":
-        return {
-          title: "Thanks for coming",
-          message: `Thanks for being part of Hack Canada ${hackathonYear}. We hope to see you at Hack Canada ${hackathonYear + 1}.`,
-        };
-      default:
-        return {
-          title: "Applications are closed",
-          message: `Applications for Hack Canada ${hackathonYear} are closed for now.`,
-        };
-    }
-  };
+function closedCopy(phase: string) {
+  switch (phase) {
+    case "pre-registration":
+      return {
+        title: "Applications open soon",
+        message: `Hack Canada ${hackathonYear} applications open soon. Check back here when they do.`,
+      };
+    case "pre-event":
+      return {
+        title: "Applications are closed",
+        message: `Decisions are out. If you were accepted, your home page has everything you need for the weekend.`,
+      };
+    case "during-event":
+      return {
+        title: "Applications are closed",
+        message: `Hack Canada ${hackathonYear} is happening now. Applications for next year open in the fall.`,
+      };
+    case "post-event":
+      return {
+        title: "Thanks for coming",
+        message: `Thanks for being part of Hack Canada ${hackathonYear}. We hope to see you at Hack Canada ${hackathonYear + 1}.`,
+      };
+    default:
+      return {
+        title: "Applications are closed",
+        message: `Applications for Hack Canada ${hackathonYear} are closed for now.`,
+      };
+  }
+}
 
-  const { title, message } = getHeaderContent();
+const ApplicationsClosedHeader = ({ phase }: { phase: string }) => {
+  const { title, message } = closedCopy(phase);
 
   return (
     <header className="mb-8 space-y-2">

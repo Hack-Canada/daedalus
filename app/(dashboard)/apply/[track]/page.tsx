@@ -8,7 +8,6 @@ import { getHackerApplicationByUserId } from "@/lib/db/queries/application";
 import { getTeamForUser, listMyRequests } from "@/lib/db/queries/team";
 import { getPhaseState } from "@/lib/phase";
 import { ApplyForm } from "@/components/apply/ApplyForm";
-import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
 type Props = {
@@ -31,17 +30,11 @@ export default async function ApplyTrackPage({ params }: Props) {
   if (user.status !== "not_applied") redirect("/apply");
 
   const { features } = await getPhaseState();
-  if (!features.applicationSaving && !features.applicationSubmission) {
-    return (
-      <EmptyPage
-        title="Applications Closed"
-        message="Hacker applications are currently closed. Check back during the registration period."
-      />
-    );
-  }
-
   const application = await getHackerApplicationByUserId(user.id);
   if (application?.submissionStatus === "submitted") redirect("/apply");
+  if (!features.applicationSaving && !features.applicationSubmission) {
+    redirect("/applications");
+  }
 
   const [team, requests] = await Promise.all([
     getTeamForUser(user.id),

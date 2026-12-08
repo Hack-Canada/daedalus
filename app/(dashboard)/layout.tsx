@@ -40,7 +40,12 @@ const DashboardLayout = async ({ children }: Props) => {
         !STAFF.has(user.role)));
 
   if (early && !acceptedRsvp) {
-    if (path && path !== "/" && !path.startsWith("/apply")) redirect("/apply");
+    // Match /apply exactly. startsWith("/apply") also matches /applications,
+    // and the closed apply page sends people there.
+    const onApply = path === "/apply" || path.startsWith("/apply/");
+    const onApplications =
+      path === "/applications" || path.startsWith("/applications/");
+    if (path && path !== "/" && !onApply && !onApplications) redirect("/apply");
 
     return (
       <div className="relative min-h-dvh bg-background">

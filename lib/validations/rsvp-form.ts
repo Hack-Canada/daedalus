@@ -11,6 +11,7 @@ export const DIETARY_RESTRICTIONS = [
   "Vegetarian",
   "Vegan",
   "Kosher",
+  "No Beef",
   "Gluten free",
   "Dairy free",
   "Allergies (please specify)",

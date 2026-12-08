@@ -4,16 +4,23 @@ import {
   SESClient,
 } from "@aws-sdk/client-ses";
 import { render, toPlainText } from "@react-email/render";
+import { and, desc, eq } from "drizzle-orm";
+import type { ReactElement } from "react";
 
 import { hackathonYear } from "@/config/site";
 import ApplicationReminderEmail from "@/components/emails/ApplicationReminderEmail";
 import ApplicationSubmittedEmail from "@/components/emails/ApplicationSubmittedEmail";
 import { APP_URL } from "@/components/emails/EmailShell";
-import HackathonPrepEmail from "@/components/emails/HackathonPrepEmail";
 import ResetPasswordEmail from "@/components/emails/ResetPasswordEmail";
+import {
+  RsvpCancelEmail,
+  RsvpConfirmEmail,
+} from "@/components/emails/RsvpEmails";
 import TeamAcceptedEmail from "@/components/emails/TeamAcceptedEmail";
 import TeamRequestEmail from "@/components/emails/TeamRequestEmail";
 import WelcomeEmail from "@/components/emails/WelcomeEmail";
+import { db } from "@/lib/db";
+import { emailTemplateRevisions } from "@/lib/db/schema";
 
 const ses = new SESClient({
   region: process.env.AWS_REGION,
@@ -260,105 +267,95 @@ export const sendTeamAcceptedEmail = async (data: {
   return sendEmail(data.to, `You're on ${data.teamName}`, body);
 };
 
-type HackathonPrepEmailProps = {
+function applyEmailTokens(value: string, name: string, userId: string) {
+  const first = name.trim().split(/\s+/)[0] || name;
+  return value
+    .replaceAll("%7BfirstName%7D", encodeURIComponent(first))
+    .replaceAll("%7Bname%7D", encodeURIComponent(name))
+    .replaceAll("%7BuserId%7D", encodeURIComponent(userId))
+    .replaceAll("{firstName}", first)
+    .replaceAll("{name}", name)
+    .replaceAll("{userId}", userId);
+}
+
+function assertEmailTokens() {
+  const filled = applyEmailTokens(
+    "Hi {name} ({firstName}) id={userId} url=%7BuserId%7D",
+    "Ada Lovelace",
+    "u 1",
+  );
+  if (filled !== "Hi Ada Lovelace (Ada) id=u 1 url=u%201") {
+    throw new Error(`email tokens: ${filled}`);
+  }
+}
+
+assertEmailTokens();
+
+// ponytail: one query per send. A just-approved admin template is picked up on the next RSVP.
+async function liveTemplate(templateId: string) {
+  try {
+    const [row] = await db
+      .select({
+        subject: emailTemplateRevisions.subject,
+        html: emailTemplateRevisions.html,
+      })
+      .from(emailTemplateRevisions)
+      .where(
+        and(
+          eq(emailTemplateRevisions.templateId, templateId),
+          eq(emailTemplateRevisions.status, "live"),
+        ),
+      )
+      .orderBy(desc(emailTemplateRevisions.createdAt))
+      .limit(1);
+    return row ?? null;
+  } catch (error) {
+    console.error(`Live ${templateId} template lookup failed`, error);
+    return null;
+  }
+}
+
+async function sendManagedTemplate(input: {
+  templateId: "rsvp-confirm" | "rsvp-cancel";
+  subject: string;
+  email: string;
+  name: string;
+  userId: string;
+  fallback: ReactElement;
+}) {
+  const live = await liveTemplate(input.templateId);
+  const subject = live
+    ? applyEmailTokens(live.subject, input.name, input.userId)
+    : input.subject;
+  const html = live
+    ? applyEmailTokens(live.html, input.name, input.userId)
+    : await render(input.fallback);
+  return sendEmail(input.email, subject, html);
+}
+
+export const sendRsvpConfirmEmail = (data: {
   name: string;
   email: string;
   userId: string;
-};
-
-const createHackathonPrepTextVersion = (name: string) => `
-Hello ${name}!
-
-HACK CANADA EVENT DETAILS AND CHECK-IN INFORMATION
-
-We're getting closer to the big day! Here's everything you need to know about Hack Canada at SPUR Campus in Waterloo this weekend.
-
-LOCATION & CHECK-IN DETAILS
---------------------------
-CHECK-IN TIME:
-Friday, March 6th, 4:00 PM — 6:30 PM
-Note: If you're running late, message us in #ask-an-organizer on Discord or find an organizer at the event.
-
-VENUE ADDRESS:
-SPUR Campus - Spur Innovation Center
-2240 University Ave, Waterloo, ON N2K 0G3
-Note: Parking is available at the venue.
-
-WHAT TO BRING:
--------------
-- Valid Photo ID (required for check-in)
-- Laptop & charger
-- Any other devices or hardware you plan to use
-- Toiletries & any medication you need
-- Comfortable clothes and a light jacket
-- Sleeping bag/blanket if you plan to rest
-- Water bottle
-
-IMPORTANT LINKS:
---------------
-- Hacker Package: https://torpid-tuesday-6d4.notion.site/Hack-Canada-Hacker-Package-1805d88c3a21800198e9e0731d94dc3f
-- Discord Server: https://discord.gg/6sHskEpdpb
-- Event Schedule: https://docs.google.com/spreadsheets/d/1AVNb3k0e6ly5n9tv4BI1HLt_JrkNqfgZ3L1vhcU0vso/edit
-- Hacker Dashboard: ${APP_URL}
-- Project Submissions: https://dorahacks.io/hackathon/hackcanada/detail
-
-Questions? Email us at hi@hackcanada.org or message us on Discord.
-
-See you soon!
-- Hack Canada Team
-
---
-Hack Canada | https://hackcanada.org
-2240 University Ave, Waterloo, ON N2K 0G3
-To unsubscribe, visit: https://hackcanada.org/unsubscribe`;
-
-export const sendHackathonPrepEmail = async (data: HackathonPrepEmailProps) => {
-  const { name, email, userId } = data;
-
-  const htmlBody = await render(
-    HackathonPrepEmail({
-      name,
-      userId,
-    }),
-  );
-
-  const textBody = createHackathonPrepTextVersion(name);
-
-  const command = new SendEmailCommand({
-    Source: `Hack Canada <${process.env.AWS_SES_NO_REPLY_EMAIL!}>` || "",
-    Destination: {
-      ToAddresses: [email],
-    },
-    ReplyToAddresses: [REPLY_TO],
-    Message: {
-      Body: {
-        Html: {
-          Charset: "UTF-8",
-          Data: htmlBody,
-        },
-        Text: {
-          Charset: "UTF-8",
-          Data: textBody,
-        },
-      },
-      Subject: {
-        Charset: "UTF-8",
-        Data: "Hack Canada Event Details and Check-in Information",
-      },
-    },
+}) =>
+  sendManagedTemplate({
+    templateId: "rsvp-confirm",
+    subject: "You're confirmed for Hack Canada",
+    fallback: RsvpConfirmEmail({ name: data.name }),
+    ...data,
   });
 
-  try {
-    await ses.send(command);
-    return { success: true };
-  } catch (error) {
-    console.error("Error sending email with SES:", error);
-    return {
-      success: false,
-      error: "Something went wrong. Email could not be sent.",
-    };
-  }
-};
+export const sendRsvpCancelEmail = (data: {
+  name: string;
+  email: string;
+  userId: string;
+}) =>
+  sendManagedTemplate({
+    templateId: "rsvp-cancel",
+    subject: "Your Hack Canada RSVP is cancelled",
+    fallback: RsvpCancelEmail({ name: data.name }),
+    ...data,
+  });
 
 type ApplicationReminderEmailProps = {
   name: string;

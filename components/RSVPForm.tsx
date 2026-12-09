@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { E164Number } from "libphonenumber-js/core";
 
 import {
@@ -28,8 +29,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const RSVPForm = () => {
-  const { form, isPending, onSubmit } = useRsvpForm();
+const RSVPForm = ({ requireTravelTerms = false }: { requireTravelTerms?: boolean }) => {
+  const { form, isPending, onSubmit } = useRsvpForm(requireTravelTerms);
 
   const dietaryRestrictions = form.watch("dietaryRestrictions.value");
 
@@ -284,6 +285,43 @@ const RSVPForm = () => {
             </FormItem>
           )}
         />
+
+        {requireTravelTerms && (
+          <FormField
+            control={form.control}
+            name="travelTerms"
+            render={({ field }) => (
+              <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                <FormControl>
+                  <Checkbox
+                    checked={field.value === true}
+                    onCheckedChange={field.onChange}
+                    disabled={isPending}
+                  />
+                </FormControl>
+                <div className="space-y-1.5 pt-0.5 leading-none">
+                  <FormLabel>
+                    I have read the travel reimbursement terms and I agree to them{" "}
+                    <span className="text-error">*</span>
+                  </FormLabel>
+                  <FormDescription>
+                    The amount and the rules are on the{" "}
+                    <Link
+                      href="/travel"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-primary underline-offset-4 hover:underline"
+                    >
+                      travel page
+                    </Link>
+                    .
+                  </FormDescription>
+                  <FormMessage />
+                </div>
+              </FormItem>
+            )}
+          />
+        )}
 
         <Button
           type="submit"

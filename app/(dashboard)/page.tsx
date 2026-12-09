@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/auth";
 
 import { DashboardContent } from "@/components/dashboard/DashboardContent";
 import { UnauthorizedState } from "@/components/dashboard/UnauthorizedState";
+import { getTravelSummary } from "@/lib/db/queries/travel";
 
 export const metadata: Metadata = {
   title: "Hacker Dashboard",
@@ -25,7 +26,14 @@ const Home = async () => {
   }
 
 
-  return <DashboardContent user={user} />;
+  const travel = user.id ? await getTravelSummary(user.id) : null;
+
+  return (
+    <DashboardContent
+      user={user}
+      travel={travel && { decision: travel.decision, from: travel.from }}
+    />
+  );
 };
 
 export default Home;

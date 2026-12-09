@@ -112,9 +112,23 @@ export const RsvpFormSchema = z.object({
     message: "You must agree to the terms and conditions",
   }),
 
+  travelTerms: z.boolean().optional(),
+
   mediaConsent: z.boolean().refine((val) => val === true, {
     message: "You must agree to media consent",
   }),
 });
+
+export function rsvpFormSchema(requireTravelTerms: boolean) {
+  return RsvpFormSchema.superRefine((data, ctx) => {
+    if (requireTravelTerms && data.travelTerms !== true) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Read the travel terms and agree before you RSVP.",
+        path: ["travelTerms"],
+      });
+    }
+  });
+}
 
 export type RsvpFormValues = z.infer<typeof RsvpFormSchema>;

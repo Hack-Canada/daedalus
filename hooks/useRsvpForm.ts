@@ -1,19 +1,23 @@
 "use client";
 
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
-import { RsvpFormSchema, RsvpFormValues } from "@/lib/validations/rsvp-form";
+import { rsvpFormSchema, RsvpFormValues } from "@/lib/validations/rsvp-form";
 
-export const useRsvpForm = () => {
+export const useRsvpForm = (requireTravelTerms = false) => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+  const schema = useMemo(
+    () => rsvpFormSchema(requireTravelTerms),
+    [requireTravelTerms],
+  );
 
   const form = useForm<RsvpFormValues>({
-    resolver: zodResolver(RsvpFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       emergencyContactName: "",
       relationshipToParticipant: "",
@@ -25,6 +29,7 @@ export const useRsvpForm = () => {
       },
       tshirtSize: "M",
       agreeToTerms: false,
+      travelTerms: false,
       mediaConsent: false,
     },
   });

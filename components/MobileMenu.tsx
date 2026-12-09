@@ -11,9 +11,10 @@ import SidebarUser from "./sidebar/SidebarUser";
 type MobileMenuProps = {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
+  showTravel?: boolean;
 };
 
-const MobileMenu = ({ isOpen, setIsOpen }: MobileMenuProps) => {
+const MobileMenu = ({ isOpen, setIsOpen, showTravel = false }: MobileMenuProps) => {
   const pathname = usePathname();
 
   useEffect(() => {
@@ -41,7 +42,7 @@ const MobileMenu = ({ isOpen, setIsOpen }: MobileMenuProps) => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex-1 overflow-y-auto">
-          <SidebarNav setIsOpen={setIsOpen} />
+          <SidebarNav setIsOpen={setIsOpen} showTravel={showTravel} />
         </div>
         <SidebarUser />
       </div>

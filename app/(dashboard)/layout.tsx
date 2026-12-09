@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
 import { getUserPoints } from "@/lib/db/queries/points";
+import { getTravelSummary } from "@/lib/db/queries/travel";
 import { getPhaseState } from "@/lib/phase";
 import Navbar from "@/components/Navbar";
 import { PageTransition } from "@/components/PageTransition";
@@ -38,7 +39,8 @@ const DashboardLayout = async ({ children }: Props) => {
     const onApply = path === "/apply" || path.startsWith("/apply/");
     const onApplications =
       path === "/applications" || path.startsWith("/applications/");
-    if (path && path !== "/" && !onApply && !onApplications) redirect("/apply");
+    const onTravel = path === "/travel" || path.startsWith("/travel/");
+    if (path && path !== "/" && !onApply && !onApplications && !onTravel) redirect("/apply");
 
     return (
       <div className="relative min-h-dvh bg-background">
@@ -47,13 +49,16 @@ const DashboardLayout = async ({ children }: Props) => {
     );
   }
 
-  const points = user?.id ? await getUserPoints(user.id) : null;
+  const [points, travel] = await Promise.all([
+    user?.id ? getUserPoints(user.id) : null,
+    user?.id ? getTravelSummary(user.id) : null,
+  ]);
 
   return (
     <div className="relative min-h-screen flex-1 bg-background">
-      <Sidebar />
+      <Sidebar showTravel={travel != null} />
       <main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
-        <Navbar points={points} />
+        <Navbar points={points} showTravel={travel != null} />
         {points != null && (
           <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">
             <PointsPill points={points} />

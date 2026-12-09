@@ -16,12 +16,15 @@ import { HomeHero } from "./HomeHero";
 import ProfileCard from "./ProfileCard";
 import ProjectsCard from "./ProjectsCard";
 import { ThankYouCard } from "./ThankYouCard";
+import { TravelCard } from "./TravelCard";
+import type { TravelDecision } from "@/lib/travel-reimbursement";
 
 interface DashboardContentProps {
   user: User;
+  travel?: { decision: TravelDecision; from: { city: string; area: string } | null } | null;
 }
 
-export const DashboardContent = ({ user }: DashboardContentProps) => {
+export const DashboardContent = ({ user, travel }: DashboardContentProps) => {
   // Lock everything for unassigned users
   const isLocked = user.role === "unassigned";
   const { isPhase } = useHackathonPhase();
@@ -35,15 +38,18 @@ export const DashboardContent = ({ user }: DashboardContentProps) => {
           "flex-col-reverse": user.role === "hacker",
         })}
       >
-        {/* Application Status - shown during pre-registration, registration and pre-event phases */}
-        <PhaseGuard
-          phases={["pre-registration", "registration-open", "pre-event"]}
-        >
-          <ApplicationStatus
-            status={isPhase("pre-registration") ? "coming_soon" : user.status}
-            role={user.role}
-          />
-        </PhaseGuard>
+        <div className="flex flex-col gap-5">
+          {/* Application Status - shown during pre-registration, registration and pre-event phases */}
+          <PhaseGuard
+            phases={["pre-registration", "registration-open", "pre-event"]}
+          >
+            <ApplicationStatus
+              status={isPhase("pre-registration") ? "coming_soon" : user.status}
+              role={user.role}
+            />
+          </PhaseGuard>
+          {travel && <TravelCard decision={travel.decision} from={travel.from} />}
+        </div>
 
         {/* Post-Event Content */}
         <PhaseGuard phases={["post-event"]}>

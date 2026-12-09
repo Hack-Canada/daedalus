@@ -10,9 +10,10 @@ import { Button } from "./ui/button";
 
 type Props = {
   points?: number | null;
+  showTravel?: boolean;
 };
 
-const Navbar = ({ points }: Props) => {
+const Navbar = ({ points, showTravel = false }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
@@ -35,7 +36,7 @@ const Navbar = ({ points }: Props) => {
         </div>
       </nav>
 
-      <MobileMenu isOpen={isOpen} setIsOpen={setIsOpen} />
+      <MobileMenu isOpen={isOpen} setIsOpen={setIsOpen} showTravel={showTravel} />
     </>
   );
 };

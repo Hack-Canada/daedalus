@@ -6,6 +6,7 @@ import {
   Home,
   ListChecks,
   NotebookPen,
+  Plane,
   QrCode,
   ScanQrCode,
   ShoppingBag,
@@ -21,6 +22,7 @@ export type NavItem = {
   icon: LucideIcon;
   requiresVolunteer?: boolean;
   requiresOrganizer?: boolean;
+  requiresTravel?: boolean;
   external?: boolean;
 };
 
@@ -35,6 +37,7 @@ export const navSections: NavSection[] = [
       { name: "Home", href: "/", icon: Home },
       { name: "Profile", href: "/profile", icon: User },
       { name: "Application review", href: "/apply/review", icon: NotebookPen },
+      { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },
       { name: "QR Code", href: "/qr-code", icon: QrCode },

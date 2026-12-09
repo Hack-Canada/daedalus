@@ -2,8 +2,10 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
 import { getUserAcceptedTime } from "@/lib/db/queries/user";
+import { getTravelSummary } from "@/lib/db/queries/travel";
 import PageWrapper from "@/components/PageWrapper";
 import RSVPForm from "@/components/RSVPForm";
+import { TravelCard } from "@/components/dashboard/TravelCard";
 
 const RSVPPage = async () => {
   const currentUser = await getCurrentUser();
@@ -41,6 +43,8 @@ const RSVPPage = async () => {
 
   // TODO (maybe): If exactly 7 days has passed, process an automatic rejection
 
+  const travel = await getTravelSummary(currentUser.id);
+
   return (
     <PageWrapper>
       <div className="flex max-w-3xl flex-col gap-6 md:gap-8">
@@ -54,7 +58,11 @@ const RSVPPage = async () => {
           </p>
         </div>
 
-        <RSVPForm />
+        {travel && (
+          <TravelCard decision={travel.decision} from={travel.from} newTab className="min-h-0 max-w-xl" />
+        )}
+
+        <RSVPForm requireTravelTerms={travel?.decision === "approved"} />
       </div>
     </PageWrapper>
   );

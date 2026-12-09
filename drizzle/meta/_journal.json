@@ -71,6 +71,20 @@
       "when": 1795098728619,
       "tag": "0009_betting-and-mini-games",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796000000000,
+      "tag": "0010_travel-claim",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796100000000,
+      "tag": "0011_travel-terms",
+      "breakpoints": true
     }
   ]
 }

@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { DashboardContent } from "@/components/dashboard/DashboardContent";
 import { UnauthorizedState } from "@/components/dashboard/UnauthorizedState";
 import { getTravelSummary } from "@/lib/db/queries/travel";
+import { getTeamForUser } from "@/lib/db/queries/team";
 
 export const metadata: Metadata = {
   title: "Hacker Dashboard",
@@ -26,12 +27,15 @@ const Home = async () => {
   }
 
 
-  const travel = user.id ? await getTravelSummary(user.id) : null;
+  const [travel, team] = user.id
+    ? await Promise.all([getTravelSummary(user.id), getTeamForUser(user.id)])
+    : [null, null];
 
   return (
     <DashboardContent
       user={user}
       travel={travel && { decision: travel.decision, from: travel.from }}
+      team={team && { name: team.name, members: team.members.map((member) => member.firstName) }}
     />
   );
 };

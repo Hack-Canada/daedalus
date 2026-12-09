@@ -16,18 +16,21 @@ import { HomeHero } from "./HomeHero";
 import ProfileCard from "./ProfileCard";
 import ProjectsCard from "./ProjectsCard";
 import { ThankYouCard } from "./ThankYouCard";
+import { PrepChecklist, TeamCard, VenueCard, type TeamSummary } from "./PreEventCards";
 import { TravelCard } from "./TravelCard";
 import type { TravelDecision } from "@/lib/travel-reimbursement";
 
 interface DashboardContentProps {
   user: User;
   travel?: { decision: TravelDecision; from: { city: string; area: string } | null } | null;
+  team?: TeamSummary;
 }
 
-export const DashboardContent = ({ user, travel }: DashboardContentProps) => {
+export const DashboardContent = ({ user, travel, team = null }: DashboardContentProps) => {
   // Lock everything for unassigned users
   const isLocked = user.role === "unassigned";
   const { isPhase } = useHackathonPhase();
+  const prep = user.status === "accepted" && (isPhase("registration-open") || isPhase("pre-event"));
 
   return (
     <PageWrapper>
@@ -48,7 +51,25 @@ export const DashboardContent = ({ user, travel }: DashboardContentProps) => {
               role={user.role}
             />
           </PhaseGuard>
-          {travel && <TravelCard decision={travel.decision} from={travel.from} />}
+          {(travel || prep) && (
+            <div className="grid grid-flow-dense grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+              {travel && <TravelCard decision={travel.decision} from={travel.from} />}
+              {prep && (
+                <>
+                  <PrepChecklist
+                    rsvped={user.role === "hacker"}
+                    team={team}
+                    travel={travel?.decision === "approved"}
+                    className="md:col-span-2"
+                  />
+                  <TeamCard team={team} />
+                  <VenueCard
+                    className={travel ? "md:col-span-2" : "md:col-span-1 xl:col-span-3"}
+                  />
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Post-Event Content */}

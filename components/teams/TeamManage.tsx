@@ -127,10 +127,18 @@ export function TeamManage({
   const openSpots = Math.max(0, MAX_TEAM_SIZE - team.members.length);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="space-y-6">
-        <TeamAnswers team={team} open={answersOpen} />
-      </div>
+    <div
+      className={
+        answersOpen
+          ? "grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
+          : "max-w-xl"
+      }
+    >
+      {answersOpen && (
+        <div className="space-y-6">
+          <TeamAnswers team={team} open />
+        </div>
+      )}
 
       <aside className="space-y-8" aria-label="Team tools">
         <section
@@ -202,9 +210,11 @@ export function TeamManage({
               {team.members.length} of {MAX_TEAM_SIZE}
             </span>
           </h2>
-          <p className="-mt-1 text-xs text-textMuted">
-            We review teams as a whole, so your whole team gets in together.
-          </p>
+          {answersOpen && (
+            <p className="-mt-1 text-xs text-textMuted">
+              We review teams as a whole, so your whole team gets in together.
+            </p>
+          )}
           <ul className="space-y-2">
             {team.members.map((member, index) => (
               <li
@@ -430,7 +440,9 @@ export function TeamManage({
             onClick={() => {
               const prompt =
                 team.members.length <= 1
-                  ? "You are the last member. Leaving deletes the team and its answers."
+                  ? answersOpen
+                    ? "You are the last member. Leaving deletes the team and its answers."
+                    : "You are the last member. Leaving deletes the team."
                   : team.isOwner
                     ? "Leave this team? Ownership moves to the teammate who joined first."
                     : "Leave this team?";

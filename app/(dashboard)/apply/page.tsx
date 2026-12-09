@@ -47,7 +47,7 @@ export default async function ApplyPage({
     );
   }
 
-  if (!open && !submitted) redirect("/applications");
+  if (!open) redirect(submitted ? "/" : "/applications");
 
   if (submitted) {
     const [team, requests] = await Promise.all([

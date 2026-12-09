@@ -192,7 +192,7 @@ export function ReviewApplication({
           </Section>
         )}
 
-        {team && (
+        {team && application.applicationType === "team" && (
           <Section
             title="Team answers"
             action={

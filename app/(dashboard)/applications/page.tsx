@@ -52,9 +52,23 @@ const ApplicationPage = async () => {
     (application) => application.status === "closed",
   );
 
-  if (allClosed && !alreadyApplied) {
+  if (allClosed && alreadyApplied && currentPhase === "pre-event") {
+    redirect("/apply/review");
+  }
+
+  if (allClosed) {
     const { title, message } = closedCopy(currentPhase);
-    return <EmptyPage title={title} message={message} />;
+    return (
+      <EmptyPage
+        title={title}
+        message={message}
+        action={
+          alreadyApplied
+            ? { href: "/apply/review", label: "Review your application" }
+            : undefined
+        }
+      />
+    );
   }
 
   return (
@@ -112,7 +126,8 @@ function closedCopy(phase: string) {
     case "pre-event":
       return {
         title: "Applications are closed",
-        message: `Decisions are out. If you were accepted, your home page has everything you need for the weekend.`,
+        message:
+          "Decisions are sent out on a rolling basis. Keep an eye on your home page for updates.",
       };
     case "during-event":
       return {

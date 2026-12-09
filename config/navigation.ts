@@ -36,7 +36,7 @@ export const navSections: NavSection[] = [
     items: [
       { name: "Home", href: "/", icon: Home },
       { name: "Profile", href: "/profile", icon: User },
-      { name: "Application review", href: "/apply/review", icon: NotebookPen },
+      { name: "Application review", href: "/apply/review#application", icon: NotebookPen },
       { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },

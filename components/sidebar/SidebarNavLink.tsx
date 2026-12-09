@@ -20,8 +20,9 @@ const SidebarNavLink = ({
 }: SidebarNavLinkProps) => {
   const pathname = usePathname();
   const external = href.startsWith("http");
+  const path = href.split(/[?#]/)[0];
   const isActive =
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+    path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
 
   return (
     <Link

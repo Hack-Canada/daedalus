@@ -91,42 +91,6 @@ export const PendingContent = () => {
   );
 };
 
-// Rejected Status
-export const RejectedContent = () => {
-  const config = statusConfig.rejected;
-  return (
-    <StatusContent
-      status="rejected"
-      heading={config.heading}
-      description={config.description}
-      actions={
-        <StatusActions
-          primaryAction={config.primaryAction}
-          secondaryAction={config.secondaryAction}
-        />
-      }
-    />
-  );
-};
-
-// Waitlisted Status
-export const WaitlistedContent = () => {
-  const config = statusConfig.waitlisted;
-  return (
-    <StatusContent
-      status="waitlisted"
-      heading={config.heading}
-      description={config.description}
-      actions={
-        <StatusActions
-          primaryAction={config.primaryAction}
-          secondaryAction={config.secondaryAction}
-        />
-      }
-    />
-  );
-};
-
 // Cancelled Status
 export const CancelledContent = () => {
   const config = statusConfig.cancelled;

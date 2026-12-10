@@ -64,6 +64,15 @@ const AVATAR_COLORS = [
   "bg-[#F6DC8C]",
 ];
 
+function memberStatusLabel(status: ApplicationStatus) {
+  if (status === "accepted") return "Accepted";
+  if (status === "pending") return "Pending";
+  if (status === "rejected") return "Rejected";
+  if (status === "waitlisted") return "Waitlisted";
+  if (status === "cancelled") return "Cancelled";
+  return "Not applied";
+}
+
 export function TeamManage({
   team,
   answersOpen,
@@ -210,9 +219,14 @@ export function TeamManage({
               {team.members.length} of {MAX_TEAM_SIZE}
             </span>
           </h2>
-          {answersOpen && (
+          {answersOpen && !team.members.some((member) => member.status) && (
             <p className="-mt-1 text-xs text-textMuted">
               We review teams as a whole, so your whole team gets in together.
+            </p>
+          )}
+          {team.members.some((member) => member.status === "pending") && (
+            <p className="-mt-1 text-xs text-textMuted">
+              Decisions are taken on a rolling basis.
             </p>
           )}
           <ul className="space-y-2">
@@ -234,8 +248,12 @@ export function TeamManage({
                       <span className="text-textMuted"> (you)</span>
                     )}
                   </span>
-                  {member.isOwner && (
-                    <span className="block text-sm text-textMuted">Owner</span>
+                  {(member.isOwner || member.status) && (
+                    <span className="block text-sm text-textMuted">
+                      {member.isOwner && "Owner"}
+                      {member.isOwner && member.status && " · "}
+                      {member.status && memberStatusLabel(member.status)}
+                    </span>
                   )}
                 </span>
                 {team.isOwner && member.userId && !member.isMe && (

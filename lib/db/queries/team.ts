@@ -51,6 +51,20 @@ function displayName(firstName: string | null, name: string) {
   return firstName?.trim() || name.trim().split(/\s+/)[0] || "Teammate";
 }
 
+function memberStatus(status: string): ApplicationStatus {
+  if (
+    status === "not_applied" ||
+    status === "pending" ||
+    status === "accepted" ||
+    status === "rejected" ||
+    status === "waitlisted" ||
+    status === "cancelled"
+  ) {
+    return status;
+  }
+  return "not_applied";
+}
+
 function makeInviteToken() {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(24))).toString(
     "base64url",
@@ -218,6 +232,7 @@ export async function getTeamForUser(
       joinedAt: teamMembers.joinedAt,
       firstName: hackerApplications.firstName,
       name: users.name,
+      applicationStatus: users.applicationStatus,
     })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
@@ -238,6 +253,9 @@ export async function getTeamForUser(
   }
 
   const isOwner = team.createdBy === userId;
+  const viewerAccepted =
+    members.find((member) => member.userId === userId)?.applicationStatus ===
+    "accepted";
   let requests: RequestCardView[] = [];
   if (isOwner) {
     const rows = await db
@@ -286,6 +304,9 @@ export async function getTeamForUser(
       isOwner: member.userId === team.createdBy,
       isMe: member.userId === userId,
       ...(isOwner ? { userId: member.userId } : {}),
+      ...(viewerAccepted
+        ? { status: memberStatus(member.applicationStatus) }
+        : {}),
     })),
     requests,
     pendingCount: requests.length,

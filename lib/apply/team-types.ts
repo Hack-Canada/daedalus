@@ -87,6 +87,8 @@ export type TeamMemberView = {
   isOwner: boolean;
   isMe: boolean;
   userId?: string;
+  // Set only when the viewer is accepted, so other members never receive it.
+  status?: ApplicationStatus;
 };
 
 export type MyTeamView = {

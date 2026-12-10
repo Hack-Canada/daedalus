@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 
 import { MAX_TEAM_SIZE } from "@/config/apply";
+import { rsvpKeepSpotSentence } from "@/lib/rsvp-window";
 import { cn } from "@/lib/utils";
 
 export type TeamSummary = { name: string; members: string[] } | null;
@@ -12,17 +13,24 @@ export function PrepChecklist({
   rsvped,
   team,
   travel,
+  acceptedAt,
   className,
 }: {
   rsvped: boolean;
   team: TeamSummary;
   travel: boolean;
+  acceptedAt?: string | null;
   className?: string;
 }) {
   const steps: Step[] = [
     rsvped
       ? { title: "RSVP", text: "Your spot is confirmed.", done: true }
-      : { title: "RSVP", text: "Confirm within 7 days of your acceptance.", href: "/rsvp", cta: "RSVP now" },
+      : {
+          title: "RSVP",
+          text: rsvpKeepSpotSentence(acceptedAt ? new Date(acceptedAt) : null),
+          href: "/rsvp",
+          cta: "RSVP now",
+        },
     travel
       ? { title: "Book your travel", text: "Stay within your approved amount and keep every receipt.", href: "/travel", cta: "Travel page" }
       : { title: "Plan your trip", text: "Work out how you're getting to Toronto and back." },

@@ -4,18 +4,21 @@ import Link from "next/link";
 import { eventDatesLabel, eventVenue } from "@/config/site";
 import beaverFlag from "@/public/scenes/beaver-flag.webp";
 import { Cloud } from "@/components/apply/ApplyPicker";
+import { rsvpKeepSpotSentence } from "@/lib/rsvp-window";
 
 import CancelRSVP from "../CancelRSVP";
 
 interface AcceptedContentProps {
   role: UserRole;
+  acceptedAt?: string | null;
 }
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#043251]";
 
-export const AcceptedContent = ({ role }: AcceptedContentProps) => {
+export const AcceptedContent = ({ role, acceptedAt }: AcceptedContentProps) => {
   const going = role === "hacker";
+  const accepted = acceptedAt ? new Date(acceptedAt) : null;
 
   return (
     <section className="overflow-hidden rounded-3xl shadow-card ring-1 ring-black/5 dark:ring-white/10">
@@ -51,7 +54,7 @@ export const AcceptedContent = ({ role }: AcceptedContentProps) => {
           <p className="mt-4 max-w-md text-[15px] leading-relaxed text-[#043251]/80">
             {going
               ? `Your spot is confirmed for ${eventDatesLabel} at the ${eventVenue}.`
-              : `You're accepted for ${eventDatesLabel} at the ${eventVenue}. RSVP within 7 days to keep your spot.`}
+              : `You're accepted for ${eventDatesLabel} at the ${eventVenue}. ${rsvpKeepSpotSentence(accepted)}`}
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
             {!going && (

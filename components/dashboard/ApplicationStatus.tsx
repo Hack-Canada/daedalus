@@ -13,10 +13,11 @@ import {
 interface ApplicationStatusProps {
   status: ApplicationStatus | "coming_soon";
   role: UserRole;
+  acceptedAt?: string | null;
 }
 
-export const ApplicationStatus = ({ status, role }: ApplicationStatusProps) => {
-  if (status === "accepted") return <AcceptedContent role={role} />;
+export const ApplicationStatus = ({ status, role, acceptedAt }: ApplicationStatusProps) => {
+  if (status === "accepted") return <AcceptedContent role={role} acceptedAt={acceptedAt} />;
   if (status === "rejected") return <RejectedContent />;
   if (status === "waitlisted") return <WaitlistedContent />;
 

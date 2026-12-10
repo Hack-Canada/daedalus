@@ -6,6 +6,7 @@ import { getTravelSummary } from "@/lib/db/queries/travel";
 import PageWrapper from "@/components/PageWrapper";
 import RSVPForm from "@/components/RSVPForm";
 import { TravelCard } from "@/components/dashboard/TravelCard";
+import { formatRsvpDeadline, rsvpDaysLeft } from "@/lib/rsvp-window";
 
 const RSVPPage = async () => {
   const currentUser = await getCurrentUser();
@@ -28,20 +29,9 @@ const RSVPPage = async () => {
     redirect("/");
   }
 
-  // Calculate 7 days from the acceptedAt date
-  const rsvpDeadline = new Date(acceptedAt);
-  rsvpDeadline.setDate(rsvpDeadline.getDate() + 7);
-
-  // Format the date for display
-  const rsvpDeadlineFormatted = rsvpDeadline.toLocaleDateString("en-US", {
-    timeZone: "America/Toronto",
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-
-  // TODO (maybe): If exactly 7 days has passed, process an automatic rejection
+  const daysLeft = rsvpDaysLeft(acceptedAt);
+  const deadline = formatRsvpDeadline(acceptedAt);
+  const closed = daysLeft < 0;
 
   const travel = await getTravelSummary(currentUser.id);
 
@@ -54,7 +44,10 @@ const RSVPPage = async () => {
           </h1>
           <p className="text-[15px] leading-relaxed text-textSecondary">
             Congratulations {currentUser.name?.split(" ")[0]}! Welcome to Hack
-            Canada. Confirm your spot by {rsvpDeadlineFormatted}.
+            Canada.{" "}
+            {closed
+              ? `The RSVP window closed on ${deadline}.`
+              : `Confirm your spot by ${deadline}.`}
           </p>
         </div>
 
@@ -62,7 +55,9 @@ const RSVPPage = async () => {
           <TravelCard decision={travel.decision} from={travel.from} newTab className="min-h-0 max-w-xl" />
         )}
 
-        <RSVPForm requireTravelTerms={travel?.decision === "approved"} />
+        {closed ? null : (
+          <RSVPForm requireTravelTerms={travel?.decision === "approved"} />
+        )}
       </div>
     </PageWrapper>
   );

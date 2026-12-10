@@ -9,6 +9,7 @@ import { rsvp, users } from "@/lib/db/schema";
 import { sendRsvpConfirmEmail } from "@/lib/emails/ses";
 import { getPhaseState } from "@/lib/phase";
 import { rsvpFormSchema } from "@/lib/validations/rsvp-form";
+import { rsvpDaysLeft } from "@/lib/rsvp-window";
 
 type RsvpResponse = {
   success?: boolean;
@@ -65,6 +66,12 @@ export async function POST(req: Request) {
     if (!canRsvp) {
       return NextResponse.json<RsvpResponse>({
         error: "You do not have the required permissions to RSVP.",
+      });
+    }
+
+    if (existingUser.acceptedAt && rsvpDaysLeft(existingUser.acceptedAt) < 0) {
+      return NextResponse.json<RsvpResponse>({
+        error: "The RSVP window has closed.",
       });
     }
 

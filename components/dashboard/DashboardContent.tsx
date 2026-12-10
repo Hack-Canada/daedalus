@@ -24,9 +24,15 @@ interface DashboardContentProps {
   user: User;
   travel?: { decision: TravelDecision; from: { city: string; area: string } | null } | null;
   team?: TeamSummary;
+  acceptedAt?: string | null;
 }
 
-export const DashboardContent = ({ user, travel, team = null }: DashboardContentProps) => {
+export const DashboardContent = ({
+  user,
+  travel,
+  team = null,
+  acceptedAt = null,
+}: DashboardContentProps) => {
   // Lock everything for unassigned users
   const isLocked = user.role === "unassigned";
   const { isPhase } = useHackathonPhase();
@@ -49,6 +55,7 @@ export const DashboardContent = ({ user, travel, team = null }: DashboardContent
             <ApplicationStatus
               status={isPhase("pre-registration") ? "coming_soon" : user.status}
               role={user.role}
+              acceptedAt={acceptedAt}
             />
           </PhaseGuard>
           {(travel || prep) && (
@@ -60,6 +67,7 @@ export const DashboardContent = ({ user, travel, team = null }: DashboardContent
                     rsvped={user.role === "hacker"}
                     team={team}
                     travel={travel?.decision === "approved"}
+                    acceptedAt={acceptedAt}
                     className="md:col-span-2"
                   />
                   <TeamCard team={team} />

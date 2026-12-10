@@ -5,6 +5,7 @@ import { DashboardContent } from "@/components/dashboard/DashboardContent";
 import { UnauthorizedState } from "@/components/dashboard/UnauthorizedState";
 import { getTravelSummary } from "@/lib/db/queries/travel";
 import { getTeamForUser } from "@/lib/db/queries/team";
+import { getUserAcceptedTime } from "@/lib/db/queries/user";
 
 export const metadata: Metadata = {
   title: "Hacker Dashboard",
@@ -27,15 +28,20 @@ const Home = async () => {
   }
 
 
-  const [travel, team] = user.id
-    ? await Promise.all([getTravelSummary(user.id), getTeamForUser(user.id)])
-    : [null, null];
+  const [travel, team, acceptedAt] = user.id
+    ? await Promise.all([
+        getTravelSummary(user.id),
+        getTeamForUser(user.id),
+        user.status === "accepted" ? getUserAcceptedTime(user.id) : null,
+      ])
+    : [null, null, null];
 
   return (
     <DashboardContent
       user={user}
       travel={travel && { decision: travel.decision, from: travel.from }}
       team={team && { name: team.name, members: team.members.map((member) => member.firstName) }}
+      acceptedAt={acceptedAt ? acceptedAt.toISOString() : null}
     />
   );
 };

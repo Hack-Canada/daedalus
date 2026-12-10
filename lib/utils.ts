@@ -63,9 +63,23 @@ export const formatOptions = (options: string[]) => {
   }));
 };
 
+const TORONTO = "America/Toronto";
+
+function asInstant(value: string | Date): Date {
+  if (value instanceof Date) return value;
+  const text = value.trim();
+  if (
+    /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(text) &&
+    !/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(text)
+  ) {
+    return new Date(`${text.replace(" ", "T")}Z`);
+  }
+  return new Date(text);
+}
+
 export const formatDate = (date: string | Date) => {
-  return new Date(date).toLocaleString("en-US", {
-    timeZone: "America/Toronto",
+  return asInstant(date).toLocaleString("en-US", {
+    timeZone: TORONTO,
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -73,3 +87,13 @@ export const formatDate = (date: string | Date) => {
     hour12: true,
   });
 };
+
+function selfCheck() {
+  const shown = formatDate("2026-12-10T20:38:07.583Z");
+  if (!shown.includes("3:38") || !shown.includes("PM")) throw new Error(shown);
+  if (formatDate("2026-12-10 20:38:07.583") !== shown) {
+    throw new Error("zone-less timestamp was not read as UTC");
+  }
+}
+
+selfCheck();

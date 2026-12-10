@@ -9,6 +9,7 @@ import {
   REQUEST_NOTE_LIMIT,
 } from "@/config/apply";
 import { requestBlockReason } from "@/lib/apply/requests";
+import { memberDecision, teamAcceptance } from "@/lib/apply/team-acceptance";
 import {
   ApplicantShare,
   InvitePreview,
@@ -302,6 +303,7 @@ export async function listPublicTeams(
       memberId: teamMembers.userId,
       firstName: hackerApplications.firstName,
       userName: users.name,
+      applicationStatus: users.applicationStatus,
     })
     .from(teams)
     .innerJoin(teamMembers, eq(teamMembers.teamId, teams.id))
@@ -328,8 +330,12 @@ export async function listPublicTeams(
       ),
     );
 
-  const grouped = new Map<string, PublicTeamCard>();
+  const grouped = new Map<
+    string,
+    PublicTeamCard & { accepted: number; pending: number }
+  >();
   for (const row of rows) {
+    const decision = memberDecision(row.applicationStatus);
     const current = grouped.get(row.id);
     if (!current) {
       const request = viewerRequestState(
@@ -346,6 +352,10 @@ export async function listPublicTeams(
         requestStatus: request.requestStatus,
         requestId: request.requestId,
         cooldownUntil: request.cooldownUntil,
+        mostlyAccepted: false,
+        awaitingGrade: false,
+        accepted: decision === "accepted" ? 1 : 0,
+        pending: decision === "pending" ? 1 : 0,
       });
       continue;
     }
@@ -353,9 +363,18 @@ export async function listPublicTeams(
     current.spotsLeft = MAX_TEAM_SIZE - current.memberCount;
     current.memberFirstNames.push(displayName(row.firstName, row.userName));
     if (row.memberId === viewerId) current.mine = true;
+    if (decision === "accepted") current.accepted += 1;
+    else if (decision === "pending") current.pending += 1;
   }
 
-  return Array.from(grouped.values());
+  return Array.from(grouped.values()).map(({ accepted, pending, ...card }) => ({
+    ...card,
+    ...teamAcceptance({
+      members: card.memberCount,
+      accepted,
+      pending,
+    }),
+  }));
 }
 
 export async function listMyRequests(userId: string): Promise<MyRequestView[]> {

@@ -34,6 +34,10 @@ export type PublicTeamCard = {
   requestStatus: "pending" | null;
   requestId: string | null;
   cooldownUntil: string | null;
+  // At least half the members are accepted.
+  mostlyAccepted: boolean;
+  // Not there yet, but pending applications could still get them over half.
+  awaitingGrade: boolean;
 };
 
 export type InvitePreview = {

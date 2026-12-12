@@ -1,4 +1,4 @@
-export const RSVP_WINDOW_DAYS = 7;
+export const RSVP_WINDOW_DAYS = 10;
 
 const TORONTO = "America/Toronto";
 
@@ -13,7 +13,7 @@ function torontoDayIndex(date: Date) {
   return Date.UTC(year, month - 1, day) / 86_400_000;
 }
 
-/** Days left in the RSVP window. 7 on the Toronto day they were accepted, 0 on the deadline day. */
+/** Days left in the RSVP window. RSVP_WINDOW_DAYS on the Toronto day they were accepted, 0 on the deadline day. */
 export function rsvpDaysLeft(acceptedAt: Date, now = new Date()) {
   return torontoDayIndex(acceptedAt) + RSVP_WINDOW_DAYS - torontoDayIndex(now);
 }
@@ -44,13 +44,13 @@ function selfCheck() {
   const accepted = new Date("2026-12-09T20:00:00.000Z");
   const sameDay = new Date("2026-12-09T22:00:00.000Z");
   const nextDay = new Date("2026-12-10T15:00:00.000Z");
-  const deadlineDay = new Date("2026-12-17T04:00:00.000Z");
-  const after = new Date("2026-12-17T05:30:00.000Z");
-  if (rsvpDaysLeft(accepted, sameDay) !== 7) throw new Error("rsvp window same day");
-  if (rsvpDaysLeft(accepted, nextDay) !== 6) throw new Error("rsvp window next day");
+  const deadlineDay = new Date("2026-12-20T04:00:00.000Z");
+  const after = new Date("2026-12-20T05:30:00.000Z");
+  if (rsvpDaysLeft(accepted, sameDay) !== 10) throw new Error("rsvp window same day");
+  if (rsvpDaysLeft(accepted, nextDay) !== 9) throw new Error("rsvp window next day");
   if (rsvpDaysLeft(accepted, deadlineDay) !== 0) throw new Error("rsvp window deadline");
   if (rsvpDaysLeft(accepted, after) !== -1) throw new Error("rsvp window closed");
-  if (!formatRsvpDeadline(accepted).includes("December 16")) {
+  if (!formatRsvpDeadline(accepted).includes("December 19")) {
     throw new Error("rsvp window date");
   }
 }

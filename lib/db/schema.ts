@@ -27,6 +27,7 @@ export const users = pgTable("user", {
   decisionEmailSent: boolean("decisionEmailSent"),
   acceptedAt: timestamp("acceptedAt"),
   rsvpAt: timestamp("rsvpAt"),
+  cancelledAt: timestamp("cancelledAt"),
   rsvpReminderSentAt: timestamp("rsvpReminderSentAt"),
   createdAt: timestamp("createdAt")
     .notNull()

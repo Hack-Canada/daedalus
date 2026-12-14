@@ -64,6 +64,7 @@ export async function POST(
           role: "unassigned",
           rsvpAt: new Date(0), // Set to Unix epoch time
           applicationStatus: "cancelled",
+          cancelledAt: new Date(),
         })
         .where(eq(users.id, accountId));
 
@@ -74,7 +75,6 @@ export async function POST(
         })
         .where(eq(hackerApplications.userId, accountId));
 
-      // Delete rsvp info
       await tx.delete(rsvp).where(eq(rsvp.userId, accountId));
 
       const emailResult = await sendRsvpCancelEmail({

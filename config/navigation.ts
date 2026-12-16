@@ -2,6 +2,7 @@ import {
   Dices,
   Globe,
   CalendarDays,
+  Compass,
   Coins,
   Home,
   ListChecks,
@@ -23,6 +24,8 @@ export type NavItem = {
   requiresVolunteer?: boolean;
   requiresOrganizer?: boolean;
   requiresTravel?: boolean;
+  /** Only shown for these application statuses. */
+  forStatuses?: ApplicationStatus[];
   external?: boolean;
 };
 
@@ -37,6 +40,12 @@ export const navSections: NavSection[] = [
       { name: "Home", href: "/", icon: Home },
       { name: "Profile", href: "/profile", icon: User },
       { name: "Application review", href: "/apply/review#application", icon: NotebookPen },
+      {
+        name: "Explore More",
+        href: "/applications",
+        icon: Compass,
+        forStatuses: ["not_applied", "rejected"],
+      },
       { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },

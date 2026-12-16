@@ -18,8 +18,11 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
   const { data } = useSession();
   const { isEventActive } = useHackathonPhase();
   const role = data?.user?.role;
+  const status = data?.user?.status;
 
   const allowed = (item: NavItem) => {
+    if (item.forStatuses) return !!status && item.forStatuses.includes(status);
+    if (item.href.startsWith("/apply/review") && status === "not_applied") return false;
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
     if (item.requiresTravel) return showTravel;

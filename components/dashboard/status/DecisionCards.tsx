@@ -45,6 +45,15 @@ export function RejectedContent() {
             We couldn&apos;t offer you a spot for {eventDatesLabel}. Applications
             open again next year.
           </p>
+          <p className="mt-3 text-[15px] leading-relaxed text-[#f6f1e8]/80">
+            You can still volunteer and be part of the weekend.
+          </p>
+          <Link
+            href="/applications"
+            className={`mt-5 inline-flex rounded-full bg-white/15 px-5 py-2.5 text-sm font-bold ring-1 ring-white/25 transition-colors hover:bg-white/25 ${focus}`}
+          >
+            Explore more
+          </Link>
         </div>
 
         <div className="relative mt-8 h-32 md:h-36">

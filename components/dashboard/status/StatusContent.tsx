@@ -1,6 +1,7 @@
 import React from "react";
 
 import { statusConfig } from "@/config/status";
+import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 import ApplicationStatusHeader from "../ApplicationStatusHeader";
 import RestoreRSVP from "../RestoreRSVP";
@@ -49,6 +50,26 @@ export const StatusContent = ({
 
 // Not Applied Status
 export const NotAppliedContent = () => {
+  const { areApplicationsOpen } = useHackathonPhase();
+  if (!areApplicationsOpen) {
+    return (
+      <StatusContent
+        status="not_applied"
+        heading="Volunteer with us"
+        description="Hacker applications are closed. You can still volunteer and help run the weekend."
+        actions={
+          <StatusActions
+            primaryAction={{
+              href: "/applications",
+              label: "Explore more",
+              variant: "primary",
+            }}
+          />
+        }
+      />
+    );
+  }
+
   const config = statusConfig.not_applied;
   return (
     <StatusContent

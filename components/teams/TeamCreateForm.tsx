@@ -57,6 +57,7 @@ export function TeamCreateForm({ open }: { open: boolean }) {
           <Input
             id="team-name"
             value={name}
+            minLength={3}
             maxLength={60}
             required
             autoFocus

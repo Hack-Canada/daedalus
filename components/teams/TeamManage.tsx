@@ -386,7 +386,9 @@ export function TeamManage({
                   <Input
                     id="settings-name"
                     value={name}
+                    minLength={3}
                     maxLength={60}
+                    required
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}
                   />

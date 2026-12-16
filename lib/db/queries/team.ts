@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import {
   ESSAY_WORD_LIMIT,
@@ -547,6 +547,16 @@ async function setIsTeam(
     .where(eq(hackerApplications.userId, userId));
 }
 
+async function teamNameTaken(name: string, exceptTeamId?: string) {
+  const sameName = sql`lower(${teams.name}) = lower(${name})`;
+  const [row] = await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(exceptTeamId ? and(sameName, ne(teams.id, exceptTeamId)) : sameName)
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function createTeam(
   userId: string,
   name: string,
@@ -554,8 +564,8 @@ export async function createTeam(
   lookingFor: string,
 ): Promise<Result> {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 60) {
-    return { success: false, message: "Team name must be 1 to 60 characters." };
+  if (trimmed.length < 3 || trimmed.length > 60) {
+    return { success: false, message: "Team name must be 3 to 60 characters." };
   }
   const note = cleanNote(lookingFor, LOOKING_FOR_LIMIT);
   if (!note.ok) {
@@ -571,6 +581,8 @@ export async function createTeam(
     .where(eq(teamMembers.userId, userId));
   if (existing)
     return { success: false, message: "Leave your current team first." };
+  if (await teamNameTaken(trimmed))
+    return { success: false, message: "A team already has that name." };
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -630,8 +642,8 @@ export async function updateTeamSettings(
   lookingFor: string,
 ): Promise<Result> {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 60) {
-    return { success: false, message: "Team name must be 1 to 60 characters." };
+  if (trimmed.length < 3 || trimmed.length > 60) {
+    return { success: false, message: "Team name must be 3 to 60 characters." };
   }
   const note = cleanNote(lookingFor, LOOKING_FOR_LIMIT);
   if (!note.ok) {
@@ -646,6 +658,12 @@ export async function updateTeamSettings(
       success: false,
       message: "Only the team owner can change these settings.",
     };
+  if (
+    trimmed.toLowerCase() !== team.name.trim().toLowerCase() &&
+    (await teamNameTaken(trimmed, team.id))
+  ) {
+    return { success: false, message: "A team already has that name." };
+  }
 
   const [saved] = await db
     .update(teams)

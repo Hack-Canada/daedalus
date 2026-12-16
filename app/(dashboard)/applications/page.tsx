@@ -7,7 +7,6 @@ import { hackathonYear } from "@/config/site";
 import { getPhaseState } from "@/lib/phase";
 import { BackButton } from "@/components/ui/back-button";
 import { ApplicationCard } from "@/components/applications/ApplicationCard";
-import { EmptyPage } from "@/components/EmptyPage";
 import PageWrapper from "@/components/PageWrapper";
 
 export const metadata: Metadata = {
@@ -48,28 +47,6 @@ const ApplicationPage = async () => {
     new Date(phaseState.dates.registrationClose),
   );
   const currentPhase = phaseState.phase;
-  const allClosed = applications.every(
-    (application) => application.status === "closed",
-  );
-
-  if (allClosed && alreadyApplied && currentPhase === "pre-event") {
-    redirect("/apply/review");
-  }
-
-  if (allClosed) {
-    const { title, message } = closedCopy(currentPhase);
-    return (
-      <EmptyPage
-        title={title}
-        message={message}
-        action={
-          alreadyApplied
-            ? { href: "/apply/review", label: "Review your application" }
-            : undefined
-        }
-      />
-    );
-  }
 
   return (
     <PageWrapper>

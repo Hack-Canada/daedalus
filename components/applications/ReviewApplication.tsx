@@ -90,9 +90,11 @@ const agreed = (value: boolean | null) => (value ? "Agreed" : "Not agreed");
 export function ReviewApplication({
   application,
   team,
+  backHref = "/apply",
 }: {
   application: typeof hackerApplications.$inferSelect;
   team: MyTeamView | null;
+  backHref?: string;
 }) {
   const track = TRACKS.find((item) => item.id === application.applicationType);
   const mine = team?.members.find((member) => member.isMe);
@@ -104,7 +106,7 @@ export function ReviewApplication({
     <TeamPage
       title="Your application"
       lede="Here's what you sent us. Answers are locked after you submit, but you can still manage your team."
-      backHref="/apply"
+      backHref={backHref}
       meta={
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-textMuted">
           {track && (

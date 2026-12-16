@@ -30,6 +30,10 @@ export default async function ApplyPage({
     user.status !== "not_applied" ||
     application?.submissionStatus === "submitted";
 
+  if (!open && application?.submissionStatus === "submitted") {
+    redirect("/apply/review");
+  }
+
   if (phase === "pre-registration" && !submitted) {
     return (
       <div className="flex h-dvh items-center justify-center px-6 text-center">
@@ -47,7 +51,7 @@ export default async function ApplyPage({
     );
   }
 
-  if (!open) redirect(submitted ? "/" : "/applications");
+  if (!open) redirect("/applications");
 
   if (submitted) {
     const [team, requests] = await Promise.all([

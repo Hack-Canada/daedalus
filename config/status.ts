@@ -87,7 +87,7 @@ export const statusConfig: Record<
     description:
       "Awesome work submitting your application! Our team is reviewing it with care. Hang tight — exciting news is on its way to your inbox soon!",
     primaryAction: {
-      href: "/apply",
+      href: "/apply/review",
       label: "View My Application",
       variant: "primary",
     },
@@ -117,7 +117,7 @@ export const statusConfig: Record<
     description:
       "You've cancelled your RSVP, but we'd love to have you back! If you've changed your mind, you can restore your RSVP below.",
     primaryAction: {
-      href: "/apply",
+      href: "/apply/review",
       label: "View Application",
       variant: "destructive",
     },

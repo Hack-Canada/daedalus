@@ -43,14 +43,21 @@ function getApplicationStatus(
   }
 }
 
+const VOLUNTEER_FORM =
+  "https://docs.google.com/forms/d/e/1FAIpQLScZKamvqw-QrqEv_CO2YmZol8KrO98KAJV9tFWbg3g-3L9cmw/viewform";
+// Whole day of January 1, 2027 in Toronto.
+const VOLUNTEER_DEADLINE = new Date("2027-01-01T23:59:59-05:00");
+
 /**
  * Gets all applications with phase-aware status and deadlines
  */
 export function getApplications(
   phase: HackathonPhase,
   hackerDeadline: Date,
+  now = new Date(),
 ): Application[] {
   const status = getApplicationStatus(phase);
+  const volunteerOpen = now.getTime() <= VOLUNTEER_DEADLINE.getTime();
 
   return [
     {
@@ -67,8 +74,7 @@ export function getApplications(
     {
       title: "Mentor & Judge Applications",
       href: "https://forms.gle/tUCGaGi5HgHGQtKD9",
-      status: "closed",
-      deadline: "March 2nd (11:59:59 PM), 2027",
+      status: "coming soon",
       description:
         // for mentors and judges,
         "Share your wisdom and help hackers bring their ideas to life!",
@@ -87,13 +93,13 @@ export function getApplications(
     // },
     {
       title: "Volunteer Applications",
-      href: "https://forms.gle/QyHgyzaiAELfNN4Q6",
-      status: "closed",
+      href: VOLUNTEER_FORM,
+      status: volunteerOpen ? "open" : "closed",
       description:
         "Help us run an amazing event and make a difference behind the scenes!",
-      deadline: "March 2nd (11:59:59 PM), 2027",
+      deadline: volunteerOpen ? formatDeadline(VOLUNTEER_DEADLINE) : undefined,
       icon: HandHelping,
-      disabled: true,
+      disabled: !volunteerOpen,
     },
   ];
 }

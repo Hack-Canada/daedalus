@@ -47,6 +47,24 @@ export const createOrUpdateApplication = async (
   }
 };
 
+export function applicationStatusOnSubmit(current: string | null | undefined) {
+  return current === "accepted" ? "accepted" : "pending";
+}
+
+function selfCheck() {
+  if (applicationStatusOnSubmit("accepted") !== "accepted") {
+    throw new Error("submit must not demote an accepted user");
+  }
+  if (applicationStatusOnSubmit("not_applied") !== "pending") {
+    throw new Error("submit marks a new application pending");
+  }
+  if (applicationStatusOnSubmit("waitlisted") !== "pending") {
+    throw new Error("submit marks a waitlisted application pending");
+  }
+}
+
+selfCheck();
+
 export const submitApplication = async (
   application: HackerApplicationsSelectData,
 ) => {
@@ -64,14 +82,20 @@ export const submitApplication = async (
         .where(eq(hackerApplications.userId, userId))
         .returning();
 
-      // Update user status
-      await tx
-        .update(users)
-        .set({
-          applicationStatus: "pending",
-          updatedAt: new Date(),
-        })
+      const [current] = await tx
+        .select({ applicationStatus: users.applicationStatus })
+        .from(users)
         .where(eq(users.id, userId));
+
+      if (applicationStatusOnSubmit(current?.applicationStatus) === "pending") {
+        await tx
+          .update(users)
+          .set({
+            applicationStatus: "pending",
+            updatedAt: new Date(),
+          })
+          .where(eq(users.id, userId));
+      }
 
       return updatedApplication;
     });

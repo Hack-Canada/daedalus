@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import NextAuth, { DefaultSession } from "next-auth";
 
 import authConfig from "./auth.config";
+import { consumeAcceptanceGrant } from "./lib/acceptance-grant";
 import { db } from "./lib/db";
 import { users } from "./lib/db/schema";
 import {
@@ -163,7 +164,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   events: {
     async createUser({ user }) {
-      if (user.id) await markOauthEmailVerified(user.id);
+      if (!user.id) return;
+      await markOauthEmailVerified(user.id);
+      if (user.email) await consumeAcceptanceGrant(user.id, user.email);
     },
   },
   ...authConfig,

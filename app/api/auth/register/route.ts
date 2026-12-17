@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
 
 import { ApiResponse } from "@/types/api";
+import { consumeAcceptanceGrant } from "@/lib/acceptance-grant";
 import { db } from "@/lib/db";
 import {
   createVerificationToken,
@@ -126,12 +127,16 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
     let verificationTokenId = "";
 
     await db.transaction(async (tx) => {
-      // Create user
-      await tx.insert(users).values({
-        name,
-        email,
-        password: hashedPassword,
-      });
+      const [created] = await tx
+        .insert(users)
+        .values({
+          name,
+          email,
+          password: hashedPassword,
+        })
+        .returning({ id: users.id });
+
+      await consumeAcceptanceGrant(created.id, email, tx);
 
       // Create new verification token
       const { tokenId, code } = await createVerificationToken(email, tx);

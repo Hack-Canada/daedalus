@@ -150,14 +150,25 @@ export function walletClient(
 }
 
 function replaceBackField(
-  fields: { label: string; value: string; changeMessage?: string }[] = [],
+  fields: PassField[] | undefined,
   field: { label: string; value: string; changeMessage?: string },
 ) {
-  if (fields.some((existing) => existing.label === field.label)) {
-    return fields.map((existing) =>
+  const current = (fields ?? []).flatMap((existing) =>
+    existing.label && existing.value
+      ? [
+          {
+            label: existing.label,
+            value: existing.value,
+            changeMessage: existing.changeMessage,
+          },
+        ]
+      : [],
+  );
+  if (current.some((existing) => existing.label === field.label)) {
+    return current.map((existing) =>
       existing.label === field.label ? field : existing,
     );
   }
-  if (fields.length >= 10) throw new Error("Pass has no free back field");
-  return [...fields, field];
+  if (current.length >= 10) throw new Error("Pass has no free back field");
+  return [...current, field];
 }

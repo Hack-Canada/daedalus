@@ -88,7 +88,7 @@ const ApplicationsOpenHeader = () => {
           Applications
         </h1>
       </div>
-      <p className="text-textMuted max-md:text-sm">
+      <p className="text-textSecondary max-md:text-sm">
         Hack Canada {hackathonYear} applications are live!
         <br /> Don&apos;t miss your chance to join 500+ hackers for an epic
         weekend of innovation and fun.

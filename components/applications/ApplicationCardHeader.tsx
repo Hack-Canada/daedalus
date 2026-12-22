@@ -21,7 +21,7 @@ export const ApplicationCardHeader = ({
         />
         {title}
       </h2>
-      <p className="relative z-10 mb-6 text-sm text-textMuted">
+      <p className="relative z-10 mb-6 text-sm text-textSecondary">
         {description}
       </p>
     </>

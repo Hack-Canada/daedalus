@@ -7,6 +7,7 @@ import Script from "next/script";
 import { auth } from "@/auth";
 import { SessionProvider } from "next-auth/react";
 
+import { ogImagePath, phaseShareCopy } from "@/config/phase-copy";
 import { eventVenue, hackathonYear, siteConfig } from "@/config/site";
 import { getActiveBanners } from "@/lib/db/queries/banner";
 import { londrina, rubik } from "@/lib/fonts";
@@ -17,21 +18,42 @@ import { PhaseProvider } from "@/components/phase/PhaseProvider";
 import { PhaseSwitcher } from "@/components/phase/PhaseSwitcher";
 import { SiteBanner } from "@/components/SiteBanner";
 
-export const metadata: Metadata = {
-  title: {
-    template: `%s | ${siteConfig.title}`,
-    default: siteConfig.title,
-  },
-  description: siteConfig.description,
-  metadataBase: siteConfig.metadataBase,
-  openGraph: siteConfig.openGraph,
-  twitter: siteConfig.twitter,
-  keywords: siteConfig.keywords,
-  robots: siteConfig.robots,
-  alternates: {
-    canonical: "./",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { phase } = await getPhaseState();
+  const copy = phaseShareCopy[phase];
+  const image = {
+    url: ogImagePath(phase),
+    width: 1200,
+    height: 630,
+    alt: copy.ogAlt,
+  };
+
+  return {
+    title: {
+      template: `%s | ${siteConfig.title}`,
+      default: copy.title,
+    },
+    description: copy.description,
+    metadataBase: siteConfig.metadataBase,
+    openGraph: {
+      ...siteConfig.openGraph,
+      title: copy.ogTitle,
+      description: copy.description,
+      images: [image],
+    },
+    twitter: {
+      ...siteConfig.twitter,
+      title: copy.ogTitle,
+      description: copy.description,
+      images: [image.url],
+    },
+    keywords: siteConfig.keywords,
+    robots: siteConfig.robots,
+    alternates: {
+      canonical: "./",
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -41,6 +63,7 @@ export default async function RootLayout({
   const session = await auth();
   const banners = await getActiveBanners();
   const phase = await getPhaseState();
+  const copy = phaseShareCopy[phase.phase];
   const site = siteConfig.metadataBase.origin;
   const socials = [
     "https://hackcanada.org",
@@ -61,7 +84,7 @@ export default async function RootLayout({
     "@context": "https://schema.org",
     "@type": "Event",
     name: `Hack Canada ${hackathonYear}`,
-    description: siteConfig.description,
+    description: copy.description,
     startDate: phase.dates.eventStart,
     endDate: phase.dates.eventEnd,
     eventStatus: "https://schema.org/EventScheduled",
@@ -81,10 +104,13 @@ export default async function RootLayout({
       "@type": "Offer",
       price: "0",
       priceCurrency: "CAD",
-      availability: "https://schema.org/InStock",
+      availability:
+        phase.phase === "registration-open"
+          ? "https://schema.org/InStock"
+          : "https://schema.org/SoldOut",
       url: `${site}/apply`,
     },
-    image: `${site}/opengraph-image`,
+    image: `${site}${ogImagePath(phase.phase)}`,
     url: site,
   };
 
@@ -94,7 +120,7 @@ export default async function RootLayout({
     name: "Hack Canada Hacker Portal",
     alternateName: ["HC Hacker Portal", "Hack Canada Portal", "HC Portal"],
     url: site,
-    description: siteConfig.description,
+    description: copy.description,
   };
 
   const organizationStructuredData = {

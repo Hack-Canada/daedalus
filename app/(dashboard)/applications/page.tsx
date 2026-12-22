@@ -3,33 +3,34 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
 import { getApplications } from "@/config/applications";
+import { phaseShareCopy } from "@/config/phase-copy";
 import { hackathonYear } from "@/config/site";
 import { getPhaseState } from "@/lib/phase";
 import { BackButton } from "@/components/ui/back-button";
 import { ApplicationCard } from "@/components/applications/ApplicationCard";
 import PageWrapper from "@/components/PageWrapper";
 
-export const metadata: Metadata = {
-  title: "Applications - Apply to Hack Canada",
-  description: `Apply to Hack Canada ${hackathonYear}! Submit your hacker application, mentor application, or judge application. Official HC applications portal for Canada's premier student hackathon.`,
-  openGraph: {
-    title: `Hack Canada ${hackathonYear} Applications | HC Apps Portal`,
-    description:
-      "Apply now to join 500+ hackers at Hack Canada! Submit your application for hacker, mentor, or judge positions through the official portal.",
-  },
-  keywords: [
-    "Hack Canada applications",
-    "HC applications",
-    "Hack Canada apply",
-    "hackathon application",
-    "apply Hack Canada",
-    "HC apply",
-    "Hack Canada hacker application",
-    "Hack Canada registration",
-    "hackathon registration Canada",
-    `Hack Canada ${hackathonYear} apply`,
-  ],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { phase } = await getPhaseState();
+  const copy = phaseShareCopy[phase];
+  return {
+    title: copy.applicationsTitle,
+    description: copy.applicationsDescription,
+    openGraph: {
+      title: copy.applicationsTitle,
+      description: copy.applicationsDescription,
+    },
+    keywords: [
+      "Hack Canada applications",
+      "HC applications",
+      "hackathon application",
+      "Hack Canada hacker application",
+      "Hack Canada registration",
+      "hackathon registration Canada",
+      `Hack Canada ${hackathonYear}`,
+    ],
+  };
+}
 
 const ApplicationPage = async () => {
   const user = await getCurrentUser();

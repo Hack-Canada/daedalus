@@ -4,24 +4,17 @@ export const hackathonYear = 2027;
 export const eventDatesLabel = "January 8–10, 2027";
 export const eventVenue = "University of Toronto";
 
-const description = `Apply to Hack Canada ${hackathonYear}, an in-person student hackathon at the ${eventVenue} on ${eventDatesLabel}. Apply solo or with your team, and follow your application here.`;
-
 export const siteConfig = {
   metadataBase: new URL("https://app.hackcanada.org"),
   title: `Hack Canada ${hackathonYear}`,
-  description,
   openGraph: {
-    title: `Apply to Hack Canada ${hackathonYear}`,
-    description,
-    type: "website",
+    type: "website" as const,
     locale: "en_CA",
     siteName: "Hack Canada",
   },
   twitter: {
     card: "summary_large_image" as const,
     site: "@hack_canada_",
-    title: `Apply to Hack Canada ${hackathonYear}`,
-    description,
   },
   keywords: [
     // Primary brand keywords

@@ -10,6 +10,7 @@ type PassBody = Record<string, unknown> & {
   secondaryFields?: PassField[];
   footerFields?: PassField[];
   color?: string;
+  featuredActions?: { identifier?: string; url?: string }[];
   template?: unknown;
   body?: unknown;
 };
@@ -118,6 +119,8 @@ export function walletClient(
         body.footerFields?.[0]?.value === next.footerFields[0]?.value &&
         field(body.backFields, "Registration email") ===
           (attendee.email?.trim() || undefined) &&
+        body.featuredActions?.find((action) => action.identifier === "schedule")
+          ?.url === next.featuredActions[0]?.url &&
         body.color === next.color
       ) {
         return body;

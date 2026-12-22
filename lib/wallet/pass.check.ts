@@ -83,6 +83,10 @@ for (const design of ["cloud", "shell", "northern", "moonwatch"] as const) {
     true,
   );
   assert.equal(pass.featuredActions.length, 2);
+  assert.equal(
+    pass.featuredActions[0]?.url,
+    "https://app.hackcanada.org/schedule",
+  );
   assert.equal("barcodeAltText" in pass, false);
 }
 

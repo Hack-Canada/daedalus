@@ -55,7 +55,7 @@ function toIsoDates(dates: PhaseDates) {
   };
 }
 
-export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
+async function loadPhaseInputs() {
   let dates: PhaseDates = phaseDates;
   let dbPhase: string | null = null;
 
@@ -74,13 +74,14 @@ export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
     console.error("Failed to read eventConfig:", error);
   }
 
-  const jar = await cookies();
-  const rawCookie =
-    process.env.NODE_ENV === "development"
-      ? jar.get(PHASE_PREVIEW_COOKIE)?.value
-      : undefined;
-  // "config" and a missing cookie both use the database phase, then the dates.
-  const cookiePhase = rawCookie === "config" ? null : rawCookie;
+  return { dates, dbPhase };
+}
+
+function snapshot(
+  dates: PhaseDates,
+  dbPhase: string | null,
+  cookiePhase: string | null | undefined,
+): PhaseSnapshot {
   const phase = resolvePhase({
     now: new Date(),
     dates,
@@ -95,6 +96,24 @@ export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
     dates: toIsoDates(dates),
     preview: cookiePhase && isHackathonPhase(cookiePhase) ? cookiePhase : null,
   };
+}
+
+export const getPhaseState = cache(async (): Promise<PhaseSnapshot> => {
+  const { dates, dbPhase } = await loadPhaseInputs();
+  const jar = await cookies();
+  const rawCookie =
+    process.env.NODE_ENV === "development"
+      ? jar.get(PHASE_PREVIEW_COOKIE)?.value
+      : undefined;
+  // "config" and a missing cookie both use the database phase, then the dates.
+  const cookiePhase = rawCookie === "config" ? null : rawCookie;
+  return snapshot(dates, dbPhase, cookiePhase);
+});
+
+/** Live phase for crawlers and the public website build. Ignores the preview cookie. */
+export const getPublicPhaseState = cache(async (): Promise<PhaseSnapshot> => {
+  const { dates, dbPhase } = await loadPhaseInputs();
+  return snapshot(dates, dbPhase, null);
 });
 
 export async function requireDuringEvent() {

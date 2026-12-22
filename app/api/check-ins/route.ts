@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
 import { auditLogs, checkIns, type CheckIn } from "@/lib/db/schema";
 import { isVolunteer } from "@/lib/utils";
+import { syncWalletCheckIn } from "@/lib/wallet/sync";
 
 interface CheckInRequest {
   userId: string;
@@ -134,6 +135,10 @@ export async function POST(
 
     // Get updated check-ins including the new one
     const updatedCheckIns = [...userCheckIns, newCheckIn];
+
+    if (eventName === "hackathon-check-in") {
+      await syncWalletCheckIn(userId);
+    }
 
     return NextResponse.json({
       success: true,

@@ -6,6 +6,7 @@ import { ApiResponse } from "@/types/api";
 import { db } from "@/lib/db";
 import { hackerApplications, rsvp, users } from "@/lib/db/schema";
 import { sendRsvpCancelEmail } from "@/lib/emails/ses";
+import { revokeUserWalletPass } from "@/lib/wallet/sync";
 
 export async function POST(
   req: NextRequest,
@@ -88,6 +89,8 @@ export async function POST(
         );
       }
     });
+
+    await revokeUserWalletPass(accountId);
 
     return NextResponse.json({
       success: true,

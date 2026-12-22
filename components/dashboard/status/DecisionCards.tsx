@@ -52,7 +52,7 @@ export function RejectedContent() {
             href="/applications"
             className={`mt-5 inline-flex rounded-full bg-white/15 px-5 py-2.5 text-sm font-bold ring-1 ring-white/25 transition-colors hover:bg-white/25 ${focus}`}
           >
-            Explore more
+            Explore
           </Link>
         </div>
 

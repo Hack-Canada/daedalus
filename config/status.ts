@@ -68,7 +68,7 @@ export const statusConfig: Record<
       "We're cooking up something special! Applications will open soon — get ready to embark on an incredible hackathon adventure!",
     primaryAction: {
       href: "/applications",
-      label: "Explore Applications",
+      label: "Explore",
       variant: "primary",
     },
   },
@@ -93,7 +93,7 @@ export const statusConfig: Record<
     },
     secondaryAction: {
       href: "/applications",
-      label: "Explore More",
+      label: "Explore",
       variant: "outline",
     },
   },
@@ -123,7 +123,7 @@ export const statusConfig: Record<
     },
     secondaryAction: {
       href: "/applications",
-      label: "Explore More",
+      label: "Explore",
       variant: "outline",
     },
   },

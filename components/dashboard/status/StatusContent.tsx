@@ -61,7 +61,7 @@ export const NotAppliedContent = () => {
           <StatusActions
             primaryAction={{
               href: "/applications",
-              label: "Explore more",
+              label: "Explore",
               variant: "primary",
             }}
           />

@@ -41,7 +41,7 @@ export const navSections: NavSection[] = [
       { name: "Profile", href: "/profile", icon: User },
       { name: "Application review", href: "/apply/review#application", icon: NotebookPen },
       {
-        name: "Explore More",
+        name: "Explore",
         href: "/applications",
         icon: Compass,
         forStatuses: ["not_applied", "rejected"],

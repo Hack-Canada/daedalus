@@ -112,7 +112,10 @@ export function ProfileForm({ initialData }: ProfileFormProps) {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+      <form
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-8 rounded-xl border border-border bg-surface p-5 shadow-card sm:p-6"
+      >
         <FormItem>
           <FormLabel>Display name (unchangeable)</FormLabel>
           <Input value={session?.user?.name?.split(" ")[0] || ""} disabled />
@@ -138,11 +141,11 @@ export function ProfileForm({ initialData }: ProfileFormProps) {
                 A brief introduction about yourself. Max 500 characters.
               </FormDescription>
               <FormMessage />
-              <span
-                className={`${field.value?.length && field.value.length > 500 ? "text-destructive" : "text-muted-foreground"} absolute text-sm max-md:right-0 max-md:top-0 md:bottom-2 md:right-2`}
+              <p
+                className={`text-sm ${field.value?.length && field.value.length > 500 ? "text-destructive" : "text-textSecondary"}`}
               >
                 {field.value?.length || 0}/500
-              </span>
+              </p>
             </FormItem>
           )}
         />
@@ -212,11 +215,11 @@ export function ProfileForm({ initialData }: ProfileFormProps) {
                 100 characters.
               </FormDescription>
               <FormMessage />
-              <span
-                className={`${field.value?.length && field.value.length > 100 ? "text-destructive" : "text-muted-foreground"} absolute text-sm max-md:right-0 max-md:top-0 md:bottom-2 md:right-2`}
+              <p
+                className={`text-sm ${field.value?.length && field.value.length > 100 ? "text-destructive" : "text-textSecondary"}`}
               >
                 {field.value?.length || 0}/100
-              </span>
+              </p>
             </FormItem>
           )}
         />

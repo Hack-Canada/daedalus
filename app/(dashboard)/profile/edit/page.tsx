@@ -28,9 +28,9 @@ export default async function EditProfilePage() {
             Edit Profile
           </h1>
         </div>
-        <p className="text-muted-foreground">
+        <p className="mt-2 text-[15px] text-textSecondary">
           Update your profile to share your interests, hobbies, and connect with
-          others during the hackathon!
+          others during the hackathon.
         </p>
       </div>
 

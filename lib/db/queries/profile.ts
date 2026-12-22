@@ -41,7 +41,7 @@ export async function getProfileWithUser(
         user: {
           id: users.id,
           name: sql<string>`COALESCE(
-            CONCAT(${hackerApplications.firstName}, ' ', ${hackerApplications.lastName}),
+            NULLIF(TRIM(CONCAT_WS(' ', ${hackerApplications.firstName}, ${hackerApplications.lastName})), ''),
             ${users.name}
           )`.as("name"),
           role: users.role,

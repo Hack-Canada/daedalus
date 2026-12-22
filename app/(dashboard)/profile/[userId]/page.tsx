@@ -85,16 +85,16 @@ export default async function ProfilePage(props: {
           visitedUserRole={profile.user.role}
         />
       )}
-      <div className="relative space-y-3">
+      <div className="space-y-4">
         <ProfileHeader
-          name={profile.user.name.split(" ")[0]}
+          name={profile.user.name.trim().split(/\s+/)[0] || "Profile"}
           role={profile.user.role}
           image={profile.user.image}
           bio={profile.bio}
           isOwner={isOwner}
         />
 
-        <div className="space-y-3">
+        <div className="space-y-4">
           {/* Ask Me About - Conversation Starter */}
           {profile.askMeAbout && (
             <ProfileAskMeAbout topic={profile.askMeAbout} />

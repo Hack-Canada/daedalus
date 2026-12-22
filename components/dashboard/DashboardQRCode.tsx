@@ -1,16 +1,7 @@
+import Link from "next/link";
 import { QrCodeIcon } from "@heroicons/react/24/outline";
-import { QRCodeSVG } from "qrcode.react";
-
-import { QR_LOGO_SRC } from "@/config/qr-code";
 
 import { Button } from "../ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "../ui/dialog";
 import { DashCard } from "./DashCard";
 
 interface DashboardQRCodeProps {
@@ -18,46 +9,21 @@ interface DashboardQRCodeProps {
   userId: string;
 }
 
-const DashboardQRCode = ({ isLocked, userId }: DashboardQRCodeProps) => {
-  const profileUrl = `https://app.hackcanada.org/profile/${userId}`;
-
+const DashboardQRCode = ({ isLocked }: DashboardQRCodeProps) => {
   return (
     <DashCard
       title="Your hacker pass"
       icon={<QrCodeIcon className="size-5" />}
       tone="coral"
       locked={isLocked && "Participants only"}
-      description="Show this at check-in, at meals and at workshops. Anyone who scans it lands on your profile."
+      description="Save this wallet pass to your phone, or download a copy. Show the QR at check-in, meals and workshops."
       action={
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button disabled={isLocked}>
-              Show my pass
-              <QrCodeIcon className="size-4" />
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="flex max-w-sm flex-col items-center">
-            <DialogHeader className="items-center text-center">
-              <DialogTitle className="md:text-xl">Your hacker pass</DialogTitle>
-            </DialogHeader>
-            <div className="mt-2 rounded-2xl border border-border bg-white p-4 shadow-card">
-              <QRCodeSVG
-                value={profileUrl}
-                size={225}
-                level="H"
-                imageSettings={{
-                  src: QR_LOGO_SRC,
-                  height: 50,
-                  width: 50,
-                  excavate: true,
-                }}
-              />
-            </div>
-            <p className="mt-2 text-center text-sm text-balance text-textMuted">
-              Hold it up at check-in. Friends can scan it to find your profile.
-            </p>
-          </DialogContent>
-        </Dialog>
+        <Button asChild disabled={isLocked}>
+          <Link href="/qr-code">
+            Show my pass
+            <QrCodeIcon className="size-4" />
+          </Link>
+        </Button>
       }
     />
   );

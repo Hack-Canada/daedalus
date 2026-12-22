@@ -1,13 +1,14 @@
-import Image from "next/image";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
-import { QRCodeSVG } from "qrcode.react";
 
-import { QR_LOGO_SRC } from "@/config/qr-code";
-import { displayRole } from "@/lib/role-label";
+import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
+import { walletDevice } from "@/lib/wallet/device";
 import { BackButton } from "@/components/ui/back-button";
 import PageWrapper from "@/components/PageWrapper";
+import { PassPreview } from "@/components/qr-code/PassPreview";
 import { QRCodeActions } from "@/components/qr-code/QRCodeActions";
+import { WalletButtons } from "@/components/qr-code/WalletButtons";
 
 export default async function QRCodePage() {
   const currentUser = await getCurrentUser();
@@ -18,9 +19,26 @@ export default async function QRCodePage() {
 
   if (currentUser.role === "unassigned") redirect("/");
 
-  const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
+  if (currentUser.status === "cancelled") {
+    return (
+      <PageWrapper>
+        <div className="space-y-2">
+          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
+            Your pass
+          </h1>
+          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
+            This pass is no longer active.
+          </p>
+        </div>
+        <BackButton />
+      </PageWrapper>
+    );
+  }
 
-  const role = displayRole(currentUser.role);
+  const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
+  const art = artworkForRole(currentUser.role);
+  const name = currentUser.name || "Guest";
+  const device = walletDevice((await headers()).get("user-agent") ?? "");
 
   return (
     <PageWrapper>
@@ -30,69 +48,50 @@ export default async function QRCodePage() {
             Your pass
           </h1>
           <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
-            Show this at check-in, meals and workshops. It also opens your public profile.
+            {art.wallet
+              ? device.phone
+                ? "This is your wallet pass. Save it to your phone, or download a copy."
+                : "This is your wallet pass. Save it on your phone, or download a copy here."
+              : "Show this at check-in, meals and workshops. Download a copy if you want it offline."}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,420px)_1fr]">
-          <div className="relative mx-auto w-full max-w-[420px] overflow-hidden rounded-3xl bg-ink text-white shadow-float">
-            <div className="absolute -top-20 -right-16 size-56 rounded-full bg-primary/50 blur-3xl" aria-hidden />
-            <div className="absolute -bottom-24 -left-16 size-56 rounded-full bg-gold/25 blur-3xl" aria-hidden />
-            <div className="relative flex items-center justify-between px-6 pt-6">
-              <div className="flex items-center gap-2.5">
-                <Image src="/logo-circle.png" alt="" width={32} height={32} className="size-8 rounded-full" />
-                <div className="leading-tight">
-                  <p className="text-sm font-bold">Hack Canada</p>
-                  <p className="text-xs text-white/60">2027</p>
-                </div>
-              </div>
-              <span className="rounded-full bg-gold px-3 py-1 text-xs font-bold text-ink">{role}</span>
-            </div>
-            <div className="relative px-6 pt-8 pb-6">
-              <p className="text-xs tracking-[0.18em] text-white/50 uppercase">Name</p>
-              <p className="mt-1 truncate text-2xl font-bold tracking-tight">{currentUser.name || "Hacker"}</p>
-            </div>
-            <div className="relative border-t border-dashed border-white/20 px-6 py-7">
-              <div className="mx-auto w-fit rounded-2xl bg-white p-4">
-                <QRCodeSVG
-                  data-qr-code="true"
-                  value={profileUrl}
-                  size={220}
-                  level="H"
-                  imageSettings={{ src: QR_LOGO_SRC, height: 56, width: 56, excavate: true }}
-                />
-              </div>
-              <p className="mt-4 text-center text-xs text-white/60">Scan to check in or view profile</p>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[400px_minmax(0,1fr)]">
+          <PassPreview
+            name={name}
+            role={currentUser.role}
+            roleLabel={art.roleLabel}
+            profileUrl={profileUrl}
+          />
 
-          <div className="space-y-4">
-            <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
-              <h2 className="text-base font-bold text-textPrimary">Keep it handy</h2>
+          <div className="space-y-5">
+            {art.wallet && (
+              <WalletButtons
+                appleFirst={device.appleFirst}
+                showShareQr={!device.phone}
+              />
+            )}
+            <div>
+              <h2 className="text-base font-bold text-textPrimary">
+                Download a copy
+              </h2>
               <p className="mt-1 text-sm text-textSecondary">
-                Save it to your phone or send it to your email so it works even without Wi-Fi.
+                {art.wallet
+                  ? "Save the wallet pass image, or email it to yourself."
+                  : "Download the pass or send it to your email so it works without Wi-Fi."}
               </p>
               <div className="mt-4">
                 <QRCodeActions
                   userId={currentUser.id}
-                  userName={currentUser.name || "Hacker"}
                   userEmail={currentUser.email || ""}
-                  profileUrl={profileUrl}
+                  fileName={passFileName(art.roleLabel)}
                 />
               </div>
             </div>
-            <ul className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-              {[
-                ["Check-in", "Scan at the front desk"],
-                ["Meals", "Scan at every food line"],
-                ["Profile", "Other hackers scan it to see your links"],
-              ].map(([t, b]) => (
-                <li key={t} className="bg-surface p-4">
-                  <p className="text-sm font-bold text-textPrimary">{t}</p>
-                  <p className="mt-0.5 text-sm text-textMuted">{b}</p>
-                </li>
-              ))}
-            </ul>
+            <p className="text-sm text-textMuted">
+              The pass QR is for check-in, meals and workshops. Other hackers can
+              scan it to see your profile.
+            </p>
           </div>
         </div>
       </div>

@@ -2,24 +2,20 @@
 
 import { useState } from "react";
 import { Download, Mail } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
-import { QR_LOGO_SRC } from "@/config/qr-code";
 import { Button } from "@/components/ui/button";
 
 interface QRCodeActionsProps {
   userId: string;
-  userName: string;
   userEmail: string;
-  profileUrl: string;
+  fileName: string;
 }
 
 export function QRCodeActions({
   userId,
-  userName,
   userEmail,
-  profileUrl,
+  fileName,
 }: QRCodeActionsProps) {
   const [isEmailSending, setIsEmailSending] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -27,78 +23,26 @@ export function QRCodeActions({
   const handleDownload = async () => {
     setIsDownloading(true);
     try {
-      const canvas = document.createElement("canvas");
-      const size = 300;
-      const logoSize = 70;
-      canvas.width = size;
-      canvas.height = size;
-
-      await QRCode.toCanvas(canvas, profileUrl, {
-        width: size,
-        margin: 2,
-        errorCorrectionLevel: "H",
-        color: {
-          dark: "#000000",
-          light: "#ffffff",
-        },
-      });
-
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        const logoImg = new Image();
-        logoImg.crossOrigin = "anonymous";
-
-        await new Promise<void>((resolve) => {
-          logoImg.onload = () => {
-            const logoX = (size - logoSize) / 2;
-            const logoY = (size - logoSize) / 2;
-
-            ctx.fillStyle = "white";
-            ctx.beginPath();
-            ctx.arc(
-              logoX + logoSize / 2,
-              logoY + logoSize / 2,
-              logoSize / 2 + 4,
-              0,
-              Math.PI * 2,
-            );
-            ctx.fill();
-
-            ctx.save();
-            ctx.beginPath();
-            ctx.arc(
-              logoX + logoSize / 2,
-              logoY + logoSize / 2,
-              logoSize / 2,
-              0,
-              Math.PI * 2,
-            );
-            ctx.clip();
-            ctx.drawImage(logoImg, logoX, logoY, logoSize, logoSize);
-            ctx.restore();
-
-            resolve();
-          };
-          logoImg.onerror = () => {
-            console.warn("Could not load logo, continuing without it");
-            resolve();
-          };
-          logoImg.src = QR_LOGO_SRC;
-        });
+      const response = await fetch("/api/qr-code/pass-image");
+      if (!response.ok) {
+        const result = await response.json().catch(() => null);
+        throw new Error(result?.message || "Failed to download pass");
       }
-
-      const pngUrl = canvas.toDataURL("image/png");
+      const blob = await response.blob();
+      const pngUrl = URL.createObjectURL(blob);
       const downloadLink = document.createElement("a");
       downloadLink.href = pngUrl;
-      downloadLink.download = `hack-canada-qr-${userName.replace(/\s+/g, "-").toLowerCase()}.png`;
+      downloadLink.download = fileName;
       document.body.appendChild(downloadLink);
       downloadLink.click();
       document.body.removeChild(downloadLink);
-
-      toast.success("QR code downloaded!");
+      URL.revokeObjectURL(pngUrl);
+      toast.success("Pass downloaded");
     } catch (error) {
       console.error("Download error:", error);
-      toast.error("Failed to download QR code");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to download pass",
+      );
     } finally {
       setIsDownloading(false);
     }
@@ -121,7 +65,7 @@ export function QRCodeActions({
         throw new Error(result.message || "Failed to send email");
       }
 
-      toast.success(`QR code sent to ${userEmail}`);
+      toast.success(`Pass sent to ${userEmail}`);
     } catch (error) {
       console.error("Email error:", error);
       toast.error(
@@ -133,27 +77,25 @@ export function QRCodeActions({
   };
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col gap-2 sm:flex-row">
       <Button
         variant="outline"
-        size="sm"
         onClick={handleDownload}
         disabled={isDownloading}
-        className="gap-2 border-border bg-surface text-textPrimary hover:bg-backgroundMuted"
+        className="h-11 flex-1 gap-2 border-border bg-surface text-textPrimary hover:bg-backgroundMuted"
       >
         <Download className="h-4 w-4" />
-        {isDownloading ? "Downloading..." : "Download"}
+        {isDownloading ? "Downloading..." : "Download pass"}
       </Button>
 
       <Button
         variant="outline"
-        size="sm"
         onClick={handleSendEmail}
         disabled={isEmailSending}
-        className="gap-2 border-border bg-surface text-textPrimary hover:bg-backgroundMuted"
+        className="h-11 flex-1 gap-2 border-border bg-surface text-textPrimary hover:bg-backgroundMuted"
       >
         <Mail className="h-4 w-4" />
-        {isEmailSending ? "Sending..." : "Send to Email"}
+        {isEmailSending ? "Sending..." : "Email me my pass"}
       </Button>
     </div>
   );

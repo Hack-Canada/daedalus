@@ -49,7 +49,7 @@ export const navSections: NavSection[] = [
       { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },
-      { name: "QR Code", href: "/qr-code", icon: QrCode },
+      { name: "Pass", href: "/qr-code", icon: QrCode },
     ],
   },
   {

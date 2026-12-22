@@ -20,6 +20,8 @@ const eventTypeColors = {
   workshops:
     "bg-violet-100 hover:bg-violet-200 border-l-2 border-violet-400 shadow-sm dark:bg-violet-500/40 dark:hover:bg-violet-500/50 dark:shadow-none",
   fun: "bg-rose-100 hover:bg-rose-200 border-l-2 border-rose-400 shadow-sm dark:bg-rose-500/40 dark:hover:bg-rose-500/50 dark:shadow-none",
+  events:
+    "bg-orange-100 hover:bg-orange-200 border-l-2 border-orange-400 shadow-sm dark:bg-orange-500/40 dark:hover:bg-orange-500/50 dark:shadow-none",
 };
 
 interface ScheduleEventProps {

@@ -29,7 +29,13 @@ declare global {
 
   type SubmissionStatus = "draft" | "submitted";
 
-  type ScheduleType = "general" | "meals" | "ceremonies" | "workshops" | "fun";
+  type ScheduleType =
+    | "general"
+    | "meals"
+    | "ceremonies"
+    | "workshops"
+    | "fun"
+    | "events";
 
   // type HackerApplication = {
   //   id: string;

@@ -10,6 +10,7 @@ const eventTypes: EventType[] = [
   { type: "ceremonies", label: "Ceremonies", color: "bg-amber-400" },
   { type: "workshops", label: "Workshops", color: "bg-violet-400" },
   { type: "fun", label: "Fun Events", color: "bg-rose-400" },
+  { type: "events", label: "Events", color: "bg-orange-400" },
 ];
 
 export default function ScheduleLegend() {

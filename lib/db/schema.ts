@@ -471,7 +471,7 @@ export const schedule = pgTable("schedule", {
     .$defaultFn(() => crypto.randomUUID()),
   eventName: text("eventName").notNull(),
   eventDescription: text("eventDescription"),
-  type: text("type").notNull(), // "general" | "meals" | "ceremonies" | "workshops" | "fun"
+  type: text("type").notNull(), // "general" | "meals" | "ceremonies" | "workshops" | "fun" | "events"
   location: text("location"),
   startTime: timestamp("startTime").notNull(),
   endTime: timestamp("endTime").notNull(),

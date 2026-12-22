@@ -7,7 +7,7 @@ import { ArrowRightIcon, CalendarDaysIcon, ShoppingBagIcon, StarIcon } from "@he
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 const links = [
-  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon, games: true },
+  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon, games: false },
   { href: "/challenges", label: "Challenges", icon: StarIcon, games: true },
   { href: "/shops", label: "Store", icon: ShoppingBagIcon, games: true },
 ];

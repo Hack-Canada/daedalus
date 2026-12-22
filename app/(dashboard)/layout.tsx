@@ -33,14 +33,15 @@ const DashboardLayout = async ({ children }: Props) => {
   // Once applications close, not-applied and pending users get the normal shell.
   const early = !awaitingRsvp && EARLY_PHASES.has(phase);
 
-  if (early && !acceptedRsvp) {
+  if (early && !acceptedRsvp && path !== "/schedule") {
     // Match /apply exactly. startsWith("/apply") also matches /applications,
     // and the closed apply page sends people there.
     const onApply = path === "/apply" || path.startsWith("/apply/");
     const onApplications =
       path === "/applications" || path.startsWith("/applications/");
     const onTravel = path === "/travel" || path.startsWith("/travel/");
-    if (path && path !== "/" && !onApply && !onApplications && !onTravel) redirect("/apply");
+    if (path && path !== "/" && !onApply && !onApplications && !onTravel)
+      redirect("/apply");
 
     return (
       <div className="relative min-h-dvh bg-background">

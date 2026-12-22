@@ -15,12 +15,14 @@ type SidebarNavProps = {
 };
 
 const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
-  const { data } = useSession();
+  const { data, status: sessionStatus } = useSession();
   const { isEventActive } = useHackathonPhase();
   const role = data?.user?.role;
   const status = data?.user?.status;
 
   const allowed = (item: NavItem) => {
+    if (sessionStatus === "unauthenticated")
+      return item.href === "/schedule" || !!item.external;
     if (item.forStatuses) return !!status && item.forStatuses.includes(status);
     if (item.href.startsWith("/apply/review") && status === "not_applied") return false;
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
@@ -29,7 +31,6 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
     if (item.href === "/profile" || item.href === "/qr-code") {
       return !!role && role !== "unassigned";
     }
-    if (item.href === "/schedule") return isEventActive;
     return true;
   };
 

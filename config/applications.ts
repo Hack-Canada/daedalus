@@ -10,6 +10,7 @@ export type Application = {
   deadline?: string;
   description: string;
   icon: LucideIcon;
+  ineligible?: boolean;
 };
 
 /**

@@ -28,21 +28,22 @@ export const ApplicationCard = ({
     icon: Icon,
     disabled,
     href,
+    ineligible = false,
   } = application;
 
   const isExternalLink = href.startsWith("http");
-  const canOpen = !disabled && !alreadyApplied;
+  const canOpen = !disabled && !alreadyApplied && !ineligible && !!href;
 
   return (
     <div
       className={cn(
-        "relative block overflow-hidden rounded-xl border border-border bg-surface p-6 backdrop-blur-sm transition-all duration-500 shadow-card",
+        "relative block overflow-hidden rounded-xl border border-border bg-surface p-6 shadow-card",
         canOpen &&
           "group hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-float",
-        disabled && "cursor-default bg-backgroundMuted/60 shadow-none",
+        (disabled || ineligible) && "cursor-default",
         alreadyApplied && "cursor-default border-primary/50",
       )}
-      aria-disabled={disabled || undefined}
+      aria-disabled={disabled || ineligible || undefined}
     >
       {canOpen && (
         <Link
@@ -56,11 +57,21 @@ export const ApplicationCard = ({
         />
       )}
       {alreadyApplied && (
-        <div className="border-primary/30 bg-primary/20 text-primary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
+        <div className="border-primary/30 bg-primary/15 text-primary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
           Applied
         </div>
       )}
-      <div className={cn("pointer-events-none relative z-10", alreadyApplied && "pr-20")}>
+      {ineligible && (
+        <div className="border-border bg-backgroundMuted text-textPrimary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
+          Not eligible
+        </div>
+      )}
+      <div
+        className={cn(
+          "pointer-events-none relative z-10",
+          (alreadyApplied || ineligible) && "pr-24",
+        )}
+      >
         <ApplicationCardHeader
           title={
             <div className="flex items-center gap-2">
@@ -77,11 +88,17 @@ export const ApplicationCard = ({
           icon={Icon}
         />
 
-        <ApplicationCardStatus
-          status={status}
-          deadline={deadline}
-          phase={phase}
-        />
+        {ineligible ? (
+          <p className="text-sm font-medium text-textPrimary">
+            Because you are a hacker
+          </p>
+        ) : (
+          <ApplicationCardStatus
+            status={status}
+            deadline={deadline}
+            phase={phase}
+          />
+        )}
       </div>
 
       {alreadyApplied && (

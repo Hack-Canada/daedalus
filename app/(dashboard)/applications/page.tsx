@@ -45,6 +45,10 @@ const ApplicationPage = async () => {
   const applications = getApplications(
     phaseState.phase,
     new Date(phaseState.dates.registrationClose),
+  ).map((application) =>
+    user.role === "hacker" && application.title === "Volunteer Applications"
+      ? { ...application, href: "", disabled: true, ineligible: true }
+      : application,
   );
   const currentPhase = phaseState.phase;
 

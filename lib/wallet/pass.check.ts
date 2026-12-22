@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { artworkForRole, passArtwork, passFileName, passIdentity } from "./artwork";
+import { walletDevice } from "./device";
+import {
+  designForRole,
+  isWalletRole,
+  profileQrValue,
+  walletPass,
+} from "./pass";
+
+function kitFile(folder: string, ...parts: string[]) {
+  return readFileSync(join(process.cwd(), "lib", "wallet", "kit", folder, ...parts));
+}
+
+function publicFile(slug: string, file: string) {
+  return readFileSync(join(process.cwd(), "public", "wallet", slug, file));
+}
+
+function dataUri(file: Buffer) {
+  return `data:image/png;base64,${file.toString("base64")}`;
+}
+
+assert.equal(designForRole("hacker"), "cloud");
+assert.equal(designForRole("judge"), "shell");
+assert.equal(designForRole("sponsor"), "northern");
+assert.equal(designForRole("organizer"), "moonwatch");
+assert.equal(designForRole("admin"), "moonwatch");
+assert.equal(isWalletRole("hacker"), true);
+assert.equal(isWalletRole("organizer"), true);
+assert.equal(isWalletRole("mentor"), false);
+assert.equal(
+  profileQrValue("abc"),
+  "https://app.hackcanada.org/profile/abc",
+);
+
+for (const design of ["cloud", "shell", "northern", "moonwatch"] as const) {
+  const art = passArtwork[design];
+  const iosBackground = kitFile(art.kit, "background.png");
+  const normalBackground = kitFile(art.kit, "normal", "background.png");
+  const normalWebp = kitFile(art.kit, "normal", "background.webp");
+  const strip = kitFile(art.kit, "strip.png");
+  const classicStrip = kitFile(art.kit, "strip-classic.png");
+  assert.ok(classicStrip.length > 0);
+  assert.notEqual(strip.equals(classicStrip), true);
+  assert.equal(publicFile(art.slug, "background.png").equals(normalBackground), true);
+  assert.equal(publicFile(art.slug, "background.webp").equals(normalWebp), true);
+  assert.equal(publicFile(art.slug, "strip.png").equals(strip), true);
+  if (design !== "moonwatch") {
+    assert.equal(publicFile(art.slug, "background.png").equals(iosBackground), false);
+  }
+
+  const pass = walletPass({
+    design,
+    name: "Ada Lovelace",
+    email: "ada@example.com",
+    qrValue: profileQrValue("user-1"),
+  });
+  assert.equal(pass.barcodeFormat, "QR");
+  assert.equal(pass.barcodeValue, "https://app.hackcanada.org/profile/user-1");
+  assert.equal(pass.sharingProhibited, true);
+  assert.equal("logoText" in pass, false);
+  assert.equal(pass.headerFields[0]?.label, "JANUARY");
+  assert.equal(pass.headerFields[0]?.value, "8–10");
+  assert.ok(pass.logoURL.startsWith("data:image/png;base64,"));
+  assert.equal(pass.backgroundURL, dataUri(iosBackground));
+  assert.equal(pass.stripURL, dataUri(strip));
+  assert.equal(pass.primaryFields[0]?.value, "Ada Lovelace");
+  assert.deepEqual(pass.secondaryFields, [
+    { label: "ROLE / ID", value: passIdentity(art.roleLabel) },
+    { label: "VENUE", value: "Myhal Centre" },
+  ]);
+  assert.deepEqual(pass.footerFields, [{ value: passIdentity(art.roleLabel) }]);
+  assert.equal(pass.backFields[0]?.label, "Full name");
+  assert.equal(pass.backFields[0]?.value, "Ada Lovelace");
+  assert.equal(
+    pass.backFields.some(
+      (field) =>
+        field.label === "Registration email" && field.value === "ada@example.com",
+    ),
+    true,
+  );
+  assert.equal(pass.featuredActions.length, 2);
+  assert.equal("barcodeAltText" in pass, false);
+}
+
+const badged = walletPass({
+  design: "cloud",
+  name: "Ada Lovelace",
+  email: "ada@example.com",
+  qrValue: profileQrValue("user-1"),
+  badgeId: "HC-0274",
+});
+assert.equal(badged.secondaryFields[0]?.value, "HACKER • HC-0274");
+assert.equal(passIdentity("Hacker Pass", "HC-0274"), "HACKER • HC-0274");
+
+assert.equal(artworkForRole("hacker").slug, "cloud");
+assert.equal(artworkForRole("hacker").color, "#004a8c");
+assert.equal(artworkForRole("judge").roleLabel, "Judge Pass");
+assert.equal(artworkForRole("sponsor").wallet, true);
+assert.equal(artworkForRole("organizer").slug, "moonwatch");
+assert.equal(artworkForRole("admin").roleLabel, "Organizer Pass");
+assert.equal(artworkForRole("mentor").wallet, false);
+assert.equal(passFileName("Hacker Pass"), "hack-canada-2027-hacker-pass.png");
+assert.deepEqual(walletDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0)"), {
+  appleFirst: true,
+  phone: true,
+});
+assert.deepEqual(walletDevice("Mozilla/5.0 (Linux; Android 14; Pixel) Mobile"), {
+  appleFirst: false,
+  phone: true,
+});
+assert.deepEqual(walletDevice("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), {
+  appleFirst: true,
+  phone: false,
+});
+assert.deepEqual(walletDevice("Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)"), {
+  appleFirst: true,
+  phone: true,
+});
+assert.deepEqual(walletDevice("Mozilla/5.0 (Linux; Android 14; Pixel Tablet)"), {
+  appleFirst: false,
+  phone: true,
+});
+
+console.log("wallet pass check ok");

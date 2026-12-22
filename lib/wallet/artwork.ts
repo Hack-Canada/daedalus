@@ -1,0 +1,64 @@
+import { displayRole } from "@/lib/role-label";
+
+import { isWalletRole } from "./roles";
+
+type WalletDesign = "cloud" | "shell" | "northern" | "moonwatch";
+
+export const PASS_CREAM = "#FFF8E7";
+
+export const passArtwork = {
+  cloud: {
+    kit: "10-Cloud-Nine",
+    slug: "cloud",
+    color: "#004a8c",
+    roleLabel: "Hacker Pass",
+  },
+  shell: {
+    kit: "03-Shell-Garden",
+    slug: "shell",
+    color: "#951d4c",
+    roleLabel: "Judge Pass",
+  },
+  northern: {
+    kit: "06-Northern-Lights",
+    slug: "northern",
+    color: "#06162c",
+    roleLabel: "Sponsor Pass",
+  },
+  moonwatch: {
+    kit: "04-Moonwatch",
+    slug: "moonwatch",
+    color: "#15112f",
+    roleLabel: "Organizer Pass",
+  },
+} as const;
+
+export function artworkForRole(role: string | null | undefined) {
+  const design: WalletDesign =
+    role === "judge"
+      ? "shell"
+      : role === "sponsor"
+        ? "northern"
+        : role === "organizer" || role === "admin"
+          ? "moonwatch"
+          : "cloud";
+  const art = passArtwork[design];
+  return {
+    ...art,
+    design,
+    wallet: isWalletRole(role),
+    roleLabel: isWalletRole(role)
+      ? art.roleLabel
+      : `${displayRole(role)} Pass`,
+  };
+}
+
+export function passFileName(roleLabel: string) {
+  return `hack-canada-2027-${roleLabel.toLowerCase().replaceAll(" ", "-")}.png`;
+}
+
+export function passIdentity(roleLabel: string, badgeId = "") {
+  return [roleLabel.replace(/ Pass$/, "").toUpperCase(), badgeId.trim()]
+    .filter(Boolean)
+    .join(" • ");
+}

@@ -42,7 +42,7 @@ export const phaseShareCopy: Record<HackathonPhase, PhaseShareCopy> = {
     ogTitle: `Hack Canada ${year}`,
     ogHeadline: "Applications closed",
     ogAlt: `Hack Canada ${year}, ${whenWhere}. Hacker applications are closed.`,
-    ogCta: "Check status at",
+    ogCta: null,
     applicationsTitle: "Applications closed",
     applicationsDescription: `Hacker applications for Hack Canada ${year} are closed. Check your application status on the Hack Canada portal.`,
   },

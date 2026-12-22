@@ -49,11 +49,13 @@ export function Cloud({
   y,
   s,
   color = "#fff",
+  opacity = 0.75,
 }: {
   x: number;
   y: number;
   s: number;
   color?: string;
+  opacity?: number;
 }) {
   const puff = (left: number, top: number, w: number, h: number) => (
     <div
@@ -77,7 +79,7 @@ export function Cloud({
         width: 240 * s,
         height: 100 * s,
         display: "flex",
-        opacity: 0.75,
+        opacity,
       }}
     >
       {puff(0, 44, 240, 56)}

@@ -24,7 +24,11 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
     if (sessionStatus === "unauthenticated")
       return item.href === "/schedule" || !!item.external;
     if (item.forStatuses) return !!status && item.forStatuses.includes(status);
-    if (item.href.startsWith("/apply/review") && status === "not_applied") return false;
+    if (
+      item.href.startsWith("/apply/review") &&
+      (status === "not_applied" || status === "accepted")
+    )
+      return false;
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
     if (item.requiresTravel) return showTravel;

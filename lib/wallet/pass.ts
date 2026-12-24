@@ -49,6 +49,12 @@ export function profileQrValue(userId: string) {
   return `https://app.hackcanada.org/profile/${userId}`;
 }
 
+// No changeMessage on this row: points move often and each one would notify.
+// hack-canada-admin/lib/wallet-points.ts writes the same label and format.
+export function pointsValue(points: number) {
+  return `${points} pts · https://app.hackcanada.org/points-history`;
+}
+
 function kitDir(...parts: string[]) {
   return join(process.cwd(), "lib", "wallet", "kit", ...parts);
 }
@@ -97,6 +103,7 @@ export function walletPass({
   badgeId = "",
   school = "",
   team = "",
+  points,
   status = "Ready for check-in",
   organization = "",
   assignment = "",
@@ -109,6 +116,7 @@ export function walletPass({
   badgeId?: string;
   school?: string;
   team?: string;
+  points?: number;
   status?: string;
   organization?: string;
   assignment?: string;
@@ -140,13 +148,16 @@ export function walletPass({
   } = event;
 
   const identity = passIdentity(role, badgeId, school);
-  // WalletWallet allows 10 back fields; a hacker with a school and team uses all 10.
+  // WalletWallet allows 10 back fields; a hacker with a school and team uses all 10,
+  // so points take the "Full name" row (the name is already on the front).
   const backFields: {
     label: string;
     value: string;
     changeMessage?: string;
   }[] = [
-    { label: "Full name", value: name },
+    points === undefined
+      ? { label: "Full name", value: name }
+      : { label: "Points", value: pointsValue(points) },
     ...(email ? [{ label: "Registration email", value: email }] : []),
     ...(school ? [{ label: "School", value: school }] : []),
     ...(team ? [{ label: "Team", value: team }] : []),

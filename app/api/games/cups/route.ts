@@ -1,5 +1,5 @@
 import { randomInt } from "crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { and, eq, gte, sql } from "drizzle-orm";
@@ -10,6 +10,7 @@ import { db, ensureBettingTables } from "@/lib/db";
 import { miniGamePlays } from "@/lib/db/schema";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { fail, handleError } from "@/lib/betting/respond";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const schema = z.object({
   stake: z.number().int().min(CUPS_MIN_STAKE).max(CUPS_MAX_STAKE),
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest) {
       return { ball, won, delta, balance: balance + delta, playsLeft: CUPS_PLAYS_PER_DAY - n - 1 };
     });
 
+    after(() => syncWalletPoints([userId]));
     return NextResponse.json({ success: true, message: result.won ? "Found it" : "Wrong cup", data: result });
   } catch (error) {
     return handleError(error, "Cups game error:");

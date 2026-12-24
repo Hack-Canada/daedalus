@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { eq, sql, and, count } from "drizzle-orm";
@@ -13,6 +13,7 @@ import {
   profileVisits,
   userBalance,
 } from "@/lib/db/schema";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const VISITS_PER_POINT = 4;
 
@@ -183,6 +184,7 @@ export async function POST(
         });
       }
 
+      if (pointsAwarded > 0) after(() => syncWalletPoints([visitorId]));
       return NextResponse.json({
         success: true,
         message: pointsAwarded > 0

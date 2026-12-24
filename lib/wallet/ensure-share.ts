@@ -1,5 +1,7 @@
 import { getPassSchool } from "@/lib/db/queries/application";
+import { getUserPoints } from "@/lib/db/queries/points";
 import { getTeamName } from "@/lib/db/queries/team";
+import { getUserById } from "@/lib/db/queries/user";
 import {
   claimWalletPass,
   getWalletPass,
@@ -70,6 +72,10 @@ export async function ensureWalletShareUrl(user: {
       // A failed team lookup must not block issuance; the next refresh adds it.
       team:
         user.role === "hacker" ? await getTeamName(user.id).catch(() => "") : "",
+      points:
+        user.role === "hacker"
+          ? await getUserPoints(user.id).catch(() => undefined)
+          : undefined,
     });
     await markWalletIssued(user.id, issued.serialNumber, issued.shareUrl);
     return { ok: true, shareUrl: issued.shareUrl };
@@ -91,6 +97,28 @@ export async function ensureWalletShareUrl(user: {
   }
 }
 
+/** Pushes current points to issued hacker passes. Call after the change commits. */
+export async function syncWalletPoints(userIds: string[]) {
+  const ids = [...new Set(userIds)];
+  // Each update carries about 1 MB of artwork, so large payouts go in batches.
+  for (let i = 0; i < ids.length; i += 10) {
+    await Promise.all(
+      ids.slice(i, i + 10).map(async (id) => {
+        try {
+          const pass = await getWalletPass(id);
+          if (pass?.status !== "issued") return;
+          const user = await getUserById(id);
+          if (user?.role === "hacker") {
+            await refreshIssuedPass(pass.serialNumber, user);
+          }
+        } catch (error) {
+          console.error("Wallet points update failed:", error);
+        }
+      }),
+    );
+  }
+}
+
 async function refreshIssuedPass(
   serialNumber: string | null,
   user: {
@@ -102,14 +130,21 @@ async function refreshIssuedPass(
 ) {
   if (!serialNumber || !isWalletRole(user.role)) return;
   try {
-    await walletClient().syncPass(serialNumber, {
+    const hacker = user.role === "hacker";
+    const attendee = {
       design: designForRole(user.role),
       name: user.name || "Guest",
       email: user.email || "",
       qrValue: profileQrValue(user.id),
       school: await getPassSchool(user.id, user.role),
-      team: user.role === "hacker" ? await getTeamName(user.id) : "",
-    });
+      team: hacker ? await getTeamName(user.id) : "",
+    };
+    let points: number | undefined;
+    // Re-check after sending so overlapping updates can't leave an old balance.
+    do {
+      points = hacker ? await getUserPoints(user.id) : undefined;
+      await walletClient().syncPass(serialNumber, { ...attendee, points });
+    } while (hacker && (await getUserPoints(user.id)) !== points);
   } catch (error) {
     console.error("Wallet pass refresh failed:", error);
   }

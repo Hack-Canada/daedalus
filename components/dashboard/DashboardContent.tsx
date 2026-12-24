@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 import PageWrapper from "../PageWrapper";
@@ -42,11 +41,7 @@ export const DashboardContent = ({
     <PageWrapper>
       <DashboardHeader userName={user.name || "Hacker"} />
       {!isLocked && <HomeHero />}
-      <div
-        className={cn("flex flex-col gap-5", {
-          "flex-col-reverse": user.role === "hacker",
-        })}
-      >
+      <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-5">
           {/* Application Status - shown during pre-registration, registration and pre-event phases */}
           <PhaseGuard
@@ -58,6 +53,11 @@ export const DashboardContent = ({
               acceptedAt={acceptedAt}
             />
           </PhaseGuard>
+          <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+            {!isLocked && <DashboardQRCode isLocked={isLocked} userId={user.id!} />}
+            {!isLocked && <ProfileCard isLocked={isLocked} userId={user.id!} />}
+            <ProjectsCard />
+          </div>
           {(travel || prep) && (
             <div className="grid grid-flow-dense grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {travel && <TravelCard decision={travel.decision} from={travel.from} />}
@@ -87,12 +87,6 @@ export const DashboardContent = ({
             <ThankYouCard role={user.role} />
           </div>
         </PhaseGuard>
-
-        <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {!isLocked && <DashboardQRCode isLocked={isLocked} userId={user.id!} />}
-          {!isLocked && <ProfileCard isLocked={isLocked} userId={user.id!} />}
-          <ProjectsCard />
-        </div>
       </div>
 
       <div className="grid w-full grid-cols-1 gap-5 lg:grid-cols-3">

@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { eq } from "drizzle-orm";
@@ -9,6 +9,7 @@ import { db, ensureBettingTables } from "@/lib/db";
 import { betMarkets, bets } from "@/lib/db/schema";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { fail, handleError } from "@/lib/betting/respond";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const schema = z.object({
   marketId: z.string().min(1),
@@ -50,6 +51,7 @@ export async function POST(req: NextRequest) {
       return row;
     });
 
+    after(() => syncWalletPoints([userId]));
     return NextResponse.json({ success: true, message: `Bet ${amount} pts on ${side.toUpperCase()}`, data: bet });
   } catch (error) {
     return handleError(error, "Bet place error:");

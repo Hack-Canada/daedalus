@@ -71,6 +71,7 @@ export function walletClient(
       badgeId?: string;
       school?: string;
       team?: string;
+      points?: number;
     }) {
       const { serialNumber, shareUrl } = (await call(
         "POST",
@@ -93,6 +94,7 @@ export function walletClient(
         badgeId?: string;
         school?: string;
         team?: string;
+        points?: number;
       },
     ) {
       const url = passPath(serialNumber);

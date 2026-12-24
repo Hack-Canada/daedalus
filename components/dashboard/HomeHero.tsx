@@ -7,15 +7,14 @@ import { ArrowRightIcon, CalendarDaysIcon, ShoppingBagIcon, StarIcon } from "@he
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 const links = [
-  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon, games: false },
-  { href: "/challenges", label: "Challenges", icon: StarIcon, games: true },
-  { href: "/shops", label: "Store", icon: ShoppingBagIcon, games: true },
+  { href: "/schedule", label: "Schedule", icon: CalendarDaysIcon },
+  { href: "/challenges", label: "Challenges", icon: StarIcon },
+  { href: "/shops", label: "Store", icon: ShoppingBagIcon },
 ];
 
 export function HomeHero() {
   const { isPhase } = useHackathonPhase();
-  const live = isPhase("during-event");
-  if (!live && !isPhase("pre-event")) return null;
+  if (!isPhase("during-event")) return null;
 
   return (
     <section className="relative overflow-hidden rounded-3xl bg-ink px-6 py-7 text-white shadow-float md:px-9 md:py-9">
@@ -31,19 +30,17 @@ export function HomeHero() {
       />
       <div className="relative max-w-xl">
         <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium">
-          <span className={live ? "size-2 animate-pulse rounded-full bg-[#5fe09a]" : "size-2 rounded-full bg-gold"} />
-          {live ? "Hacking is live" : "Event starts soon"}
+          <span className="size-2 animate-pulse rounded-full bg-[#5fe09a]" />
+          Hacking is live
         </span>
         <h2 className="mt-4 text-2xl font-bold tracking-tight md:text-[34px] md:leading-tight">
-          {live ? "Build something great this weekend." : "Get ready for Hack Canada 2027."}
+          Build something great this weekend.
         </h2>
         <p className="mt-2 text-[15px] text-white/75">
-          {live
-            ? "Check what's on next, finish challenges for points, and trade them for prizes."
-            : "Pack your charger and find a team before you arrive."}
+          Check what&apos;s on next, finish challenges for points, and trade them for prizes.
         </p>
         <div className="mt-6 flex flex-wrap gap-2">
-          {links.filter((link) => live || !link.games).map(({ href, label, icon: Icon }, i) => (
+          {links.map(({ href, label, icon: Icon }, i) => (
             <Link
               key={href}
               href={href}

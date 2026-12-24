@@ -61,7 +61,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await auth();
-  const banners = await getActiveBanners();
+  const banners = await getActiveBanners(session?.user?.id);
   const phase = await getPhaseState();
   const copy = phaseShareCopy[phase.phase];
   const site = siteConfig.metadataBase.origin;

@@ -25,10 +25,10 @@ const bannerVariants = cva(
   {
     variants: {
       type: {
-        info: "bg-primary/90 text-white",
-        warning: "bg-secondary/90 text-white",
-        success: "bg-green-600/90 text-white",
-        error: "bg-error/90 text-white",
+        info: "bg-info text-white",
+        warning: "bg-warning text-ink",
+        success: "bg-[#1b7a45] text-white",
+        error: "bg-error text-white",
       },
     },
     defaultVariants: {
@@ -67,7 +67,7 @@ export function SiteBanner({ banners }: SiteBannerProps) {
   if (visibleBanners.length === 0) return null;
 
   return (
-    <div className="w-full">
+    <div className="w-full" data-site-banner>
       {visibleBanners.map((banner) => {
         const bannerType = (banner.type as "info" | "warning" | "success" | "error") || "info";
         const Icon = iconMap[bannerType];

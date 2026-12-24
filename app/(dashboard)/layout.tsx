@@ -58,7 +58,7 @@ const DashboardLayout = async ({ children }: Props) => {
   return (
     <div className="relative min-h-screen flex-1 bg-background">
       <Sidebar showTravel={travel != null} />
-      <main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
+      <main data-dashboard-main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
         <Navbar points={points} showTravel={travel != null} />
         {points != null && (
           <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">

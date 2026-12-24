@@ -31,6 +31,20 @@ assert.deepEqual(
   prompts.map((p) => p.topic),
   ["React", "Travel", "Go", "Music", null],
 );
+assert.equal(
+  prompts[0].text,
+  "You both picked React. What's a React pattern you use in every project?",
+);
+assert.equal(prompts[2].text, "What made you pick Go over everything else?");
+assert.equal(
+  buildPrompts({
+    askMeAbout: null,
+    skills: [],
+    hobbies: ["Pokemon", "My own hobby"],
+    shared: [],
+  })[0].text,
+  "Who's your starter, and why?",
+);
 
 const full = {
   bio: "Hi",

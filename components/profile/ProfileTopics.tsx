@@ -97,7 +97,7 @@ export function ProfileTopics({
       >
         <div className="shadow-float rotate-1 rounded-sm bg-linear-to-b from-[#ecd3a6] via-[#fdf3e2] via-12% to-[#f3dfba] px-7 pt-9 pb-6 text-[#4a2d18]">
           <h2 id="ask-heading" className="font-medium">
-            Ask {name}
+            {prompt.topic ? `Ask ${name} about ${prompt.topic}` : `Ask ${name}`}
           </h2>
           <div aria-live="polite" className="mt-3 min-h-32">
             <p

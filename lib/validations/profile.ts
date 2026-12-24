@@ -24,14 +24,14 @@ export type Platform = (typeof SUPPORTED_PLATFORMS)[number];
 const platformUrlPatterns: Record<Platform, RegExp> = {
   github:
     /^https:\/\/(www\.)?github\.com\/[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}\/?$/,
-  linkedin: /^https:\/\/(www\.)?linkedin\.com\/in\/[a-zA-Z0-9-]{3,100}\/?$/,
+  linkedin: /^https:\/\/(www\.)?linkedin\.com\/in\/[^\s/?#]{3,100}\/?$/,
   instagram:
     /^https:\/\/(www\.)?instagram\.com\/(?!.*\.\.)(?!.*\.$)[^\W][\w.]{0,29}\/?$/,
   twitch: /^https:\/\/(www\.)?twitch\.tv\/[a-zA-Z0-9]\w{3,24}\/?$/,
   youtube:
     /^https:\/\/(www\.)?(youtube\.com\/(c\/|channel\/|user\/|@)[a-zA-Z0-9_-]{3,}|youtube\.com\/@[a-zA-Z0-9_-]{3,})\/?$/,
   portfolio:
-    /^https?:\/\/(?:localhost(?::\d{1,5})?|(?:[\w-]+\.)+[\w-]+)(?:\/[\w-./?%&=]*)?$/,
+    /^https?:\/\/(?:localhost(?::\d{1,5})?|(?:[\w-]+\.)+[\w-]+)(?:\/[\w\-./?%&=@:~+]*)?$/,
 };
 
 export const profileIntegrationSchema = z

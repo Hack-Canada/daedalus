@@ -1,15 +1,18 @@
 import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
-import { profileVisits } from "@/lib/db/schema";
+import { pointsTransactions, profileVisits } from "@/lib/db/schema";
 import { PROFILE_VISIT_POINTS } from "@/lib/profile-reward";
+
+// Kept on the server so the cap never reaches the browser.
+const PROFILE_VISIT_POINTS_CAP = 50;
 import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const visitSchema = z.object({
@@ -86,39 +89,62 @@ export async function POST(
       );
     }
 
-    const { newVisit, totalVisits } = await db.transaction(async (tx) => {
-      // Also rejects people banned from earning points.
-      await lockBalance(tx, visitorId);
-      // The unique index on visitor and visited makes each person count once.
-      const inserted = await tx
-        .insert(profileVisits)
-        .values({ visitorId, visitedUserId })
-        .onConflictDoNothing()
-        .returning({ id: profileVisits.id });
-      const [visits] = await tx
-        .select({ count: count() })
-        .from(profileVisits)
-        .where(eq(profileVisits.visitorId, visitorId));
+    const { newVisit, totalVisits, pointsAwarded } = await db.transaction(
+      async (tx) => {
+        // Also rejects people banned from earning points.
+        await lockBalance(tx, visitorId);
+        // The unique index on visitor and visited makes each person count once.
+        const inserted = await tx
+          .insert(profileVisits)
+          .values({ visitorId, visitedUserId })
+          .onConflictDoNothing()
+          .returning({ id: profileVisits.id });
+        const [visits] = await tx
+          .select({ count: count() })
+          .from(profileVisits)
+          .where(eq(profileVisits.visitorId, visitorId));
 
-      if (inserted.length > 0) {
-        await movePoints(tx, visitorId, PROFILE_VISIT_POINTS, visitedUserId, {
-          type: "profile_visit_reward",
-          visitCount: visits.count,
-        });
-      }
-      return { newVisit: inserted.length > 0, totalVisits: visits.count };
-    });
+        let pointsAwarded = 0;
+        if (inserted.length > 0) {
+          const [earned] = await tx
+            .select({
+              points: sql<number>`coalesce(sum(${pointsTransactions.points}), 0)`,
+            })
+            .from(pointsTransactions)
+            .where(
+              and(
+                eq(pointsTransactions.userId, visitorId),
+                sql`${pointsTransactions.metadata}->>'type' = 'profile_visit_reward'`,
+              ),
+            );
+          if (Number(earned?.points ?? 0) < PROFILE_VISIT_POINTS_CAP) {
+            pointsAwarded = PROFILE_VISIT_POINTS;
+            await movePoints(tx, visitorId, pointsAwarded, visitedUserId, {
+              type: "profile_visit_reward",
+              visitCount: visits.count,
+            });
+          }
+        }
+        return {
+          newVisit: inserted.length > 0,
+          totalVisits: visits.count,
+          pointsAwarded,
+        };
+      },
+    );
 
-    if (newVisit) after(() => syncWalletPoints([visitorId]));
+    if (pointsAwarded > 0) after(() => syncWalletPoints([visitorId]));
     return NextResponse.json({
       success: true,
-      message: newVisit
-        ? `+${PROFILE_VISIT_POINTS} point! You've met ${totalVisits} ${totalVisits === 1 ? "hacker" : "hackers"}.`
-        : "Profile already visited",
+      message: !newVisit
+        ? "Profile already visited"
+        : pointsAwarded > 0
+          ? `+${pointsAwarded} point! You've met ${totalVisits} ${totalVisits === 1 ? "hacker" : "hackers"}.`
+          : `You've met ${totalVisits} hackers.`,
       data: {
         newVisit,
         totalVisits,
-        pointsAwarded: newVisit ? PROFILE_VISIT_POINTS : 0,
+        pointsAwarded,
       },
     });
   } catch (error) {

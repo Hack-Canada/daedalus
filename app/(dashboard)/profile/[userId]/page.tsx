@@ -4,7 +4,13 @@ import { getCurrentUser } from "@/auth";
 import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { getProfileWithUser } from "@/lib/db/queries/profile";
+import { getHackerApplicationByUserId } from "@/lib/db/queries/application";
+import {
+  getProfileWithUser,
+  type ProfileWithUser,
+} from "@/lib/db/queries/profile";
+import { getUserById } from "@/lib/db/queries/user";
+import { profilePrefill } from "@/lib/profile-prefill";
 import { challenges, challengesSubmitted, rsvp } from "@/lib/db/schema";
 import { sharedTopics, splitHobbies } from "@/lib/profile-prompts";
 import { isOrganizer } from "@/lib/utils";
@@ -16,6 +22,30 @@ import { ProfileHero } from "@/components/profile/ProfileHero";
 import { ProfileTopics } from "@/components/profile/ProfileTopics";
 import { ProfileVisitTracker } from "@/components/profile/ProfileVisitTracker";
 
+async function applicationProfile(
+  userId: string,
+): Promise<ProfileWithUser | null> {
+  const user = await getUserById(userId);
+  if (!user) return null;
+  const application =
+    user.role === "hacker" ? await getHackerApplicationByUserId(userId) : null;
+  const prefill = profilePrefill(application);
+  const name =
+    [application?.firstName, application?.lastName]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(" ") || user.name;
+  return {
+    id: "",
+    bio: prefill.bio || null,
+    hobbies: null,
+    skills: [],
+    askMeAbout: null,
+    integrations: prefill.integrations,
+    user: { id: user.id, name, role: user.role, image: user.image },
+  };
+}
+
 export default async function ProfilePage(props: {
   params: Promise<{ userId: string }>;
 }) {
@@ -24,28 +54,17 @@ export default async function ProfilePage(props: {
   if (currentUser?.role === "unassigned") redirect("/");
 
   const isOwner = currentUser?.id === userId;
-  const profile = await getProfileWithUser(userId);
+  const saved = await getProfileWithUser(userId);
+  // Before someone saves a profile, show the bio and links from their
+  // application. Nothing is stored, so it earns no points.
+  const profile = saved ?? (await applicationProfile(userId));
 
   if (!profile) {
-    if (isOwner) redirect("/profile/edit");
-
     return (
-      <>
-        {/* Meeting someone counts even before they fill in a profile. The API
-            checks that this is a real hacker. */}
-        {currentUser && (
-          <ProfileVisitTracker
-            visitedUserId={userId}
-            visitorRole={currentUser.role}
-            isOwner={false}
-            visitedUserRole="hacker"
-          />
-        )}
-        <EmptyPage
-          title="No profile here yet"
-          message="This hacker hasn't filled in their profile."
-        />
-      </>
+      <EmptyPage
+        title="No profile here"
+        message="We couldn't find this person."
+      />
     );
   }
 

@@ -16,6 +16,29 @@ assert.deepEqual(filled.integrations, [
 ]);
 assert.equal(filled.bio, "I go to University of Toronto.");
 assert.deepEqual(profilePrefill(null), { bio: "", integrations: [] });
+// Messy application links still land on the profile.
+assert.deepEqual(
+  profilePrefill({
+    github: "https://github.com/beaver/dam-project",
+    linkedin: "linkedin.com/beaver-dam/",
+    personalWebsite: "https://www.youtube.com/@beaver, https://beaver.dev",
+    school: null,
+  }).integrations,
+  [
+    { platform: "github", url: "https://github.com/beaver" },
+    { platform: "linkedin", url: "https://www.linkedin.com/in/beaver-dam" },
+    { platform: "portfolio", url: "https://www.youtube.com/@beaver" },
+  ],
+);
+assert.deepEqual(
+  profilePrefill({
+    github: null,
+    linkedin: "https://www.linkedin.com/feed/",
+    personalWebsite: "N/A",
+    school: null,
+  }).integrations,
+  [],
+);
 
 const hobbies = splitHobbies("Music, Travel,,Music");
 assert.deepEqual(hobbies, ["Music", "Travel"]);

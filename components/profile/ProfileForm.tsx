@@ -41,13 +41,16 @@ export function ProfileForm({ initialData, prefill, canEarn }: ProfileFormProps)
   const router = useRouter();
   const { data: session } = useSession();
 
+  // Empty bio and links start from the application, even on a saved profile.
+  // Nothing here counts until the person saves.
   const defaultValues = {
-    // A first profile starts from the application. A saved one never changes by itself.
-    bio: initialData ? initialData.bio || "" : prefill.bio,
+    bio: initialData?.bio || prefill.bio,
     hobbies: initialData?.hobbies || "",
     skills: initialData?.skills || [],
     askMeAbout: initialData?.askMeAbout || "",
-    integrations: initialData?.integrations || prefill.integrations,
+    integrations: initialData?.integrations?.length
+      ? initialData.integrations
+      : prefill.integrations,
   };
 
   const form = useForm<ProfileFormData>({
@@ -59,40 +62,35 @@ export function ProfileForm({ initialData, prefill, canEarn }: ProfileFormProps)
   useEffect(() => {
     if (initialData) {
       form.reset({
-        bio: initialData.bio || "",
+        bio: initialData.bio || prefill.bio,
         hobbies: initialData.hobbies || "",
         skills: initialData.skills || [],
         askMeAbout: initialData.askMeAbout || "",
-        integrations: initialData.integrations || [],
+        integrations: initialData.integrations?.length
+          ? initialData.integrations
+          : prefill.integrations,
       });
     }
-  }, [initialData, form]);
+  }, [initialData, prefill, form]);
 
   const integrationFields = useFieldArray({
     control: form.control,
     name: "integrations",
   });
   const draft = form.watch();
-  const bio = draft.bio;
-  const links = draft.integrations ?? [];
   const missing = missingSteps(draft);
-  const missingBio = Boolean(prefill.bio && !bio?.trim());
-  const missingLinks = prefill.integrations
-    .filter((link) => !links.some((l) => l.platform === link.platform))
-    .slice(0, Math.max(0, 5 - links.length));
-
-  const fillFromApplication = () => {
-    if (missingBio) form.setValue("bio", prefill.bio, { shouldDirty: true });
-    if (missingLinks.length > 0) integrationFields.append(missingLinks);
-    toast.success("Added from your application. Save to publish it.");
-  };
+  const startedFromApplication =
+    (!initialData?.bio && Boolean(prefill.bio)) ||
+    (!initialData?.integrations?.length && prefill.integrations.length > 0);
 
   const onSubmit = async (data: ProfileFormData) => {
-    // An unchanged save is still useful when it collects the points.
+    // An unchanged save is still useful when it publishes the application
+    // details or collects the points.
     const collecting = canEarn && !missing;
     if (
       initialData &&
       !collecting &&
+      !startedFromApplication &&
       JSON.stringify(form.getValues()) === JSON.stringify(defaultValues)
     ) {
       toast.error("No changes to save");
@@ -153,24 +151,12 @@ export function ProfileForm({ initialData, prefill, canEarn }: ProfileFormProps)
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-8 rounded-xl border border-border bg-surface p-5 shadow-card sm:p-6"
       >
-        {missingBio || missingLinks.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brandSoft p-4 text-sm text-textPrimary">
-            <p>Fill the gaps with the school and links from your application.</p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={fillFromApplication}
-              disabled={isPending}
-            >
-              Fill from application
-            </Button>
-          </div>
-        ) : !initialData && (prefill.bio || prefill.integrations.length > 0) ? (
+        {startedFromApplication && (
           <p className="rounded-lg bg-brandSoft p-4 text-sm text-textPrimary">
-            We started this with details from your application. Edit or remove
-            anything. Nothing is public until you save.
+            Your bio and links start from your application. Edit or remove
+            anything, then save.
           </p>
-        ) : null}
+        )}
 
         <FormItem>
           <FormLabel>Display name (unchangeable)</FormLabel>

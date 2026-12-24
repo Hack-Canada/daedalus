@@ -221,7 +221,9 @@ export function ProfileForm({ initialData, prefill, canEarn }: ProfileFormProps)
                 />
               </FormControl>
               <FormDescription>
-                Select up to 5 hobbies/interests, or type your own.
+                There are lots of options, including niche ones like collecting,
+                Pokemon and anime. Search the list, pick up to 5, or type your
+                own.
               </FormDescription>
               <FormMessage />
             </FormItem>

@@ -1,3 +1,4 @@
+import { getPassSchool } from "@/lib/db/queries/application";
 import {
   claimWalletPass,
   getWalletPass,
@@ -64,6 +65,7 @@ export async function ensureWalletShareUrl(user: {
       name: user.name || "Guest",
       email: user.email || "",
       qrValue: profileQrValue(user.id),
+      school: await getPassSchool(user.id, user.role),
     });
     await markWalletIssued(user.id, issued.serialNumber, issued.shareUrl);
     return { ok: true, shareUrl: issued.shareUrl };
@@ -101,6 +103,7 @@ async function refreshIssuedPass(
       name: user.name || "Guest",
       email: user.email || "",
       qrValue: profileQrValue(user.id),
+      school: await getPassSchool(user.id, user.role),
     });
   } catch (error) {
     console.error("Wallet pass refresh failed:", error);

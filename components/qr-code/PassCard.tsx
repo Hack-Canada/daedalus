@@ -10,13 +10,15 @@ export function PassCard({
   name,
   role,
   profileUrl,
+  school,
 }: {
   name: string;
   role: string;
   profileUrl: string;
+  school?: string;
 }) {
   const art = artworkForRole(role);
-  const identity = passIdentity(art.roleLabel);
+  const identity = passIdentity(art.roleLabel, "", school);
   const longName = name.length > 18;
 
   return (

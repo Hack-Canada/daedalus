@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
+import { getPassSchool } from "@/lib/db/queries/application";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
 import { walletDevice } from "@/lib/wallet/device";
 import { BackButton } from "@/components/ui/back-button";
@@ -38,6 +39,7 @@ export default async function QRCodePage() {
   const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
   const art = artworkForRole(currentUser.role);
   const name = currentUser.name || "Guest";
+  const school = await getPassSchool(currentUser.id, currentUser.role);
   const device = walletDevice((await headers()).get("user-agent") ?? "");
 
   return (
@@ -62,6 +64,7 @@ export default async function QRCodePage() {
             role={currentUser.role}
             roleLabel={art.roleLabel}
             profileUrl={profileUrl}
+            school={school}
           />
 
           <div className="space-y-5">

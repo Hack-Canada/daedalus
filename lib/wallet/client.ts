@@ -69,6 +69,7 @@ export function walletClient(
       email?: string;
       qrValue: string;
       badgeId?: string;
+      school?: string;
     }) {
       const { serialNumber, shareUrl } = (await call(
         "POST",
@@ -89,6 +90,7 @@ export function walletClient(
         email?: string;
         qrValue: string;
         badgeId?: string;
+        school?: string;
       },
     ) {
       const url = passPath(serialNumber);

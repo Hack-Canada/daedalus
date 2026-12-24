@@ -21,13 +21,15 @@ export async function renderPassImage({
   role,
   name,
   userId,
+  school,
 }: {
   role: string;
   name: string;
   userId: string;
+  school?: string;
 }) {
   const art = artworkForRole(role);
-  const identity = passIdentity(art.roleLabel);
+  const identity = passIdentity(art.roleLabel, "", school);
   const longName = name.length > 18;
   const [background, wideLogo, qr, rubik] = await Promise.all([
     pngDataUri(art.kit, "normal/background.png"),
@@ -168,6 +170,7 @@ export async function renderPassPng(input: {
   role: string;
   name: string;
   userId: string;
+  school?: string;
 }) {
   const image = await renderPassImage(input);
   return Buffer.from(await image.arrayBuffer());

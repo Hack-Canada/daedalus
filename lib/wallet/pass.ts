@@ -95,6 +95,7 @@ export function walletPass({
   email = "",
   qrValue,
   badgeId = "",
+  school = "",
   status = "Ready for check-in",
   organization = "",
   assignment = "",
@@ -105,6 +106,7 @@ export function walletPass({
   email?: string;
   qrValue: string;
   badgeId?: string;
+  school?: string;
   status?: string;
   organization?: string;
   assignment?: string;
@@ -122,6 +124,7 @@ export function walletPass({
   }
   validText(qrValue, 1024, "barcode");
   validText(badgeId, 128, "badge ID", true);
+  validText(school, 64, "school", true);
   validText(status, 100, "status");
   validText(organization, 256, "organization", true);
   validText(assignment, 100, "assignment", true);
@@ -134,7 +137,7 @@ export function walletPass({
     expirationDate,
   } = event;
 
-  const identity = passIdentity(role, badgeId);
+  const identity = passIdentity(role, badgeId, school);
   const backFields: {
     label: string;
     value: string;
@@ -142,6 +145,7 @@ export function walletPass({
   }[] = [
     { label: "Full name", value: name },
     ...(email ? [{ label: "Registration email", value: email }] : []),
+    ...(school ? [{ label: "School", value: school }] : []),
     { label: "Event", value: "Hack Canada · January 8–10, 2027" },
     { label: "Venue", value: `${venue.name} · ${venue.address}` },
     {

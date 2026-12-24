@@ -57,8 +57,27 @@ export function passFileName(roleLabel: string) {
   return `hack-canada-2027-${roleLabel.toLowerCase().replaceAll(" ", "-")}.png`;
 }
 
-export function passIdentity(roleLabel: string, badgeId = "") {
-  return [roleLabel.replace(/ Pass$/, "").toUpperCase(), badgeId.trim()]
+// Custom school names are free text, so cap them below the wallet field limit.
+export function passSchool(
+  role: string | null | undefined,
+  school: string | null | undefined,
+) {
+  const name = school?.trim().replace(/\s+/g, " ") ?? "";
+  if (
+    role !== "hacker" ||
+    /^(not applicable|n\/?a|other \(please specify\))$/i.test(name)
+  ) {
+    return "";
+  }
+  return name.length > 64 ? `${name.slice(0, 63).trimEnd()}…` : name;
+}
+
+export function passIdentity(roleLabel: string, badgeId = "", school = "") {
+  return [
+    roleLabel.replace(/ Pass$/, "").toUpperCase(),
+    badgeId.trim(),
+    school.trim(),
+  ]
     .filter(Boolean)
     .join(" • ");
 }

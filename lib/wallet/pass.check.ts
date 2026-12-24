@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { artworkForRole, passArtwork, passFileName, passIdentity } from "./artwork";
+import { artworkForRole, passArtwork, passFileName, passIdentity, passSchool } from "./artwork";
 import { walletDevice } from "./device";
 import {
   designForRole,
@@ -99,6 +99,20 @@ const badged = walletPass({
 });
 assert.equal(badged.secondaryFields[0]?.value, "HACKER • HC-0274");
 assert.equal(passIdentity("Hacker Pass", "HC-0274"), "HACKER • HC-0274");
+
+const schooled = walletPass({
+  design: "cloud",
+  name: "Ada Lovelace",
+  email: "ada@example.com",
+  qrValue: profileQrValue("user-1"),
+  school: passSchool("hacker", " University of  Waterloo "),
+});
+assert.equal(schooled.footerFields[0]?.value, "HACKER • University of Waterloo");
+assert.ok(schooled.backFields.some((field) => field.label === "School"));
+assert.ok(schooled.backFields.length <= 10);
+assert.equal(passSchool("hacker", "Not Applicable"), "");
+assert.equal(passSchool("judge", "University of Waterloo"), "");
+assert.equal(passSchool("hacker", "x".repeat(300)).length, 64);
 
 assert.equal(artworkForRole("hacker").slug, "cloud");
 assert.equal(artworkForRole("hacker").color, "#004a8c");

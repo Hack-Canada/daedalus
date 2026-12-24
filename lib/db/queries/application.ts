@@ -1,5 +1,7 @@
 import { eq } from "drizzle-orm";
 
+import { passSchool } from "@/lib/wallet/artwork";
+
 import { db } from "..";
 import {
   hackerApplications,
@@ -22,6 +24,12 @@ export const getHackerApplicationByUserId = async (userId: string) => {
     );
     return null;
   }
+};
+
+export const getPassSchool = async (userId: string, role: string) => {
+  if (role !== "hacker") return "";
+  const application = await getHackerApplicationByUserId(userId);
+  return passSchool(role, application?.school);
 };
 
 export const createOrUpdateApplication = async (

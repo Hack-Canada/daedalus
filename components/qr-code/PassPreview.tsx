@@ -18,15 +18,22 @@ export function PassPreview({
   role,
   roleLabel,
   profileUrl,
+  school,
 }: {
   name: string;
   role: string;
   roleLabel: string;
   profileUrl: string;
+  school?: string;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[400px] flex-col gap-3">
-      <PassCard name={name} role={role} profileUrl={profileUrl} />
+      <PassCard
+        name={name}
+        role={role}
+        profileUrl={profileUrl}
+        school={school}
+      />
       <Dialog>
         <DialogTrigger asChild>
           <Button

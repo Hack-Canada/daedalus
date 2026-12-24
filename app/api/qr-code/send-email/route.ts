@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/auth";
 import { render } from "@react-email/render";
 
 import { ApiResponse } from "@/types/api";
+import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserById } from "@/lib/db/queries/user";
 import { sendEmailWithInlineImages } from "@/lib/emails/ses";
 import { artworkForRole } from "@/lib/wallet/artwork";
@@ -71,6 +72,7 @@ export async function POST(
       role: user.role,
       name: user.name || "Guest",
       userId: user.id,
+      school: await getPassSchool(user.id, user.role),
     });
     const passCid = "hack-canada-pass";
     let passHref = `${APP_URL}/qr-code`;

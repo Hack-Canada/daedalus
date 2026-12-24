@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
 
+import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserById } from "@/lib/db/queries/user";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
 import { renderPassImage } from "@/lib/wallet/pass-image";
@@ -34,6 +35,7 @@ export async function GET() {
     role: user.role,
     name: user.name || "Guest",
     userId: user.id,
+    school: await getPassSchool(user.id, user.role),
   });
   const headers = new Headers(image.headers);
   headers.set(

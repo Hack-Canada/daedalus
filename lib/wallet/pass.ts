@@ -96,6 +96,7 @@ export function walletPass({
   qrValue,
   badgeId = "",
   school = "",
+  team = "",
   status = "Ready for check-in",
   organization = "",
   assignment = "",
@@ -107,6 +108,7 @@ export function walletPass({
   qrValue: string;
   badgeId?: string;
   school?: string;
+  team?: string;
   status?: string;
   organization?: string;
   assignment?: string;
@@ -125,19 +127,20 @@ export function walletPass({
   validText(qrValue, 1024, "barcode");
   validText(badgeId, 128, "badge ID", true);
   validText(school, 64, "school", true);
+  validText(team, 256, "team", true);
   validText(status, 100, "status");
   validText(organization, 256, "organization", true);
   validText(assignment, 100, "assignment", true);
   const {
     venue,
     scheduleUrl,
-    websiteUrl,
     relevanceStart,
     relevanceEnd,
     expirationDate,
   } = event;
 
   const identity = passIdentity(role, badgeId, school);
+  // WalletWallet allows 10 back fields; a hacker with a school and team uses all 10.
   const backFields: {
     label: string;
     value: string;
@@ -146,6 +149,7 @@ export function walletPass({
     { label: "Full name", value: name },
     ...(email ? [{ label: "Registration email", value: email }] : []),
     ...(school ? [{ label: "School", value: school }] : []),
+    ...(team ? [{ label: "Team", value: team }] : []),
     { label: "Event", value: "Hack Canada · January 8–10, 2027" },
     { label: "Venue", value: `${venue.name} · ${venue.address}` },
     {
@@ -161,7 +165,6 @@ export function walletPass({
     },
     { label: "Schedule & portal", value: scheduleUrl },
     { label: "Directions", value: venue.directionsUrl },
-    { label: "Event website", value: websiteUrl },
   ];
   if (organization) backFields.push({ label: "Organization", value: organization });
   if (assignment) {

@@ -210,6 +210,15 @@ async function loadRoster(teamId: string, ownerId: string, viewerId: string) {
   };
 }
 
+export async function getTeamName(userId: string) {
+  const [row] = await db
+    .select({ name: teams.name })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(eq(teamMembers.userId, userId));
+  return row?.name.trim() ?? "";
+}
+
 export async function getTeamForUser(
   userId: string,
 ): Promise<MyTeamView | null> {

@@ -70,6 +70,7 @@ export function walletClient(
       qrValue: string;
       badgeId?: string;
       school?: string;
+      team?: string;
     }) {
       const { serialNumber, shareUrl } = (await call(
         "POST",
@@ -91,6 +92,7 @@ export function walletClient(
         qrValue: string;
         badgeId?: string;
         school?: string;
+        team?: string;
       },
     ) {
       const url = passPath(serialNumber);
@@ -119,8 +121,10 @@ export function walletClient(
           next.secondaryFields[0]?.value &&
         field(body.secondaryFields, "VENUE") === next.secondaryFields[1]?.value &&
         body.footerFields?.[0]?.value === next.footerFields[0]?.value &&
-        field(body.backFields, "Registration email") ===
-          (attendee.email?.trim() || undefined) &&
+        body.backFields?.length === next.backFields.length &&
+        next.backFields.every(
+          (entry) => field(body.backFields, entry.label) === entry.value,
+        ) &&
         body.featuredActions?.find((action) => action.identifier === "schedule")
           ?.url === next.featuredActions[0]?.url &&
         body.color === next.color

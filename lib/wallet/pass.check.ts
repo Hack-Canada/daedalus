@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { artworkForRole, passArtwork, passFileName, passIdentity, passSchool } from "./artwork";
+import { walletClient } from "./client";
 import { walletDevice } from "./device";
 import {
   designForRole,
@@ -110,6 +111,34 @@ const schooled = walletPass({
 assert.equal(schooled.footerFields[0]?.value, "HACKER • University of Waterloo");
 assert.ok(schooled.backFields.some((field) => field.label === "School"));
 assert.ok(schooled.backFields.length <= 10);
+
+const hacker = {
+  design: "cloud" as const,
+  name: "Ada Lovelace",
+  email: "ada@example.com",
+  qrValue: profileQrValue("user-1"),
+  school: "University of Waterloo",
+  team: "Team Beaver",
+};
+async function syncMethods(stored: unknown, attendee: typeof hacker) {
+  const methods: string[] = [];
+  const request = (async (_url: string, init: RequestInit) => {
+    methods.push(init.method!);
+    return Response.json({ body: stored });
+  }) as unknown as typeof fetch;
+  await walletClient("test", request).syncPass("serial", attendee);
+  return methods;
+}
+assert.equal(walletPass(hacker).backFields.length, 10);
+assert.deepEqual(await syncMethods(walletPass(hacker), hacker), ["GET"]);
+assert.deepEqual(
+  await syncMethods(walletPass(hacker), { ...hacker, team: "New Team" }),
+  ["GET", "PUT"],
+);
+assert.deepEqual(
+  await syncMethods(walletPass(hacker), { ...hacker, team: "" }),
+  ["GET", "PUT"],
+);
 assert.equal(passSchool("hacker", "Not Applicable"), "");
 assert.equal(passSchool("judge", "University of Waterloo"), "");
 assert.equal(passSchool("hacker", "x".repeat(300)).length, 64);

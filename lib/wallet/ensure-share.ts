@@ -1,4 +1,5 @@
 import { getPassSchool } from "@/lib/db/queries/application";
+import { getTeamName } from "@/lib/db/queries/team";
 import {
   claimWalletPass,
   getWalletPass,
@@ -66,6 +67,9 @@ export async function ensureWalletShareUrl(user: {
       email: user.email || "",
       qrValue: profileQrValue(user.id),
       school: await getPassSchool(user.id, user.role),
+      // A failed team lookup must not block issuance; the next refresh adds it.
+      team:
+        user.role === "hacker" ? await getTeamName(user.id).catch(() => "") : "",
     });
     await markWalletIssued(user.id, issued.serialNumber, issued.shareUrl);
     return { ok: true, shareUrl: issued.shareUrl };
@@ -104,6 +108,7 @@ async function refreshIssuedPass(
       email: user.email || "",
       qrValue: profileQrValue(user.id),
       school: await getPassSchool(user.id, user.role),
+      team: user.role === "hacker" ? await getTeamName(user.id) : "",
     });
   } catch (error) {
     console.error("Wallet pass refresh failed:", error);

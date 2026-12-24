@@ -30,52 +30,49 @@ export type ProfileWithUser = {
 export async function getProfileWithUser(
   userId: string,
 ): Promise<ProfileWithUser | null> {
-  try {
-    const profileResults = await db
-      .select({
-        id: profiles.id,
-        bio: profiles.bio,
-        hobbies: profiles.hobbies,
-        skills: profiles.skills,
-        askMeAbout: profiles.askMeAbout,
-        user: {
-          id: users.id,
-          name: sql<string>`COALESCE(
-            NULLIF(TRIM(CONCAT_WS(' ', ${hackerApplications.firstName}, ${hackerApplications.lastName})), ''),
-            ${users.name}
-          )`.as("name"),
-          role: users.role,
-          image: users.image,
-        },
-      })
-      .from(profiles)
-      .innerJoin(users, eq(profiles.userId, users.id))
-      .leftJoin(hackerApplications, eq(users.id, hackerApplications.userId))
-      .where(eq(profiles.userId, userId))
-      .execute();
+  // Let failures throw. Null would read as "no profile yet", and the edit form
+  // would then save over the real one.
+  const profileResults = await db
+    .select({
+      id: profiles.id,
+      bio: profiles.bio,
+      hobbies: profiles.hobbies,
+      skills: profiles.skills,
+      askMeAbout: profiles.askMeAbout,
+      user: {
+        id: users.id,
+        name: sql<string>`COALESCE(
+          NULLIF(TRIM(CONCAT_WS(' ', ${hackerApplications.firstName}, ${hackerApplications.lastName})), ''),
+          ${users.name}
+        )`.as("name"),
+        role: users.role,
+        image: users.image,
+      },
+    })
+    .from(profiles)
+    .innerJoin(users, eq(profiles.userId, users.id))
+    .leftJoin(hackerApplications, eq(users.id, hackerApplications.userId))
+    .where(eq(profiles.userId, userId))
+    .execute();
 
-    if (!profileResults[0]) return null;
+  if (!profileResults[0]) return null;
 
-    const integrationResults = await db
-      .select({
-        platform: profileIntegrations.platform,
-        url: profileIntegrations.url,
-      })
-      .from(profileIntegrations)
-      .where(eq(profileIntegrations.profileId, profileResults[0].id))
-      .execute();
+  const integrationResults = await db
+    .select({
+      platform: profileIntegrations.platform,
+      url: profileIntegrations.url,
+    })
+    .from(profileIntegrations)
+    .where(eq(profileIntegrations.profileId, profileResults[0].id))
+    .execute();
 
-    return {
-      ...profileResults[0],
-      integrations: integrationResults as {
-        platform: Platform;
-        url: string;
-      }[],
-    };
-  } catch (error) {
-    console.error("Error getting profile with user", error);
-    return null;
-  }
+  return {
+    ...profileResults[0],
+    integrations: integrationResults as {
+      platform: Platform;
+      url: string;
+    }[],
+  };
 }
 
 export async function upsertProfile(userId: string, data: ProfileFormData) {

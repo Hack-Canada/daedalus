@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 interface ProfileVisitTrackerProps {
@@ -18,6 +19,7 @@ export function ProfileVisitTracker({
   isOwner,
   visitedUserRole,
 }: ProfileVisitTrackerProps) {
+  const router = useRouter();
   const [hasTracked, setHasTracked] = useState(false);
   const startTimeRef = useRef<number | null>(null);
   const hasInteractedRef = useRef(false);
@@ -48,6 +50,7 @@ export function ProfileVisitTracker({
         if (data.success && data.data?.newVisit) {
           if (data.data.pointsAwarded > 0) {
             toast.success(data.message);
+            router.refresh();
           }
         }
 
@@ -93,7 +96,7 @@ export function ProfileVisitTracker({
         link.removeEventListener("click", handleSocialLinkClick);
       });
     };
-  }, [visitedUserId, visitorRole, isOwner, visitedUserRole, hasTracked]);
+  }, [visitedUserId, visitorRole, isOwner, visitedUserRole, hasTracked, router]);
 
   // This component doesn't render anything visible
   return null;

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { eventDatesLabel, eventVenue } from "@/config/site";
 import beaverFlag from "@/public/scenes/beaver-flag.webp";
 import { Cloud } from "@/components/apply/ApplyPicker";
+import { PROFILE_COMPLETE_POINTS } from "@/lib/profile-reward";
 import { rsvpKeepSpotSentence } from "@/lib/rsvp-window";
 
 import CancelRSVP from "../CancelRSVP";
@@ -11,12 +12,13 @@ import CancelRSVP from "../CancelRSVP";
 interface AcceptedContentProps {
   role: UserRole;
   acceptedAt?: string | null;
+  canEarnProfile?: boolean;
 }
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#043251]";
 
-export const AcceptedContent = ({ role, acceptedAt }: AcceptedContentProps) => {
+export const AcceptedContent = ({ role, acceptedAt, canEarnProfile }: AcceptedContentProps) => {
   const going = role === "hacker";
   const accepted = acceptedAt ? new Date(acceptedAt) : null;
 
@@ -69,6 +71,16 @@ export const AcceptedContent = ({ role, acceptedAt }: AcceptedContentProps) => {
             >
               {going ? "Show my pass" : "View application"}
             </Link>
+            {going && (
+              <Link
+                href="/profile/edit"
+                className={`rounded-full bg-white/70 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-white ${focus}`}
+              >
+                {canEarnProfile
+                  ? `Finish profile for ${PROFILE_COMPLETE_POINTS} points`
+                  : "Update profile"}
+              </Link>
+            )}
           </div>
         </div>
       </div>

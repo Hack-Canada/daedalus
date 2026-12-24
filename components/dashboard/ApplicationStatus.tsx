@@ -14,10 +14,11 @@ interface ApplicationStatusProps {
   status: ApplicationStatus | "coming_soon";
   role: UserRole;
   acceptedAt?: string | null;
+  canEarnProfile?: boolean;
 }
 
-export const ApplicationStatus = ({ status, role, acceptedAt }: ApplicationStatusProps) => {
-  if (status === "accepted") return <AcceptedContent role={role} acceptedAt={acceptedAt} />;
+export const ApplicationStatus = ({ status, role, acceptedAt, canEarnProfile }: ApplicationStatusProps) => {
+  if (status === "accepted") return <AcceptedContent role={role} acceptedAt={acceptedAt} canEarnProfile={canEarnProfile} />;
   if (status === "rejected") return <RejectedContent />;
   if (status === "waitlisted") return <WaitlistedContent />;
 

@@ -11,6 +11,7 @@ import {
   Dices,
   ShoppingBag,
   Trophy,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -73,6 +74,9 @@ export default async function PointsHistoryPage() {
     if (metadata?.type === "profile_visit_reward") {
       return <Users className="h-4 w-4 text-primary" />;
     }
+    if (metadata?.type === "profile_complete") {
+      return <UserCheck className="h-4 w-4 text-success" />;
+    }
     const kind = metadata?.type ?? "";
     if (kind.startsWith("bet_") || kind.startsWith("minigame_")) {
       return <Dices className="h-4 w-4 text-goldInk" />;
@@ -91,8 +95,9 @@ export default async function PointsHistoryPage() {
       return `Redeemed: ${metadata.itemName || "Unknown Item"}`;
     }
     if (metadata?.type === "profile_visit_reward") {
-      return `Networking Reward (${metadata.visitCount || 0} profiles visited)`;
+      return `Met a hacker (${metadata.visitCount || 0} so far)`;
     }
+    if (metadata?.type === "profile_complete") return "Finished your profile";
     if (metadata?.type === "bet_placed") return `Bet: ${metadata.question || "Market"}`;
     if (metadata?.type === "bet_won") return `Bet won: ${metadata.question || "Market"}`;
     if (metadata?.type === "bet_refund") return `Bet refunded: ${metadata.question || "Market"}`;

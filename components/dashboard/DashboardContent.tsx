@@ -17,6 +17,7 @@ import ProjectsCard from "./ProjectsCard";
 import { ThankYouCard } from "./ThankYouCard";
 import { PrepChecklist, TeamCard, VenueCard, type TeamSummary } from "./PreEventCards";
 import { TravelCard } from "./TravelCard";
+import type { ProfileProgress } from "@/lib/profile-reward";
 import type { TravelDecision } from "@/lib/travel-reimbursement";
 
 interface DashboardContentProps {
@@ -24,6 +25,7 @@ interface DashboardContentProps {
   travel?: { decision: TravelDecision; from: { city: string; area: string } | null } | null;
   team?: TeamSummary;
   acceptedAt?: string | null;
+  progress?: ProfileProgress | null;
 }
 
 export const DashboardContent = ({
@@ -31,6 +33,7 @@ export const DashboardContent = ({
   travel,
   team = null,
   acceptedAt = null,
+  progress = null,
 }: DashboardContentProps) => {
   // Lock everything for unassigned users
   const isLocked = user.role === "unassigned";
@@ -51,11 +54,12 @@ export const DashboardContent = ({
               status={isPhase("pre-registration") ? "coming_soon" : user.status}
               role={user.role}
               acceptedAt={acceptedAt}
+              canEarnProfile={progress ? !progress.rewarded : false}
             />
           </PhaseGuard>
           <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
             {!isLocked && <DashboardQRCode isLocked={isLocked} userId={user.id!} />}
-            {!isLocked && <ProfileCard isLocked={isLocked} userId={user.id!} />}
+            {!isLocked && <ProfileCard isLocked={isLocked} userId={user.id!} progress={progress} />}
             <ProjectsCard />
           </div>
           {(travel || prep) && (

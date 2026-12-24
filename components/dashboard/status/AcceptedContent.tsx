@@ -57,19 +57,17 @@ export const AcceptedContent = ({ role, acceptedAt }: AcceptedContentProps) => {
               : `You're accepted for ${eventDatesLabel} at the ${eventVenue}. ${rsvpKeepSpotSentence(accepted)}`}
           </p>
           <div className="mt-6 flex flex-wrap gap-2">
-            {!going && (
-              <Link
-                href="/rsvp"
-                className={`rounded-full bg-[#7b4a2b] px-5 py-2.5 text-sm font-bold text-[#fff7ea] shadow-[0_3px_0_#4f2d17] transition-colors hover:bg-[#673c21] ${focus}`}
-              >
-                RSVP now
-              </Link>
-            )}
             <Link
-              href="/apply/review#application"
+              href={going ? "/schedule" : "/rsvp"}
+              className={`rounded-full bg-[#7b4a2b] px-5 py-2.5 text-sm font-bold text-[#fff7ea] shadow-[0_3px_0_#4f2d17] transition-colors hover:bg-[#673c21] ${focus}`}
+            >
+              {going ? "View schedule" : "RSVP now"}
+            </Link>
+            <Link
+              href={going ? "/qr-code" : "/apply/review#application"}
               className={`rounded-full bg-white/70 px-5 py-2.5 text-sm font-bold transition-colors hover:bg-white ${focus}`}
             >
-              View application
+              {going ? "Show my pass" : "View application"}
             </Link>
           </div>
         </div>

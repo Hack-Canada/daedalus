@@ -5,6 +5,7 @@ import { Download, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { clarityEvent } from "@/lib/clarity";
 
 interface QRCodeActionsProps {
   userId: string;
@@ -37,6 +38,7 @@ export function QRCodeActions({
       downloadLink.click();
       document.body.removeChild(downloadLink);
       URL.revokeObjectURL(pngUrl);
+      clarityEvent("pass_downloaded");
       toast.success("Pass downloaded");
     } catch (error) {
       console.error("Download error:", error);
@@ -65,6 +67,7 @@ export function QRCodeActions({
         throw new Error(result.message || "Failed to send email");
       }
 
+      clarityEvent("pass_emailed");
       toast.success(`Pass sent to ${userEmail}`);
     } catch (error) {
       console.error("Email error:", error);

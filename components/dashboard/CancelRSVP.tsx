@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
+import { clarityEvent } from "@/lib/clarity";
+
 type CancelRSVPProps = {};
 
 const CancelRSVP = () => {
@@ -35,6 +37,7 @@ const CancelRSVP = () => {
           throw new Error(result.message || "Failed to cancel RSVP");
         }
 
+        clarityEvent("rsvp_cancelled");
         toast.success(result.message);
         setShowConfirmation(false);
         router.refresh();

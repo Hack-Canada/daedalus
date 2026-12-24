@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Wallet } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
+
+import { clarityEvent } from "@/lib/clarity";
 
 export function WalletButtons({
   appleFirst,
@@ -15,7 +17,17 @@ export function WalletButtons({
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const trackedWallet = useRef(false);
   const walletName = appleFirst ? "Apple Wallet" : "Google Wallet";
+
+  const markWalletCreated = (url: string) => {
+    setShareUrl(url);
+    if (!trackedWallet.current) {
+      trackedWallet.current = true;
+      clarityEvent("wallet_pass_created");
+    }
+    return url;
+  };
 
   const issue = async () => {
     setPending(true);
@@ -30,14 +42,12 @@ export function WalletButtons({
         if (!retry.ok || !retried.success || !retried.data?.shareUrl) {
           throw new Error(retried.message || "Could not create a wallet pass");
         }
-        setShareUrl(retried.data.shareUrl);
-        return retried.data.shareUrl as string;
+        return markWalletCreated(retried.data.shareUrl);
       }
       if (!response.ok || !result.success || !result.data?.shareUrl) {
         throw new Error(result.message || "Could not create a wallet pass");
       }
-      setShareUrl(result.data.shareUrl);
-      return result.data.shareUrl as string;
+      return markWalletCreated(result.data.shareUrl);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Couldn't prepare your wallet pass";

@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 
+import { clarityEvent } from "@/lib/clarity";
 import { rsvpFormSchema, RsvpFormValues } from "@/lib/validations/rsvp-form";
 
 export const useRsvpForm = (requireTravelTerms = false) => {
@@ -56,6 +57,7 @@ export const useRsvpForm = (requireTravelTerms = false) => {
         return;
       }
 
+      clarityEvent("rsvp_confirmed");
       toast.success("You're in! We can't wait to see you!");
       router.push("/");
       router.refresh();

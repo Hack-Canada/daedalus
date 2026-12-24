@@ -3,6 +3,7 @@ import { BrowserQRCodeReader } from "@zxing/library";
 import { toast } from "sonner";
 
 import { Event } from "@/config/qr-code";
+import { clarityEvent } from "@/lib/clarity";
 import { CheckIn } from "@/lib/db/schema";
 import type { UserVerifyData } from "@/app/api/check-ins/verify/route";
 
@@ -187,6 +188,7 @@ export const useQRScanner = ({
       }
 
       setScannedUserName(data.userName || "No name found");
+      clarityEvent("check_in_success");
       if (showFeedback) {
         await playSound("success");
         setScanResult("success");

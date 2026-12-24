@@ -14,6 +14,7 @@ import { londrina, rubik } from "@/lib/fonts";
 import { getPhaseState } from "@/lib/phase";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
+import { ClarityTracker } from "@/components/ClarityTracker";
 import { PhaseProvider } from "@/components/phase/PhaseProvider";
 import { PhaseSwitcher } from "@/components/phase/PhaseSwitcher";
 import { SiteBanner } from "@/components/SiteBanner";
@@ -163,6 +164,7 @@ export default async function RootLayout({
           <SiteBanner banners={banners} />
           <Toaster richColors position="bottom-center" />
           <SessionProvider session={session}>
+            <ClarityTracker />
             <div className="flex h-full min-h-svh flex-col">{children}</div>
           </SessionProvider>
           {process.env.NODE_ENV === "development" ? <PhaseSwitcher /> : null}

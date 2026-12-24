@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 
+import { clarityEvent } from "@/lib/clarity";
+
 const RestoreRSVP = () => {
   const { data } = useSession();
   const [isPending, startTransition] = useTransition();
@@ -33,6 +35,7 @@ const RestoreRSVP = () => {
           throw new Error(result.message || "Failed to restore RSVP");
         }
 
+        clarityEvent("rsvp_confirmed");
         toast.success(result.message);
         setShowConfirmation(false);
         router.refresh();

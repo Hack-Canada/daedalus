@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
 import { getPassSchool } from "@/lib/db/queries/application";
+import { getUserPoints } from "@/lib/db/queries/points";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
 import { walletDevice } from "@/lib/wallet/device";
 import { BackButton } from "@/components/ui/back-button";
@@ -40,6 +41,10 @@ export default async function QRCodePage() {
   const art = artworkForRole(currentUser.role);
   const name = currentUser.name || "Guest";
   const school = await getPassSchool(currentUser.id, currentUser.role);
+  const points =
+    currentUser.role === "hacker"
+      ? await getUserPoints(currentUser.id)
+      : undefined;
   const device = walletDevice((await headers()).get("user-agent") ?? "");
 
   return (
@@ -65,6 +70,7 @@ export default async function QRCodePage() {
             roleLabel={art.roleLabel}
             profileUrl={profileUrl}
             school={school}
+            points={points}
           />
 
           <div className="space-y-5">

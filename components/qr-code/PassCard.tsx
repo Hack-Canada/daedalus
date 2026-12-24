@@ -11,11 +11,13 @@ export function PassCard({
   role,
   profileUrl,
   school,
+  points,
 }: {
   name: string;
   role: string;
   profileUrl: string;
   school?: string;
+  points?: number;
 }) {
   const art = artworkForRole(role);
   const identity = passIdentity(art.roleLabel, "", school);
@@ -48,10 +50,10 @@ export function PassCard({
           />
           <div className="pt-[1%] text-right leading-none">
             <p className="text-[clamp(0.62rem,2.4vw,0.78rem)] font-semibold tracking-[0.14em]">
-              JANUARY
+              {points === undefined ? "JANUARY" : "POINTS"}
             </p>
             <p className="mt-1 text-[clamp(0.95rem,3.6vw,1.2rem)] font-semibold">
-              8–10
+              {points ?? "8–10"}
             </p>
           </div>
         </div>

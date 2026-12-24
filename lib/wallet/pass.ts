@@ -49,12 +49,6 @@ export function profileQrValue(userId: string) {
   return `https://app.hackcanada.org/profile/${userId}`;
 }
 
-// No changeMessage on this row: points move often and each one would notify.
-// hack-canada-admin/lib/wallet-points.ts writes the same label and format.
-export function pointsValue(points: number) {
-  return `${points} pts · https://app.hackcanada.org/points-history`;
-}
-
 function kitDir(...parts: string[]) {
   return join(process.cwd(), "lib", "wallet", "kit", ...parts);
 }
@@ -149,7 +143,7 @@ export function walletPass({
 
   const identity = passIdentity(role, badgeId, school);
   // WalletWallet allows 10 back fields; a hacker with a school and team uses all 10,
-  // so points take the "Full name" row (the name is already on the front).
+  // so the points link takes the "Full name" row (the name is already on the front).
   const backFields: {
     label: string;
     value: string;
@@ -157,7 +151,10 @@ export function walletPass({
   }[] = [
     points === undefined
       ? { label: "Full name", value: name }
-      : { label: "Points", value: pointsValue(points) },
+      : {
+          label: "Points history",
+          value: "https://app.hackcanada.org/points-history",
+        },
     ...(email ? [{ label: "Registration email", value: email }] : []),
     ...(school ? [{ label: "School", value: school }] : []),
     ...(team ? [{ label: "Team", value: team }] : []),
@@ -194,7 +191,14 @@ export function walletPass({
     organizationName: "Hack Canada",
     description: event.name,
     color,
-    headerFields: [{ label: "JANUARY", value: "8–10" }],
+    // iOS 27 draws only one header field, so points replace the date for hackers.
+    // No changeMessage: points move often and each change would notify.
+    // hack-canada-admin/lib/wallet-points.ts updates this field by its label.
+    headerFields: [
+      points === undefined
+        ? { label: "JANUARY", value: "8–10" }
+        : { label: "POINTS", value: String(points) },
+    ],
     primaryFields: [{ value: name }],
     secondaryFields: [
       { label: "ROLE / ID", value: identity },

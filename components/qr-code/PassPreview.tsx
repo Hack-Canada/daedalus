@@ -19,12 +19,14 @@ export function PassPreview({
   roleLabel,
   profileUrl,
   school,
+  points,
 }: {
   name: string;
   role: string;
   roleLabel: string;
   profileUrl: string;
   school?: string;
+  points?: number;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-[400px] flex-col gap-3">
@@ -33,6 +35,7 @@ export function PassPreview({
         role={role}
         profileUrl={profileUrl}
         school={school}
+        points={points}
       />
       <Dialog>
         <DialogTrigger asChild>

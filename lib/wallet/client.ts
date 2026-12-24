@@ -6,6 +6,7 @@ type PassField = { label?: string; value?: string; changeMessage?: string };
 
 type PassBody = Record<string, unknown> & {
   backFields?: PassField[];
+  headerFields?: PassField[];
   primaryFields?: PassField[];
   secondaryFields?: PassField[];
   footerFields?: PassField[];
@@ -119,6 +120,8 @@ export function walletClient(
       ) => fields?.find((entry) => entry.label === label)?.value;
       if (
         body.primaryFields?.[0]?.value === attendee.name &&
+        field(body.headerFields, next.headerFields[0].label) ===
+          next.headerFields[0].value &&
         field(body.secondaryFields, "ROLE / ID") ===
           next.secondaryFields[0]?.value &&
         field(body.secondaryFields, "VENUE") === next.secondaryFields[1]?.value &&

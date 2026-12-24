@@ -8,7 +8,6 @@ import { walletDevice } from "./device";
 import {
   designForRole,
   isWalletRole,
-  pointsValue,
   profileQrValue,
   walletPass,
 } from "./pass";
@@ -132,10 +131,9 @@ async function syncMethods(stored: unknown, attendee: typeof hacker) {
   return methods;
 }
 assert.equal(walletPass(hacker).backFields.length, 10);
-assert.deepEqual(walletPass({ ...hacker, points: 0 }).backFields[0], {
-  label: "Points",
-  value: pointsValue(0),
-});
+assert.deepEqual(walletPass({ ...hacker, points: 0 }).headerFields, [
+  { label: "POINTS", value: "0" },
+]);
 assert.deepEqual(
   await syncMethods(walletPass(hacker), { ...hacker, points: 95 }),
   ["GET", "PUT"],

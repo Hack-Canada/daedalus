@@ -79,6 +79,13 @@ export async function releaseWalletClaim(userId: string) {
     );
 }
 
+export async function setWalletDesign(userId: string, design: WalletDesign) {
+  await db
+    .update(walletPasses)
+    .set({ design, updatedAt: new Date() })
+    .where(eq(walletPasses.userId, userId));
+}
+
 export async function markWalletRevoked(userId: string) {
   await db
     .update(walletPasses)

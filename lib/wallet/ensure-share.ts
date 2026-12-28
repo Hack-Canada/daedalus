@@ -7,10 +7,17 @@ import {
   getWalletPass,
   markWalletIssued,
   releaseWalletClaim,
+  setWalletDesign,
 } from "@/lib/db/queries/wallet";
 
 import { walletClient } from "./client";
+import { hackerDesignForEmail } from "./hacker-design";
 import { designForRole, isWalletRole, profileQrValue } from "./pass";
+
+async function designForUser(user: { role: string; email?: string | null }) {
+  if (user.role === "hacker") return hackerDesignForEmail(user.email);
+  return designForRole(user.role as Parameters<typeof designForRole>[0]);
+}
 
 export async function ensureWalletShareUrl(user: {
   id: string;
@@ -45,10 +52,8 @@ export async function ensureWalletShareUrl(user: {
     };
   }
 
-  const { row, claimed } = await claimWalletPass(
-    user.id,
-    designForRole(user.role),
-  );
+  const design = await designForUser(user);
+  const { row, claimed } = await claimWalletPass(user.id, design);
   if (row.status === "issued" && row.shareUrl) {
     await refreshIssuedPass(row.serialNumber, user);
     return { ok: true, shareUrl: row.shareUrl };
@@ -64,7 +69,7 @@ export async function ensureWalletShareUrl(user: {
 
   try {
     const issued = await walletClient().issue({
-      design: designForRole(user.role),
+      design,
       name: user.name || "Guest",
       email: user.email || "",
       qrValue: profileQrValue(user.id),
@@ -131,8 +136,9 @@ async function refreshIssuedPass(
   if (!serialNumber || !isWalletRole(user.role)) return;
   try {
     const hacker = user.role === "hacker";
+    const design = await designForUser(user);
     const attendee = {
-      design: designForRole(user.role),
+      design,
       name: user.name || "Guest",
       email: user.email || "",
       qrValue: profileQrValue(user.id),
@@ -145,6 +151,7 @@ async function refreshIssuedPass(
       points = hacker ? await getUserPoints(user.id) : undefined;
       await walletClient().syncPass(serialNumber, { ...attendee, points });
     } while (hacker && (await getUserPoints(user.id)) !== points);
+    if (hacker) await setWalletDesign(user.id, design);
   } catch (error) {
     console.error("Wallet pass refresh failed:", error);
   }

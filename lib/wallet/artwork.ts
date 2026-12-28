@@ -2,7 +2,14 @@ import { displayRole } from "@/lib/role-label";
 
 import { isWalletRole } from "./roles";
 
-type WalletDesign = "cloud" | "shell" | "northern" | "moonwatch";
+type WalletDesign =
+  | "cloud"
+  | "first-light"
+  | "welcome-back"
+  | "flag-captured"
+  | "shell"
+  | "northern"
+  | "moonwatch";
 
 export const PASS_CREAM = "#FFF8E7";
 
@@ -10,6 +17,24 @@ export const passArtwork = {
   cloud: {
     kit: "10-Cloud-Nine",
     slug: "cloud",
+    color: "#004a8c",
+    roleLabel: "Hacker Pass",
+  },
+  "first-light": {
+    kit: "First-Light",
+    slug: "first-light",
+    color: "#004a8c",
+    roleLabel: "Hacker Pass",
+  },
+  "welcome-back": {
+    kit: "Welcome-Back",
+    slug: "welcome-back",
+    color: "#004a8c",
+    roleLabel: "Hacker Pass",
+  },
+  "flag-captured": {
+    kit: "Flag-Captured",
+    slug: "flag-captured",
     color: "#004a8c",
     roleLabel: "Hacker Pass",
   },
@@ -33,19 +58,25 @@ export const passArtwork = {
   },
 } as const;
 
-export function artworkForRole(role: string | null | undefined) {
-  const design: WalletDesign =
-    role === "judge"
+export function artworkForRole(
+  role: string | null | undefined,
+  design?: WalletDesign,
+) {
+  const chosen: WalletDesign =
+    design ??
+    (role === "judge"
       ? "shell"
       : role === "sponsor"
         ? "northern"
         : role === "organizer" || role === "admin"
           ? "moonwatch"
-          : "cloud";
-  const art = passArtwork[design];
+          : role === "hacker"
+            ? "first-light"
+            : "cloud");
+  const art = passArtwork[chosen];
   return {
     ...art,
-    design,
+    design: chosen,
     wallet: isWalletRole(role),
     roleLabel: isWalletRole(role)
       ? art.roleLabel

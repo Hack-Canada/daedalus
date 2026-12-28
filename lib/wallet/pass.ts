@@ -7,11 +7,36 @@ import { isWalletRole, WALLET_ROLES, type WalletRole } from "./roles";
 
 export { event, isWalletRole, WALLET_ROLES, type WalletRole };
 
-export type WalletDesign = "cloud" | "shell" | "northern" | "moonwatch";
+export type WalletDesign =
+  | "cloud"
+  | "first-light"
+  | "welcome-back"
+  | "flag-captured"
+  | "shell"
+  | "northern"
+  | "moonwatch";
 
 const designs = {
   cloud: {
     folder: "10-Cloud-Nine",
+    arrival: "Welcome to Hack Canada! Have your hacker QR ready for check-in.",
+    instructions:
+      "Show your QR code to the check-in team. Bring your student ID.",
+  },
+  "first-light": {
+    folder: "First-Light",
+    arrival: "Welcome to Hack Canada! Have your hacker QR ready for check-in.",
+    instructions:
+      "Show your QR code to the check-in team. Bring your student ID.",
+  },
+  "welcome-back": {
+    folder: "Welcome-Back",
+    arrival: "Welcome to Hack Canada! Have your hacker QR ready for check-in.",
+    instructions:
+      "Show your QR code to the check-in team. Bring your student ID.",
+  },
+  "flag-captured": {
+    folder: "Flag-Captured",
     arrival: "Welcome to Hack Canada! Have your hacker QR ready for check-in.",
     instructions:
       "Show your QR code to the check-in team. Bring your student ID.",
@@ -34,7 +59,7 @@ const designs = {
 } as const;
 
 const roleDesign: Record<WalletRole, WalletDesign> = {
-  hacker: "cloud",
+  hacker: "first-light",
   judge: "shell",
   sponsor: "northern",
   organizer: "moonwatch",

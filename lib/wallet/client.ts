@@ -1,3 +1,8 @@
+import {
+  HACKER_TEMPLATES,
+  hackerTemplateValues,
+  isHackerDesign,
+} from "./hacker-design";
 import { walletPass, type WalletDesign } from "./pass";
 
 const apiBase = "https://api.walletwallet.dev/api/passes";
@@ -13,6 +18,7 @@ type PassBody = Record<string, unknown> & {
   color?: string;
   featuredActions?: { identifier?: string; url?: string }[];
   template?: unknown;
+  values?: Record<string, string>;
   body?: unknown;
 };
 
@@ -32,7 +38,12 @@ export function walletClient(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!response.ok) {
-      const error = new Error(`WalletWallet HTTP ${response.status}`) as Error & {
+      const detail = await response.text().catch(() => "");
+      const error = new Error(
+        detail
+          ? `WalletWallet HTTP ${response.status}: ${detail.slice(0, 240)}`
+          : `WalletWallet HTTP ${response.status}`,
+      ) as Error & {
         status?: number;
         retryAfter?: string | null;
       };
@@ -74,11 +85,16 @@ export function walletClient(
       team?: string;
       points?: number;
     }) {
-      const { serialNumber, shareUrl } = (await call(
-        "POST",
-        "",
-        walletPass(attendee),
-      )) as { serialNumber?: string; shareUrl?: string };
+      const payload = isHackerDesign(attendee.design)
+        ? {
+            template: HACKER_TEMPLATES[attendee.design].id,
+            values: hackerTemplateValues(attendee.design, attendee),
+          }
+        : walletPass(attendee);
+      const { serialNumber, shareUrl } = (await call("POST", "", payload)) as {
+        serialNumber?: string;
+        shareUrl?: string;
+      };
       if (!serialNumber || !shareUrl) {
         throw new Error("Incomplete issuance response; reconcile before retrying");
       }
@@ -100,6 +116,28 @@ export function walletClient(
     ) {
       const url = passPath(serialNumber);
       const current = (await call("GET", `${url}/body`)) as PassBody;
+      if (isHackerDesign(attendee.design)) {
+        const template = HACKER_TEMPLATES[attendee.design].id;
+        const values = hackerTemplateValues(attendee.design, attendee);
+        const same =
+          current.template === template &&
+          current.values &&
+          Object.entries(values).every(
+            ([key, value]) => current.values?.[key] === value,
+          ) &&
+          Object.keys(current.values).every((key) => key in values);
+        if (same) return current;
+        try {
+          return await call(
+            "PUT",
+            url,
+            current.template === template ? { values } : { template, values },
+          );
+        } catch (error) {
+          if (current.template) throw error;
+          return call("PUT", url, await renderHackerPass(attendee));
+        }
+      }
       if (current.template) {
         throw new Error("Template pass: update its values instead");
       }
@@ -143,10 +181,17 @@ export function walletClient(
       return call("GET", passPath(serialNumber));
     },
 
-    setCheckInStatus(serialNumber: string, status: string) {
+    async setCheckInStatus(serialNumber: string, status: string) {
       if (typeof status !== "string" || !status.trim() || status.length > 100) {
         throw new Error("Invalid status");
       }
+      const current = (await call(
+        "GET",
+        `${passPath(serialNumber)}/body`,
+      )) as PassBody;
+      // A full-body write would detach a template pass, and hacker templates
+      // have no check-in field.
+      if (current.template) return current;
       return update(serialNumber, (body) => {
         const field = {
           label: "Check-in status",
@@ -161,6 +206,67 @@ export function walletClient(
       return call("DELETE", passPath(serialNumber));
     },
   };
+}
+
+export function fillTemplate(value: unknown, values: Record<string, string>): unknown {
+  if (typeof value === "string") {
+    return value.replace(/\{\{(\w+)\}\}/g, (_, key: string) => values[key] ?? "");
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => {
+      const next = fillTemplate(entry, values);
+      // Drop a back field whose value rendered empty, such as Team.
+      if (emptyField(next)) return [];
+      return [next];
+    });
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).flatMap(([key, entry]) => {
+        const next = fillTemplate(entry, values);
+        if (emptyField(next)) return [];
+        return [[key, next]];
+      }),
+    );
+  }
+  return value;
+}
+
+async function renderHackerPass(attendee: {
+  design: WalletDesign;
+  name: string;
+  email?: string;
+  qrValue: string;
+  school?: string;
+  team?: string;
+  points?: number;
+}) {
+  if (!isHackerDesign(attendee.design)) throw new Error("Unknown design");
+  const template = HACKER_TEMPLATES[attendee.design];
+  const response = await fetch(
+    `https://api.walletwallet.dev/api/templates/${template.id}`,
+    {
+      headers: {
+        Authorization: `Bearer ${process.env.WALLETWALLET_API_KEY}`,
+      },
+    },
+  );
+  if (!response.ok) throw new Error(`WalletWallet HTTP ${response.status}`);
+  const saved = (await response.json()) as { body?: unknown };
+  if (!saved.body || typeof saved.body !== "object") {
+    throw new Error("Missing template body");
+  }
+  const values = hackerTemplateValues(attendee.design, attendee);
+  return fillTemplate(saved.body, values);
+}
+
+function emptyField(value: unknown) {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    "value" in (value as object) &&
+    (value as { value?: unknown }).value === ""
+  );
 }
 
 function replaceBackField(

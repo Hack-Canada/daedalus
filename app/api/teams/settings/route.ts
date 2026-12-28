@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 
 import { guardSignedIn } from "@/lib/apply/guard";
 import { invalid, teamResponse } from "@/lib/apply/team-http";
-import { updateTeamSettings } from "@/lib/db/queries/team";
+import { getTeamForUser, updateTeamSettings } from "@/lib/db/queries/team";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 import { teamIssue, teamSettingsSchema } from "@/lib/validations/team";
 
 export async function POST(req: NextRequest) {
@@ -20,5 +21,15 @@ export async function POST(req: NextRequest) {
     parsed.data.isPublic,
     parsed.data.lookingFor ?? "",
   );
+  if (result.success) {
+    const team = await getTeamForUser(guard.userId);
+    after(() =>
+      syncWalletPoints(
+        team?.members.flatMap((member) =>
+          member.userId ? [member.userId] : [],
+        ) ?? [],
+      ),
+    );
+  }
   return teamResponse(result);
 }

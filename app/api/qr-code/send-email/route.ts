@@ -7,6 +7,7 @@ import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserById } from "@/lib/db/queries/user";
 import { sendEmailWithInlineImages } from "@/lib/emails/ses";
 import { artworkForRole } from "@/lib/wallet/artwork";
+import { hackerDesignForEmail } from "@/lib/wallet/hacker-design";
 import { ensureWalletShareUrl } from "@/lib/wallet/ensure-share";
 import { renderPassPng } from "@/lib/wallet/pass-image";
 import { APP_URL } from "@/components/emails/EmailShell";
@@ -67,12 +68,17 @@ export async function POST(
       );
     }
 
-    const art = artworkForRole(user.role);
+    const design =
+      user.role === "hacker"
+        ? await hackerDesignForEmail(user.email)
+        : undefined;
+    const art = artworkForRole(user.role, design);
     const png = await renderPassPng({
       role: user.role,
       name: user.name || "Guest",
       userId: user.id,
       school: await getPassSchool(user.id, user.role),
+      design,
     });
     const passCid = "hack-canada-pass";
     let passHref = `${APP_URL}/qr-code`;

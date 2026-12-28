@@ -11,11 +11,14 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+import type { WalletDesign } from "@/lib/wallet/pass";
+
 import { PassCard } from "./PassCard";
 
 export function PassPreview({
   name,
   role,
+  design,
   roleLabel,
   profileUrl,
   school,
@@ -23,6 +26,7 @@ export function PassPreview({
 }: {
   name: string;
   role: string;
+  design?: WalletDesign;
   roleLabel: string;
   profileUrl: string;
   school?: string;
@@ -33,6 +37,7 @@ export function PassPreview({
       <PassCard
         name={name}
         role={role}
+        design={design}
         profileUrl={profileUrl}
         school={school}
         points={points}

@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/auth";
 import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserById } from "@/lib/db/queries/user";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
+import { hackerDesignForEmail } from "@/lib/wallet/hacker-design";
 import { renderPassImage } from "@/lib/wallet/pass-image";
 
 export const runtime = "nodejs";
@@ -36,6 +37,10 @@ export async function GET() {
     name: user.name || "Guest",
     userId: user.id,
     school: await getPassSchool(user.id, user.role),
+    design:
+      user.role === "hacker"
+        ? await hackerDesignForEmail(user.email)
+        : undefined,
   });
   const headers = new Headers(image.headers);
   headers.set(

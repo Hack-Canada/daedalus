@@ -831,3 +831,5 @@ export const walletPasses = pgTable("walletPass", {
 });
 
 export type WalletPass = typeof walletPasses.$inferSelect;
+
+export * from "./judging-schema";

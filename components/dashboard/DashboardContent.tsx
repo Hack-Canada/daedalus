@@ -4,6 +4,7 @@ import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 import PageWrapper from "../PageWrapper";
 import { PhaseGuard } from "../phase/PhaseGuard";
+import { HomeSign } from "@/components/judging/team/HomeSign";
 import { BackButton } from "../ui/back-button";
 import { ApplicationStatus } from "./ApplicationStatus";
 import { ContactSection } from "./ContactSection";
@@ -17,6 +18,8 @@ import ProjectsCard from "./ProjectsCard";
 import { ThankYouCard } from "./ThankYouCard";
 import { PrepChecklist, TeamCard, VenueCard, type TeamSummary } from "./PreEventCards";
 import { TravelCard } from "./TravelCard";
+import type { Initial } from "@/lib/judging/client/snapshot";
+import type { TeamView } from "@/lib/judging/snapshots/team";
 import type { ProfileProgress } from "@/lib/profile-reward";
 import type { TravelDecision } from "@/lib/travel-reimbursement";
 
@@ -26,6 +29,7 @@ interface DashboardContentProps {
   team?: TeamSummary;
   acceptedAt?: string | null;
   progress?: ProfileProgress | null;
+  judging?: Initial<TeamView> | null;
 }
 
 export const DashboardContent = ({
@@ -34,6 +38,7 @@ export const DashboardContent = ({
   team = null,
   acceptedAt = null,
   progress = null,
+  judging = null,
 }: DashboardContentProps) => {
   // Lock everything for unassigned users
   const isLocked = user.role === "unassigned";
@@ -43,7 +48,7 @@ export const DashboardContent = ({
   return (
     <PageWrapper>
       <DashboardHeader userName={user.name || "Hacker"} />
-      {!isLocked && <HomeHero />}
+      {judging ? <HomeSign initial={judging} /> : !isLocked && <HomeHero />}
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-5">
           {/* Application Status - shown during pre-registration, registration and pre-event phases */}

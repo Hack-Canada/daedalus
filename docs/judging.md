@@ -1,0 +1,72 @@
+# Judging
+
+Everything lives under `/judging`. Each person signs in and lands on their own screen.
+
+| Who | Where | How they sign in |
+| --- | --- | --- |
+| Hackers | `/judging/team`, `/judging/submit`, and the top of `/` | Portal account |
+| Judges | `/judging/judge` | The Google account an organizer invited |
+| Track reviewers | `/judging/review` | The Google account an organizer invited |
+| Timekeepers | `/judging/volunteer` | Portal account an organizer added |
+| Organizers | `/judging/ops` | Portal account an organizer added |
+| Sponsors | `/judging/sponsor` | Company and code |
+| Room screens | `/judging/display` | None |
+
+## Rehearse on one machine
+
+Use Node 26. The first run downloads a local PostgreSQL binary from npm. The rehearsal uses synthetic accounts and a database inside the checkout. Keep it on a trusted network because anyone who can reach the rehearsal page can switch roles.
+
+See the [300-team rehearsal log](judging-rehearsal.md) for capacity, walkthroughs and known testing limits.
+
+```bash
+npm ci --ignore-scripts
+npm run judging -- scene live   # 300 made-up teams, 8 minutes before the first demo
+npm run judging -- dev          # http://localhost:3001/judging/rehearsal
+```
+
+Pick anyone on `/judging/rehearsal`. That page also moves the clock. To be two people at once,
+use two browser profiles, or `localhost` and `127.0.0.1`.
+
+```bash
+npm run judging                 # every command
+npm run judging -- scene setup  # before pairing and publishing
+npm run judging -- scene picks  # all 300 demos played, about a minute
+npm run judging -- scene results # replay through all 12 final ballots
+npm run judging -- stop         # stop the local database
+npm run judging:test            # regression tests, on their own throwaway databases
+```
+
+**On a phone:** join the same Wi-Fi and open `http://<this machine's IP>:3001/judging/rehearsal`.
+If macOS blocks it, allow `node` in System Settings, Network, Firewall, Options.
+
+The database is Postgres in `.rehearsal/`, on port 54329 with a proxy on 54330. Seeding refuses
+any database that isn't on this machine and marked as a rehearsal. A production build has no rehearsal
+page or clock, and ignores rehearsal events.
+
+## Before the event
+
+1. Run the migrations (`0014` to `0016`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
+2. Optional: set `JUDGING_GITHUB_TOKEN`, a read-only token, so repository checks don't hit GitHub's anonymous limit. Without it, some repositories are listed for an organizer to check by hand.
+3. A portal admin opens `/judging` and names the event. They become the first judging lead.
+4. In Setup, add rooms, pairs, walking times, sponsors, codes, judges and volunteers.
+5. In Setup, Rules and times, change what's wrong and approve each rule. Publishing, releasing and closing no-shows wait for the rule they depend on. Rules start as suggestions, not decisions.
+6. After submissions close, publish from Setup. Print the paper score sheets from there too.
+
+## Policy and timing
+
+The rehearsal uses an individual 0–10 card with 40% technical execution, 25% innovation, 20% design and user experience, and 15% presentation. The four room picks advance with a distinct fifth project selected by organizers with a written reason. Each pair awards 3, 2 and 1 points on its final ballot. A lead resolves ties and records the reason. Confirm these proposals before using them at the event.
+
+After publishing, editing the default start does not change the announced time. Republish before the first demo to change that time. After judging begins, adjust the affected lanes from the live board.
+
+Keep the portal home or team itinerary open for in-app reminders at ten and three minutes. The rehearsal sends no email or SMS.
+
+## How it works
+
+- `lib/judging/scheduler` is plain functions over times. It decides every slot. No model is involved.
+- When a lane runs late, its queue moves later. A slip under 2 minutes is absorbed in place only
+  when the full walk, breaks and station hours still fit. A slip of 2 minutes or more puts a demo on hold for an organizer if its team is already here or it starts within the
+  protected time in Demo timing.
+- `lib/judging/commands` holds every write. Each one is checked, audited, and safe to send twice.
+- `lib/judging/snapshots` holds every read, one per role. Pages poll them.
+- Scores are kept in the browser (IndexedDB) until the server confirms them.
+- Postgres constraints, in `0016`, stop double bookings even if the code is wrong.

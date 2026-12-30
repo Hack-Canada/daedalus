@@ -15,9 +15,6 @@ export function missingRows(rubric: RubricRow[], scores: ScoreMap) {
   return rubric.filter((row) => scores[row.key] === undefined);
 }
 
-/** Every room sends one team to the finals. Organizers choose the fifth. */
-export const ROOM_PICKS = 4;
-
 /** Weighted total out of 100, or null until every row has a score. */
 export function weightedTotal(
   rubric: RubricRow[],
@@ -36,15 +33,14 @@ export function weightedTotal(
 export type Ballot = { stationId: string; ranking: string[] };
 
 export type Tally = {
-  /** Places 1 to 5. Teams the ballots left level share a tie group. */
+  /** Teams the ballots left level share a tie group. */
   rows: { projectId: string; points: number; votes: [number, number, number] }[];
   /** Groups still level after any matching tie-break. */
   ties: string[][];
 };
 
 /**
- * Every pair counts equally. Level points are never split automatically, not
- * even fourth and fifth: a lead's recorded order for exactly those teams is
+ * Every pair counts equally. Level points are never split automatically: a lead's recorded order for exactly those teams is
  * the only thing that separates them.
  */
 export function tallyBallots(

@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 
 import { databaseNow } from "./command";
 import { JudgingError } from "./errors";
-import { isRehearsal } from "./principal";
+import { isRehearsal, requireJudge } from "./principal";
 import { getJudging } from "./session";
 import { findView, type ViewName } from "./snapshots";
 
@@ -27,6 +27,8 @@ export async function loadPage<T>(name: ViewName, params: Record<string, string>
   const now = await databaseNow(db, event);
   const search = new URLSearchParams(params);
   try {
+    if ((name === "picks" || name === "finals") && !requireJudge(who).nameConfirmedAt)
+      redirect("/judging/judge");
     const data = (await findView(name)!({ reader: db, event, who, now, params: search })) as T;
     const viewer: Viewer = {
       eventId: event.id,

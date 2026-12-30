@@ -41,13 +41,21 @@ export function useProject(projectId: string | null, query = "") {
   return { data, failed: !data && failed === projectId };
 }
 
-export function ProjectPanel({ projectId, title = true }: { projectId: string; title?: boolean }) {
+export function ProjectPanel({ projectId, title = true, devpost }: {
+  projectId: string;
+  title?: boolean;
+  /** Sits with the other links on a laptop. */
+  devpost?: React.ReactNode;
+}) {
   const { data, failed } = useProject(projectId);
   if (!data)
     return (
-      <p className="py-6 text-textMuted" role="status">
-        {failed ? "Couldn't load this project. Trying again soon." : "Loading project"}
-      </p>
+      <>
+        {devpost ? <span className="max-lg:hidden">{devpost}</span> : null}
+        <p className="py-6 text-textMuted" role="status">
+          {failed ? "Couldn't load this project. Trying again soon." : "Loading project"}
+        </p>
+      </>
     );
   return (
     <article>
@@ -56,8 +64,11 @@ export function ProjectPanel({ projectId, title = true }: { projectId: string; t
           {data.name}
         </h1>
       ) : null}
-      <p className="mt-2 max-w-prose text-lg">{data.summary}</p>
-      <ProjectLinks project={data} className="mt-2" />
+      {title && <p className="mt-2 max-w-prose text-lg">{data.summary}</p>}
+      <div className="flex flex-wrap items-center gap-x-5">
+        {devpost ? <span className="max-lg:hidden">{devpost}</span> : null}
+        <ProjectLinks project={data} className={title ? "mt-2" : undefined} />
+      </div>
       {data.fixes.length ? (
         <section className="mt-3 border-l-2 border-gold pl-3">
           <h2 className="font-medium text-textPrimary">Fixed after submitting</h2>
@@ -85,11 +96,11 @@ export function ProjectPanel({ projectId, title = true }: { projectId: string; t
           ))}
         </dl>
       ) : null}
-      <details className="group mt-4 max-w-prose lg:hidden">
+      {title ? <details className="group mt-4 max-w-prose lg:hidden">
         <summary className="flex min-h-11 items-center font-medium text-primary">Write-up</summary>
         <Body data={data} />
-      </details>
-      <div className="mt-5 hidden max-w-prose lg:block">
+      </details> : null}
+      <div className={title ? "mt-5 hidden max-w-prose lg:block" : "mt-3 max-w-prose break-words"}>
         <Body data={data} />
       </div>
     </article>

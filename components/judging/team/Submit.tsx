@@ -230,7 +230,7 @@ function Editor({
   }
 
   const input = (
-    key: "name" | "summary" | "demoUrl" | "repoUrl" | "videoUrl",
+    key: "name" | "summary" | "demoUrl" | "devpostUrl" | "repoUrl" | "videoUrl",
     label: string,
     extra: React.ComponentProps<typeof Input> = {},
   ) => (
@@ -240,7 +240,7 @@ function Editor({
           {...props}
           {...extra}
           className="h-12"
-          value={draft[key]}
+          value={draft[key] ?? ""}
           onChange={(e) => {
             setRefused({});
             change({ [key]: e.target.value });
@@ -272,6 +272,7 @@ function Editor({
         {input("name", "Project name", { maxLength: LIMITS.name })}
         {input("summary", "One-line summary", { maxLength: LIMITS.summary })}
         {input("demoUrl", "Working demo", url)}
+        {input("devpostUrl", "Devpost project (optional)", { ...url, placeholder: "https://devpost.com/software/…" })}
         {input("repoUrl", "Public GitHub repository, with a README", { ...url, placeholder: "https://github.com/" })}
         {input("videoUrl", "Video (optional)", url)}
         <Field label="Write-up" error={errors.writeUp}>

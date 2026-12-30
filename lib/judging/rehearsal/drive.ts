@@ -11,7 +11,7 @@ import {
 
 import { runCommand } from "../command";
 import { commands, type CommandName } from "../commands";
-import { roomPicks } from "../commands/scoring";
+import { roomPicks } from "../commands/picks";
 import { finalistsOf, votingPairs } from "../commands/results";
 import { getActiveEvent, resolvePrincipal, type Db } from "../principal";
 import { missingScores } from "../missing";
@@ -101,12 +101,7 @@ export async function playUntil(db: Db, until: Date) {
             rubric: "general",
             baseRevision: 0,
             submit: true,
-            scores: Object.fromEntries(
-              ["technical", "innovation", "design", "presentation"].map((key, row) => [
-                key,
-                scoreFor(project, judge, row),
-              ]),
-            ),
+            scores: { overall: scoreFor(project, judge, 0) },
             strength: "Clear problem and a demo that worked the first time.",
             suggestion: "Show what happens when the network drops.",
             privateNote: "",
@@ -119,37 +114,26 @@ export async function playUntil(db: Db, until: Date) {
   }
 }
 
-/** Every pair and room agrees on a team, through the judges' own commands. */
+/** Everyone approves the same two projects in their room. */
 export async function playPicks(db: Db) {
   const event = (await getActiveEvent(db))!;
-  const visits = await db.select().from(judgingVisits).where(eq(judgingVisits.status, "done"));
-  const judges = await db.query.judgingStaff.findMany({
-    where: (s, { eq: is }) => is(s.kind, "judge"),
-  });
-  await Promise.all(
-    judges.map((j) => {
-      const seen = visits
-        .filter((v) => v.stationId === j.stationId)
-        .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
-      return act(db, j.userId!, "pick.nominate", { projectId: seen[4 % seen.length].projectId });
-    }),
-  );
-  for (const room of await roomPicks(db, event.id))
-    for (const pair of room.pairs) {
-      const judge = judges.find((j) => j.stationId === pair.stationId)!;
-      await act(db, judge.userId!, "pick.room", { projectId: room.pairs[0].pickId });
-    }
+  for (const room of await roomPicks(db, event.id)) {
+    if (room.submitted) continue;
+    const projectIds = room.selected.length === 2 ? room.selected : room.options.slice(0, 2);
+    const user = (j: { staffId: string }) => j.staffId.split(":")[1];
+    await act(db, user(room.judges[0]), "pick.select", { roomId: room.id, projectIds, revision: room.revision });
+    const { revision } = (await roomPicks(db, event.id)).find((r) => r.id === room.id)!;
+    await Promise.all(room.judges.map((j) =>
+      act(db, user(j), "pick.submit", { roomId: room.id, projectIds, revision })));
+  }
 }
 
 export async function playFinalists(db: Db) {
   const event = (await getActiveEvent(db))!;
   const rooms = await roomPicks(db, event.id);
-  const taken = new Set(rooms.map((r) => r.agreedId));
-  const extra = rooms.flatMap((r) => r.pairs.map((p) => p.pickId)).filter((p) => p && !taken.has(p));
-  const seats = [...taken, ...extra].slice(0, 5);
   const missing = await missingScores(db, event.id);
   await act(db, "lead", "finalists.confirm", {
-    seats: seats.map((projectId) => ({ projectId, reason: taken.has(projectId!) ? "" : "Strongest of the remaining pair picks." })),
+    projectIds: rooms.flatMap((r) => r.selected),
     missingScores: missing.length,
   });
   await act(db, "lead", "finalists.release", {});
@@ -163,7 +147,7 @@ export async function playBallots(db: Db) {
   });
   for (const [i, pair] of (await votingPairs(db, event.id)).entries()) {
     const judge = judges.find((j) => j.stationId === pair.stationId)!;
-    const order = [0, 1, 2].map((k) => finalists[(k * (1 + (i % 2)) + (i % 5)) % 5]);
-    await act(db, judge.userId!, "ballot.submit", { ranking: order, baseRevision: 0 });
+    const order = finalists.slice(0, 3).map((_, k) => finalists[(k + i) % finalists.length]);
+    await act(db, judge.userId!, "ballot.submit", { stationId: pair.stationId, ranking: order, baseRevision: 0 });
   }
 }

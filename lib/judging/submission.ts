@@ -24,6 +24,16 @@ export function isSafeUrl(value: string) {
   }
 }
 
+/** Older entries sometimes supplied their Devpost page as the demo. */
+export function devpostLink({ devpostUrl, demoUrl }: Pick<DraftFields, "devpostUrl" | "demoUrl">) {
+  const value = devpostUrl || demoUrl;
+  if (!isSafeUrl(value)) return null;
+  const url = new URL(value);
+  return url.protocol === "https:" && !url.port &&
+    ["devpost.com", "www.devpost.com"].includes(url.hostname) &&
+    /^\/software\/[a-z0-9_-]+\/?$/i.test(url.pathname) ? url.href : null;
+}
+
 /** owner and name from a GitHub repository link, or null. */
 export function parseRepo(value: string) {
   if (!isSafeUrl(value)) return null;
@@ -65,6 +75,8 @@ export function draftProblems(
     bad["contact.phone"] = "Add a phone number we can reach on Sunday.";
   if (!isSafeUrl(draft.demoUrl))
     bad.demoUrl = "Add a full link, starting with https://";
+  if (draft.devpostUrl && !devpostLink(draft))
+    bad.devpostUrl = "Use your https://devpost.com/software/ project link.";
   if (!parseRepo(draft.repoUrl))
     bad.repoUrl = "Add a link like https://github.com/team/project";
   if (draft.videoUrl && !isSafeUrl(draft.videoUrl))

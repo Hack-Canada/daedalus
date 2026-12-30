@@ -1,5 +1,6 @@
 import type { Command } from "../command";
 import { projectCommands } from "./projects";
+import { pickCommands } from "./picks";
 import { resultCommands } from "./results";
 import { scheduleCommands } from "./schedule";
 import { scoringCommands } from "./scoring";
@@ -13,6 +14,7 @@ export const commands = {
   ...visitCommands,
   ...sponsorCommands,
   ...scoringCommands,
+  ...pickCommands,
   ...resultCommands,
   ...setupCommands,
 } satisfies Record<string, Command>;

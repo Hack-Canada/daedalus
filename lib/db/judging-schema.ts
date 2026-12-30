@@ -548,7 +548,15 @@ export const judgingReceipts = pgTable(
   (t) => [primaryKey({ columns: [t.eventId, t.actor, t.opId] })],
 );
 
-/** projectId is the private first pick. agreedId is set after both picks show. */
+/** One shared selection. Approvals belong to this exact revision. */
+export const judgingRoomSelections = pgTable("judgingRoomSelection", {
+  roomId: text("roomId").primaryKey().references(() => judgingRooms.id),
+  projectIds: jsonb("projectIds").$type<string[]>().notNull(),
+  approvals: jsonb("approvals").$type<string[]>().notNull(),
+  revision: integer("revision").notNull(),
+});
+
+/** Historical nominations from the retired pair vote. */
 export const judgingNominations = pgTable(
   "judgingNomination",
   {
@@ -569,7 +577,7 @@ export const judgingNominations = pgTable(
   (t) => [index("judgingNomination_station").on(t.stationId)],
 );
 
-/** One vote per pair. The room has a pick when every pair names the same team. */
+/** Historical room votes. */
 export const judgingRoomVotes = pgTable("judgingRoomVote", {
   stationId: text("stationId")
     .primaryKey()
@@ -601,7 +609,7 @@ export const judgingFinalists = pgTable(
   (t) => [
     primaryKey({ columns: [t.eventId, t.seat] }),
     uniqueIndex("judgingFinalist_project").on(t.eventId, t.projectId),
-    check("judgingFinalist_seat", sql`${t.seat} BETWEEN 1 AND 5`),
+    check("judgingFinalist_seat", sql`${t.seat} > 0`),
   ],
 );
 

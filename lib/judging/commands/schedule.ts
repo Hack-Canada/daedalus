@@ -36,6 +36,7 @@ import {
   visitIn,
   type Loaded,
 } from "../world";
+import { requireOpenScoring } from "./scoring";
 
 const id = z.string().min(1).max(64);
 const reason = z.string().trim().min(3, "Add a short reason.").max(300);
@@ -407,6 +408,7 @@ export async function bookGeneral(
   projectId: string,
   cause: string,
 ) {
+  await requireOpenScoring(ctx);
   const { world } = loaded;
   const opening = earliestAcross(
     world,

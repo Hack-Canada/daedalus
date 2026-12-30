@@ -201,14 +201,23 @@ test("with no disk, an older save in flight doesn't vouch for a newer score", as
   assert.deepEqual([safe, server.card?.scores.technical, server.card?.status], [true, 9, "submitted"]);
 });
 
-test("a refusal stays on screen with its reason", async () => {
+test("a refusal stays visible until retry and the latest edit replaces the refused payload", async () => {
   const { store } = disk();
   const server = new Server();
-  server.send = async () => {
-    throw new SendError("Finalists are confirmed, so scores are closed.", 409);
+  const save = server.send;
+  let held = true;
+  server.send = async (input, opId) => {
+    if (held) throw new SendError("Demo on hold", 409);
+    return save(input, opId);
   };
   const { box } = open(store, server);
   await box.edit("p1", "general", 0, edit(7));
   await box.pump();
-  assert.match([...box.rows.values()][0].refused!, /scores are closed/);
+  assert.match([...box.rows.values()][0].refused!, /on hold/);
+  held = false;
+  await box.edit("p1", "general", 0, edit(9));
+  await box.pump();
+  assert.equal(server.card?.scores.technical, 9);
+  assert.equal(server.runs, 1);
+  assert.equal(box.rows.size, 0);
 });

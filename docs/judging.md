@@ -45,7 +45,7 @@ page or clock, and ignores rehearsal events.
 
 ## Before the event
 
-1. Run the migrations (`0014` to `0016`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
+1. Run the migrations (`0014` to `0017`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
 2. Optional: set `JUDGING_GITHUB_TOKEN`, a read-only token, so repository checks don't hit GitHub's anonymous limit. Without it, some repositories are listed for an organizer to check by hand.
 3. A portal admin opens `/judging` and names the event. They become the first judging lead.
 4. In Setup, add rooms, pairs, walking times, sponsors, codes, judges and volunteers.
@@ -54,7 +54,11 @@ page or clock, and ignores rehearsal events.
 
 ## Policy and timing
 
-The rehearsal uses an individual 0–10 card with 40% technical execution, 25% innovation, 20% design and user experience, and 15% presentation. The four room picks advance with a distinct fifth project selected by organizers with a written reason. Each pair awards 3, 2 and 1 points on its final ballot. A lead resolves ties and records the reason. Confirm these proposals before using them at the event.
+Each general judge rates the project once from 0 to 10. Track rubrics are separate. Migration `0017` proposes the new scorecard only for events using the previous default with no general scorecards. Approve it in Setup. Custom rubrics and events with existing general scores keep their rules. Judges can draft notes on booked teams and file scores once they sit on the panel. Only feedback marked for teams can be released. Add a Devpost project URL at submission to show it in both schedules.
+
+Each room shares **two** picks. Every assigned judge on an active pair in that room must press Submit on the same selection. Submit opens after the room finishes its demos. Changing either pick or starting a late demo clears that room’s approvals. The last approval locks the room and takes judges to Finals. A lead generates the shared schedule from all approved rooms in Results, then releases it. The schedule divides the configured finals window into equal whole-minute slots in room and selection order. Spare minutes at the end allow for overruns. Reopening before release clears all rooms’ approvals.
+
+In finals each pair ranks up to three teams for 3, 2 and 1 points. A lead resolves ties and records the reason.
 
 After publishing, editing the default start does not change the announced time. Republish before the first demo to change that time. After judging begins, adjust the affected lanes from the live board.
 

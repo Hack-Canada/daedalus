@@ -1,9 +1,10 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   judgingIssues,
   judgingPanels,
+  judgingRoomSelections,
   judgingStaff,
   judgingTimers,
   judgingVisits,
@@ -34,6 +35,7 @@ import {
   type VisitRow,
 } from "../world";
 import { bookGeneral, explain, noSlot, requirePublished, summary } from "./schedule";
+import { requireOpenScoring } from "./scoring";
 import { bookSponsor, requireTrack } from "./sponsor";
 
 const id = z.string().min(1).max(64);
@@ -173,6 +175,12 @@ export const visitCommands = {
         startedBy: ctx.actor.key,
       });
       if (row.kind === "general") {
+        await requireOpenScoring(ctx);
+        // A new contender changes the decision, even if both current picks remain eligible.
+        // visit.start and pick.submit already share the event's schedule lock.
+        await ctx.tx.update(judgingRoomSelections)
+          .set({ approvals: [], revision: sql`${judgingRoomSelections.revision} + 1` })
+          .where(eq(judgingRoomSelections.roomId, loaded.stations.get(row.stationId)!.roomId));
         const judges = await ctx.tx
           .select({ id: judgingStaff.id })
           .from(judgingStaff)

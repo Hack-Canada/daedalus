@@ -20,7 +20,7 @@ import {
 import { loadRules } from "../command";
 import { finalTally, releasesOf } from "../commands/results";
 import { checkMove, checkSwap, explain, planFrom } from "../commands/schedule";
-import { pairPicks, roomPicks } from "../commands/scoring";
+import { roomPicks } from "../commands/picks";
 import { EVENT_TIMES } from "../commands/setup";
 import { JudgingError } from "../errors";
 import { missingScores } from "../missing";
@@ -28,6 +28,7 @@ import { isLead, requireOrganizer } from "../principal";
 import { RULE_KEYS, RULES, visitMs } from "../rules";
 import { auditWorld } from "../scheduler/check";
 import { weightedTotal } from "../scoring";
+import { finalsSchedule } from "../time";
 import { placeName } from "../world";
 import { activeTeams, loadLanes, projectNames, trackNames, type View } from "./shared";
 
@@ -341,7 +342,7 @@ export type SetupView = Awaited<ReturnType<typeof setupView>>;
 export async function resultsView(view: View) {
   const { reader, event, who } = view;
   requireOrganizer(who);
-  const [rules, names, tracks, cards, staff, pairs, rooms, released, decisions, trackRows] =
+  const [rules, names, tracks, cards, staff, rooms, released, decisions, trackRows] =
     await Promise.all([
       loadRules(reader, event.id),
       projectNames(reader, event.id),
@@ -354,7 +355,6 @@ export async function resultsView(view: View) {
         .select({ id: judgingStaff.id, name: judgingStaff.name })
         .from(judgingStaff)
         .where(eq(judgingStaff.eventId, event.id)),
-      pairPicks(reader, event.id),
       roomPicks(reader, event.id),
       releasesOf(reader, event.id),
       reader
@@ -377,8 +377,7 @@ export async function resultsView(view: View) {
     return p ? { projectId: projectId!, number: p.number, name: p.name } : null;
   };
 
-  // Averages stay within a pair's own teams. They inform the fifth seat and
-  // are never adjusted across pairs or used to pick anyone.
+  // Scores inform organizers. Only unanimous room selections advance.
   const scored = new Map<
     string,
     { judge: string; scores: Record<string, number>; total: number }[]
@@ -394,8 +393,8 @@ export async function resultsView(view: View) {
   }
   const owed = new Map<string, number>();
   for (const m of missing) owed.set(m.projectId, (owed.get(m.projectId) ?? 0) + 1);
-  const pairPickIds = new Set(
-    [...pairs.values()].map((p) => p.agreedId).filter(Boolean),
+  const roomPickIds = new Set(
+    rooms.flatMap((r) => r.submitted ? r.selected : []),
   );
   const board = [...scored]
     .map(([projectId, list]) => ({
@@ -403,7 +402,7 @@ export async function resultsView(view: View) {
       average: Math.round((list.reduce((s, c) => s + c.total, 0) / list.length) * 10) / 10,
       cards: list,
       missing: owed.get(projectId) ?? 0,
-      pairPick: pairPickIds.has(projectId),
+      roomPick: roomPickIds.has(projectId),
     }))
     .sort((a, b) => b.average - a.average || a.number - b.number);
 
@@ -415,17 +414,16 @@ export async function resultsView(view: View) {
     rooms: rooms.map((r) => ({
       id: r.id,
       name: r.name,
-      agreed: team(r.agreedId),
-      pairs: r.pairs.map((p) => ({
-        label: p.label,
-        pick: team(p.pickId),
-        // Only whether they are done. The private first picks stay private.
-        waitingOn: p.pickId ? null : p.revealed ? "Discussing" : "Choosing",
-        vote: team(p.voteId),
-      })),
+      approved: r.judges.filter((j) => j.approved).length,
+      total: r.judges.length,
+      pending: r.pending,
+      picks: r.submitted ? r.selected.map((id) => team(id)!) : [],
     })),
     board: board.slice(0, 60),
-    finalists: tally.finalists,
+    finalists: finalsSchedule(tally.finalists, event.finalsStartAt, event.finalsEndAt),
+    finalsRoom: event.finalsRoom,
+    finalsStart: event.finalsStartAt.toISOString(),
+    finalsEnd: event.finalsEndAt.toISOString(),
     released: Object.fromEntries(
       [...released].map(([key, r]) => [
         key,

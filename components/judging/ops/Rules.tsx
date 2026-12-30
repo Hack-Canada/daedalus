@@ -30,8 +30,6 @@ function describe(rule: Rule): string {
       return v.owner ? `${v.owner} decides on no-shows.` : "Nobody is named to decide on no-shows yet.";
     case "demoFixes":
       return v.allowed ? "Teams can log small demo fixes after the cutoff." : "No fixes after the cutoff.";
-    case "fifthFinalist":
-      return `${v.method}.`;
     case "ballots":
       return `Every pair counts the same: ${v.points.join(", ")} points for first, second and third. Ties: ${v.ties}.`;
     case "sponsorResults":
@@ -185,7 +183,6 @@ function RuleForm({ rule, act, busy, onClose }: Pick<SetupProps, "act" | "busy">
       ) : null}
       {rule.key === "lateTeams" ? text("owner", "Who decides on no-shows") : null}
       {rule.key === "demoFixes" ? toggle("allowed", "Teams can log small fixes after the cutoff") : null}
-      {rule.key === "fifthFinalist" ? text("method", "How the fifth finalist is chosen") : null}
       {rule.key === "ballots" ? (
         <>
           <div className="grid grid-cols-3 gap-3">

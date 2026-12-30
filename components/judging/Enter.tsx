@@ -12,12 +12,12 @@ import { Button } from "@/components/ui/button";
 export function Enter({ email, rehearsal }: { email: string | null; rehearsal: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
-      <h1 className="text-5xl text-textPrimary">Hack Canada judging</h1>
-      <p className="mt-3 text-lg">Use the Google account your invite was sent to.</p>
+    <main data-floor className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-12">
+      <h1 className="text-6xl leading-none text-balance text-textPrimary">Hack Canada judging</h1>
+      <p className="mt-5 text-lg">Use the Google account your invite was sent to.</p>
       {email ? <p className="mt-1">You&apos;re signed in as {email}.</p> : null}
       <Button
-        className="mt-8 h-14 text-lg"
+        className="mt-8 h-16 text-xl font-bold"
         loading={busy}
         onClick={async () => {
           setBusy(true);
@@ -39,7 +39,7 @@ export function Enter({ email, rehearsal }: { email: string | null; rehearsal: b
 function Other({ href, label }: { href: string; label: string }) {
   return (
     <li>
-      <a href={href} className="block py-4 text-textPrimary hover:text-primary">
+      <a href={href} className="flex min-h-14 items-center text-textPrimary underline-offset-4 hover:underline">
         {label}
       </a>
     </li>

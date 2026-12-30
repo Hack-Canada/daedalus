@@ -3,16 +3,17 @@ import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   judgingBallots,
   judgingPanels,
+  judgingProjects,
+  judgingSubmissions,
   judgingScorecards,
   judgingStaff,
   judgingVisits,
 } from "@/lib/db/schema";
 
-import { loadRules } from "../command";
+import { roomPicks } from "../commands/picks";
 import { finalistsOf, releasesOf, votingPairs } from "../commands/results";
-import { pairPicks, publicCard, roomPicks } from "../commands/scoring";
+import { publicCard } from "../commands/scoring";
 import { forbidden } from "../errors";
-import { missingScores } from "../missing";
 import {
   isOrganizer,
   requireJudge,
@@ -20,12 +21,13 @@ import {
   type Reader,
   type StaffRow,
 } from "../principal";
-import { weightedTotal } from "../scoring";
-import { loadLanes, noticesFor, projectNames, type View } from "./shared";
+import { finalsSchedule } from "../time";
+import { devpostLink } from "../submission";
+import { loadLanes, noticesFor, type View } from "./shared";
 
 /**
  * Whether a general judge may open a project: it is in their pair's queue, they
- * sat in on it, their room is weighing it, or it is an announced finalist.
+ * sat in on it, or it is an announced finalist.
  */
 export async function judgeMayOpen(
   reader: Reader,
@@ -57,16 +59,23 @@ export async function judgeMayOpen(
     )
     .limit(1);
   if (visit) return true;
-  if (
+  return (
     (await releasesOf(reader, eventId)).has("finalists") &&
     (await finalistsOf(reader, eventId)).some((f) => f.projectId === projectId)
-  )
-    return true;
-  if (!judge.stationId) return false;
-  const room = (await roomPicks(reader, eventId)).find((r) =>
-    r.pairs.some((p) => p.stationId === judge.stationId),
   );
-  return !!room?.pairs.some((p) => p.pickId === projectId);
+}
+
+/** Published project details and display names, for projects already in this view. */
+async function program(reader: Reader, eventId: string, ids: string[]) {
+  if (!ids.length) return {} as Record<string, { name: string; summary: string; devpost: string | null; members: string[] }>;
+  const rows = await reader
+    .select({ id: judgingProjects.id, payload: judgingSubmissions.payload, roster: judgingSubmissions.roster })
+    .from(judgingProjects)
+    .innerJoin(judgingSubmissions, eq(judgingProjects.submissionId, judgingSubmissions.id))
+    .where(and(eq(judgingProjects.eventId, eventId), inArray(judgingProjects.id, ids)));
+  return Object.fromEntries(rows.map(({ id, payload, roster }) => [
+    id, { name: payload.name, summary: payload.summary, devpost: devpostLink(payload), members: roster.map((m) => m.name) },
+  ]));
 }
 
 export async function judgeView(view: View) {
@@ -77,12 +86,29 @@ export async function judgeView(view: View) {
     name: judge.name,
     confirmed: !!judge.nameConfirmedAt,
   };
-  if (!judge.stationId) return { me, station: null };
+  const [lanes, cards] = await Promise.all([
+    loadLanes(view),
+    reader
+      .select()
+      .from(judgingScorecards)
+      .where(
+        and(
+          eq(judgingScorecards.staffId, judge.id),
+          eq(judgingScorecards.rubric, "general"),
+        ),
+      ),
+  ]);
+  const personal = {
+    me,
+    rubric: lanes.rules.scoring.value.rubric,
+    max: lanes.rules.scoring.value.max,
+    cards: cards.map((card) => ({ ...publicCard(card), projectName: lanes.names.get(card.projectId)?.name })),
+  };
   const stationId = judge.stationId;
-
-  const lanes = await loadLanes(view);
+  if (!stationId) return { ...personal, station: null };
   const lane = lanes.lane(stationId);
-  const [people, cards, notices, seats] = await Promise.all([
+  const [confirmed, people, notices, seats] = await Promise.all([
+    finalistsOf(reader, event.id),
     reader
       .select({ id: judgingStaff.id, name: judgingStaff.name, kind: judgingStaff.kind })
       .from(judgingStaff)
@@ -93,15 +119,6 @@ export async function judgeView(view: View) {
           isNull(judgingStaff.revokedAt),
         ),
       ),
-    reader
-      .select()
-      .from(judgingScorecards)
-      .where(
-        and(
-          eq(judgingScorecards.staffId, judge.id),
-          eq(judgingScorecards.rubric, "general"),
-        ),
-      ),
     noticesFor(reader, { stationId }),
     // Demos I sat in on, including any from a pair I have since left.
     reader
@@ -110,21 +127,22 @@ export async function judgeView(view: View) {
       .innerJoin(judgingVisits, eq(judgingVisits.id, judgingPanels.visitId))
       .where(
         and(eq(judgingPanels.staffId, judge.id), isNull(judgingPanels.excusedReason)),
-      ),
+      )
+      .orderBy(judgingVisits.startAt, judgingVisits.id),
   ]);
+  const projects = await program(reader, event.id, [...lane.visits, ...seats].map((v) => v.projectId));
   const submitted = new Set(
     cards.filter((c) => c.status === "submitted").map((c) => c.projectId),
   );
   return {
-    me,
+    ...personal,
     station: { id: stationId, label: lane.label, room: lane.room },
     partners: people.filter((p) => p.kind === "judge" && p.id !== judge.id).map((p) => p.name),
     timekeeper: people.find((p) => p.kind === "timekeeper")?.name ?? null,
     lane,
-    rubric: lanes.rules.scoring.value.rubric,
-    max: lanes.rules.scoring.value.max,
+    projects,
+    closed: confirmed.length > 0,
     scoringRule: lanes.rules.scoring.approved,
-    cards: cards.map(publicCard),
     scorable: seats.map((s) => s.projectId),
     owed: seats
       .filter((s) => !submitted.has(s.projectId))
@@ -136,94 +154,36 @@ export async function judgeView(view: View) {
     notices,
   };
 }
-export type JudgeView = Extract<
-  Awaited<ReturnType<typeof judgeView>>,
-  { station: object }
->;
+export type JudgeData = Awaited<ReturnType<typeof judgeView>>;
+export type JudgeView = Extract<JudgeData, { station: object }>;
 
-/** Picks and finals for one judge. A partner's pick shows once both are in. */
-export async function picksView(view: View) {
-  const { reader, event, who } = view;
+/** Who a judge sits with, for the header. */
+const seatOf = (pairs: Awaited<ReturnType<typeof votingPairs>>, judge: StaffRow) => {
+  const pair = pairs.find((p) => p.stationId === judge.stationId);
+  return pair ? { label: pair.label, partners: pair.judges.filter((name) => name !== judge.name) } : null;
+};
+
+/** All judges in one room see the same projects and approvals. No individual scores. */
+export async function picksView({ reader, event, who }: View) {
   const judge = requireJudge(who);
-  if (!judge.stationId) return { station: null };
-  const stationId = judge.stationId;
-  const [rules, names, pairs, rooms, released, visits, cards] = await Promise.all([
-    loadRules(reader, event.id),
-    projectNames(reader, event.id),
-    pairPicks(reader, event.id),
-    roomPicks(reader, event.id),
-    releasesOf(reader, event.id),
-    reader
-      .select({ projectId: judgingVisits.projectId, status: judgingVisits.status })
-      .from(judgingVisits)
-      .where(
-        and(
-          eq(judgingVisits.stationId, stationId),
-          eq(judgingVisits.kind, "general"),
-          inArray(judgingVisits.status, ["booked", "live", "done"]),
-        ),
-      )
-      .orderBy(judgingVisits.startAt),
-    reader
-      .select()
-      .from(judgingScorecards)
-      .where(
-        and(
-          eq(judgingScorecards.staffId, judge.id),
-          eq(judgingScorecards.rubric, "general"),
-        ),
-      ),
+  const [rooms, confirmed, pairs] = await Promise.all([
+    roomPicks(reader, event.id), finalistsOf(reader, event.id), votingPairs(reader, event.id),
   ]);
-  const { rubric, max } = rules.scoring.value;
-  const named = (projectId: string | null) =>
-    projectId
-      ? { projectId, number: names.get(projectId)?.number ?? 0, name: names.get(projectId)?.name ?? "" }
-      : null;
-  const pair = pairs.get(stationId);
-  const room = rooms.find((r) => r.pairs.some((p) => p.stationId === stationId));
-  const roomStations = new Set(room?.pairs.map((p) => p.stationId));
-  const owed = (await missingScores(reader, event.id)).filter((m) =>
-    roomStations.has(m.stationId),
-  );
-  const myself = pair?.judges.find((j) => j.id === judge.id);
+  const room = rooms.find((r) => r.judges.some((j) => j.staffId === judge.id));
+  if (!room) return { station: null };
+  const projects = await program(reader, event.id, room.options);
   return {
-    station: { id: stationId },
-    waiting: visits.filter((v) => v.status !== "done").length,
-    options: visits
-      .filter((v) => v.status !== "booked")
-      .map((v) => {
-        const card = cards.find((c) => c.projectId === v.projectId);
-        return {
-          ...named(v.projectId)!,
-          total: card ? weightedTotal(rubric, max, card.scores) : null,
-        };
-      })
-      .sort((a, b) => (b.total ?? -1) - (a.total ?? -1) || a.number - b.number),
-    mine: named(myself?.nominated ?? null),
-    myAgreed: myself?.agreed ?? null,
-    partners: (pair?.judges ?? [])
-      .filter((j) => j.id !== judge.id)
-      .map((j) => ({
-        name: j.name,
-        chosen: !!j.nominated,
-        pick: pair!.revealed ? named(j.nominated) : null,
-        agreed: pair!.revealed ? j.agreed : null,
-      })),
-    revealed: pair?.revealed ?? false,
-    pairPick: named(pair?.agreedId ?? null),
-    room: room && {
-      name: room.name,
-      pairs: room.pairs.map((p) => ({
-        label: p.label,
-        mine: p.stationId === stationId,
-        pick: named(p.pickId),
-        vote: named(p.voteId),
-      })),
-      agreed: named(room.agreedId),
-      missing: owed.map((m) => ({ judge: m.judge, ...named(m.projectId)! })),
-    },
-    closed: (await finalistsOf(reader, event.id)).length > 0,
-    released: released.has("finalists"),
+    station: { id: room.id, name: room.name },
+    pair: seatOf(pairs, judge),
+    options: room.options.map((projectId) => ({
+      projectId, name: projects[projectId].name, devpost: projects[projectId].devpost,
+    })),
+    pending: room.pending,
+    judges: room.judges.map((j) => ({ name: j.name, mine: j.staffId === judge.id, approved: j.approved })),
+    revision: room.revision,
+    selected: room.selected,
+    submitted: room.submitted,
+    closed: confirmed.length > 0,
   };
 }
 export type PicksView = Extract<
@@ -234,17 +194,23 @@ export type PicksView = Extract<
 export async function finalsView(view: View) {
   const { reader, event, who } = view;
   const judge = requireJudge(who);
-  const released = await releasesOf(reader, event.id);
+  const [released, pairs] = await Promise.all([releasesOf(reader, event.id), votingPairs(reader, event.id)]);
   const base = {
+    seat: seatOf(pairs, judge),
     startsAt: event.finalsStartAt.toISOString(),
     room: event.finalsRoom,
     closed: released.has("placements"),
   };
   // Confirmed but unreleased finalists are not visible to judges.
-  if (!released.has("finalists")) return { ...base, finalists: null };
-  const [finalists, pairs, ballots] = await Promise.all([
+  if (!released.has("finalists")) {
+    const confirmed = (await finalistsOf(reader, event.id)).length > 0;
+    const needsPicks = !confirmed && (await roomPicks(reader, event.id)).some(
+      (room) => !room.submitted && room.judges.some((j) => j.staffId === judge.id),
+    );
+    return { ...base, finalists: null, needsPicks };
+  }
+  const [finalists, ballots] = await Promise.all([
     finalistsOf(reader, event.id),
-    votingPairs(reader, event.id),
     reader
       .select()
       .from(judgingBallots)
@@ -255,17 +221,19 @@ export async function finalsView(view: View) {
         ),
       ),
   ]);
+  const projects = await program(reader, event.id, finalists.map((f) => f.projectId));
   const pair = pairs.find((p) => p.stationId === judge.stationId);
   const [ballot] = ballots;
   return {
     ...base,
-    finalists: finalists.map(({ seat, projectId, number, name }) => ({
+    finalists: finalsSchedule(finalists.map(({ seat, projectId, number, name }) => ({
+      ...projects[projectId],
       seat,
       projectId,
       number,
       name,
-    })),
-    pair: pair ? { label: pair.label, room: pair.room, judges: pair.judges } : null,
+    })), event.finalsStartAt, event.finalsEndAt),
+    pair: pair ?? null,
     ballot: ballot
       ? {
           ranking: ballot.ranking,

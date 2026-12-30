@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -7,6 +7,7 @@ import {
   judgingProjects,
   judgingReleases,
   judgingRooms,
+  judgingRoomSelections,
   judgingSponsorDecisions,
   judgingSponsors,
   judgingStaff,
@@ -16,13 +17,14 @@ import {
   judgingTracks,
 } from "@/lib/db/schema";
 
-import { command, type Ctx } from "../command";
+import { command, lockJudgeResults, lockResults, type Ctx } from "../command";
 import { JudgingError, missing, stale } from "../errors";
 import { missingScores } from "../missing";
 import { requireJudge, requireLead, type Reader } from "../principal";
 import { requireRule, type RuleState } from "../rules";
-import { ROOM_PICKS, tallyBallots } from "../scoring";
-import { roomPicks } from "./scoring";
+import { tallyBallots } from "../scoring";
+import { devpostLink } from "../submission";
+import { roomPicks } from "./picks";
 
 const id = z.string().min(1).max(64);
 const reason = z.string().trim().min(3, "Add a short reason.").max(500);
@@ -55,7 +57,7 @@ export async function finalistsOf(reader: Reader, eventId: string) {
     .leftJoin(judgingRooms, eq(judgingRooms.id, judgingFinalists.roomId))
     .where(eq(judgingFinalists.eventId, eventId))
     .orderBy(judgingFinalists.seat)
-    .then((rows) => rows.map((r) => ({ ...r, name: r.name.name })));
+    .then((rows) => rows.map((r) => ({ ...r, name: r.name.name, devpost: devpostLink(r.name) })));
 }
 
 /** Pairs that owe a final ballot: active and staffed. */
@@ -145,78 +147,46 @@ async function release(ctx: Ctx, key: string, snapshot: unknown) {
   if (!rows.length) throw new JudgingError("Already released.", 409);
 }
 
-/** Finals decisions happen one at a time. */
-async function lockResults(ctx: Ctx) {
-  await ctx.tx.execute(
-    sql`SELECT pg_advisory_xact_lock(hashtext(${`judging-results:${ctx.event.id}`}))`,
-  );
+async function approvedLineup(ctx: Ctx) {
+  const rooms = await roomPicks(ctx.tx, ctx.event.id);
+  const pending = rooms.find((r) => !r.submitted);
+  if (pending && !pending.judges.length)
+    throw new JudgingError(`${pending.name} needs active judges.`, 409);
+  if (pending?.pending)
+    throw new JudgingError(`${pending.name} has unfinished demos.`, 409);
+  if (pending) throw new JudgingError(`${pending.name} is still choosing finalists.`, 409);
+  const lineup = rooms.flatMap((r) => r.selected.map((projectId) => ({ roomId: r.id, projectId })));
+  if (!lineup.length || new Set(lineup.map((p) => p.projectId)).size !== lineup.length)
+    throw new JudgingError("Each room needs two distinct finalists.");
+  if (ctx.event.finalsEndAt.getTime() - ctx.event.finalsStartAt.getTime() < lineup.length * 60_000)
+    throw new JudgingError("Allow at least one minute per finalist.");
+  return lineup;
 }
 
 export const resultCommands = {
   "finalists.confirm": command({
+    lock: "schedule",
     input: z.object({
-      seats: z
-        .array(z.object({ projectId: id, reason: z.string().trim().max(500) }))
-        .length(5, "Choose exactly five finalists."),
+      projectIds: z.array(id).min(2),
       /** The count on screen when the lead decided to go ahead. */
       missingScores: z.number().int().min(0),
     }),
     allow: requireLead,
     async run(ctx, input) {
-      requireRule(ctx.rules, "fifthFinalist", ctx.rehearsal);
       await lockResults(ctx);
-      if ((await releasesOf(ctx.tx, ctx.event.id)).has("finalists"))
-        throw new JudgingError("Finalists are already released.", 409);
-      const ids = input.seats.map((s) => s.projectId);
-      if (new Set(ids).size !== 5)
-        throw new JudgingError("Each finalist needs its own seat.");
+      if ((await finalistsOf(ctx.tx, ctx.event.id)).length)
+        throw new JudgingError("Reopen the schedule before making changes.", 409);
       const missingNow = await missingScores(ctx.tx, ctx.event.id);
       if (missingNow.length !== input.missingScores)
         throw stale("Missing scores changed. Check the count again.", {
           missingScores: missingNow.length,
         });
-      const rooms = await roomPicks(ctx.tx, ctx.event.id);
-      const open = rooms.find((r) => !r.agreedId);
-      if (open) throw new JudgingError(`${open.name} hasn't agreed on a pick yet.`, 409);
-      const picks = new Set(rooms.map((r) => r.agreedId!));
-      if (picks.size !== ROOM_PICKS)
-        throw new JudgingError(
-          `Finals need a pick from ${ROOM_PICKS} rooms. ${picks.size} have one.`,
-          409,
-        );
-      const skipped = rooms.find((r) => !ids.includes(r.agreedId!));
-      if (skipped)
-        throw new JudgingError(`${skipped.name}'s pick has to be a finalist.`);
-      const values = [];
-      for (const [i, seat] of input.seats.entries()) {
-        const [project] = await ctx.tx
-          .select({ status: judgingProjects.status })
-          .from(judgingProjects)
-          .where(
-            and(
-              eq(judgingProjects.id, seat.projectId),
-              eq(judgingProjects.eventId, ctx.event.id),
-            ),
-          );
-        if (project?.status !== "submitted")
-          throw new JudgingError("A finalist must have a submitted project.");
-        const room = rooms.find((r) => r.agreedId === seat.projectId);
-        if (!room && seat.reason.length < 3)
-          throw new JudgingError("Say why this team takes the fifth seat.");
-        values.push({
-          eventId: ctx.event.id,
-          seat: i + 1,
-          projectId: seat.projectId,
-          roomId: room?.id ?? null,
-          rationale: seat.reason,
-          confirmedBy: ctx.actor.name,
-          confirmedAt: ctx.now,
-        });
-      }
-      await ctx.tx
-        .delete(judgingFinalists)
-        .where(eq(judgingFinalists.eventId, ctx.event.id));
-      await ctx.tx.insert(judgingFinalists).values(values);
+      const lineup = await approvedLineup(ctx);
+      if (lineup.length !== input.projectIds.length || lineup.some((p, i) => p.projectId !== input.projectIds[i]))
+        throw stale("The finalists changed. Review the lineup again.");
+      await ctx.tx.insert(judgingFinalists).values(lineup.map((p, index) => ({
+        ...p, eventId: ctx.event.id, seat: index + 1, confirmedBy: ctx.actor.name, confirmedAt: ctx.now,
+      })));
     },
   }),
 
@@ -227,6 +197,11 @@ export const resultCommands = {
       await lockResults(ctx);
       if ((await releasesOf(ctx.tx, ctx.event.id)).has("finalists"))
         throw new JudgingError("Finalists are already released.", 409);
+      const rooms = await ctx.tx.select({ id: judgingRooms.id }).from(judgingRooms)
+        .where(eq(judgingRooms.eventId, ctx.event.id));
+      if (rooms.length) await ctx.tx.update(judgingRoomSelections)
+        .set({ approvals: [], revision: sql`${judgingRoomSelections.revision} + 1` })
+        .where(inArray(judgingRoomSelections.roomId, rooms.map((r) => r.id)));
       await ctx.tx
         .delete(judgingFinalists)
         .where(eq(judgingFinalists.eventId, ctx.event.id));
@@ -240,8 +215,12 @@ export const resultCommands = {
     async run(ctx) {
       await lockResults(ctx);
       const finalists = await finalistsOf(ctx.tx, ctx.event.id);
-      if (finalists.length !== 5)
-        throw new JudgingError("Confirm five finalists first.", 409);
+      if (!finalists.length) throw new JudgingError("Generate the finals schedule first.", 409);
+      // The confirmed lineup survives staffing changes. Withdrawn projects do not.
+      const eligible = await ctx.tx.select({ id: judgingProjects.id }).from(judgingProjects)
+        .where(and(eq(judgingProjects.status, "submitted"), inArray(judgingProjects.id, finalists.map((f) => f.projectId))));
+      if (eligible.length !== finalists.length)
+        throw stale("A finalist withdrew. Reopen the schedule.");
       await release(
         ctx,
         "finalists",
@@ -258,27 +237,41 @@ export const resultCommands = {
   /** One ranked top three per pair. Either judge can file or change it. */
   "ballot.submit": command({
     input: z.object({
-      ranking: z.array(id).length(3, "Rank your top three."),
+      stationId: id,
+      ranking: z.array(id).min(1).max(3),
       baseRevision: z.number().int().min(0),
     }),
     allow: requireJudge,
     detail: () => ({}),
     async run(ctx, input) {
       const judge = requireJudge(ctx.who);
-      await lockResults(ctx);
+      await lockJudgeResults(ctx);
       const released = await releasesOf(ctx.tx, ctx.event.id);
       if (!released.has("finalists"))
         throw new JudgingError("Finalists aren't out yet.", 409);
       if (released.has("placements"))
         throw new JudgingError("Voting has closed.", 409);
-      const pairs = await votingPairs(ctx.tx, ctx.event.id);
-      const pair = pairs.find((p) => p.stationId === judge.stationId);
-      if (!pair) throw new JudgingError("You aren't assigned to an active pair.", 409);
+      // The assignment may have changed since the page opened or while waiting for the lock.
+      const [pair] = await ctx.tx
+        .select({ stationId: judgingStations.id })
+        .from(judgingStaff)
+        .innerJoin(judgingStations, eq(judgingStations.id, judgingStaff.stationId))
+        .where(and(
+          eq(judgingStaff.id, judge.id),
+          eq(judgingStaff.stationId, input.stationId),
+          eq(judgingStaff.kind, "judge"),
+          isNull(judgingStaff.revokedAt),
+          eq(judgingStations.eventId, ctx.event.id),
+          eq(judgingStations.kind, "pair"),
+          eq(judgingStations.active, true),
+        ));
+      if (!pair) throw stale("Your judging pair changed. Review the ballot again.");
       const finalists = new Set(
         (await finalistsOf(ctx.tx, ctx.event.id)).map((f) => f.projectId),
       );
-      if (new Set(input.ranking).size !== 3 || input.ranking.some((p) => !finalists.has(p)))
-        throw new JudgingError("Rank three different finalists.");
+      const count = Math.min(3, finalists.size);
+      if (input.ranking.length !== count || new Set(input.ranking).size !== count || input.ranking.some((p) => !finalists.has(p)))
+        throw new JudgingError(count === 3 ? "Rank three different finalists." : "Rank each finalist once.");
       const [current] = await ctx.tx
         .select()
         .from(judgingBallots)
@@ -332,7 +325,7 @@ export const resultCommands = {
   }),
 
   "tie.break": command({
-    input: z.object({ order: z.array(id).min(2).max(5), reason }),
+    input: z.object({ order: z.array(id).min(2), reason }),
     allow: requireLead,
     async run(ctx, input) {
       await lockResults(ctx);

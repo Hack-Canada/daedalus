@@ -78,6 +78,10 @@ export function useScorecards(eventId: string, userId: string, server: SavedCard
 
   return {
     ready: !!box,
+    projectIds(rubric: string) {
+      const rows = [...server, ...Object.values(saved), ...(box?.rows.values() ?? [])];
+      return [...new Set(rows.filter((r) => r.rubric === rubric).map((r) => r.projectId))];
+    },
     read(projectId: string, rubric: string) {
       const card = confirmed(projectId, rubric);
       const row = box?.rows.get(rowKey(owner, projectId, rubric));

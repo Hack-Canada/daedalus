@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import "./floor.css";
+
 import { NoReplay } from "@/components/judging/NoReplay";
 
 export const metadata: Metadata = {

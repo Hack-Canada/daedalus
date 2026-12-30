@@ -1,228 +1,294 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ArrowUpRight, Check, ChevronUp, X } from "lucide-react";
+import { toast } from "sonner";
 
-import { useAct, useSnapshot, type Initial } from "@/lib/judging/client/snapshot";
+import {
+  useAct,
+  useSnapshot,
+  type Initial,
+} from "@/lib/judging/client/snapshot";
 import type { Viewer } from "@/lib/judging/page";
 import type { PicksView } from "@/lib/judging/snapshots/judge";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
+import { useChange } from "../bits";
 import { Frame } from "../Frame";
-import { JUDGE_LINKS } from "./Judge";
+import { JUDGE_LINKS, Place } from "./Judge";
+import { ScoreSync } from "./Scorecard";
 
 type Data = PicksView | { station: null };
-type Team = { projectId: string; number: number; name: string };
 
-export function Picks({ viewer, initial }: { viewer: Viewer; initial: Initial<Data> }) {
-  const live = useSnapshot<Data>("/api/judging/view/picks", initial, 3000);
+export function Picks({
+  viewer,
+  initial,
+}: {
+  viewer: Viewer;
+  initial: Initial<Data>;
+}) {
+  const live = useSnapshot<Data>("/api/judging/view/picks", initial, 1500);
   const { data } = live;
   return (
-    <Frame viewer={viewer} live={live} links={JUDGE_LINKS} className="mx-auto w-full max-w-2xl px-4 pt-6 pb-32">
+    <Frame
+      viewer={viewer}
+      live={live}
+      links={JUDGE_LINKS}
+      place={data.station ? <Place room={data.station.name} pair={data.pair} /> : null}
+      className="mx-auto w-full max-w-7xl px-4 pt-6 pb-56 max-[380px]:pb-64 sm:px-8 lg:pb-36 lg:pt-8"
+    >
+      <ScoreSync viewer={viewer} />
       {data.station ? (
-        <Steps data={data} refresh={live.refresh} />
+        <Selection
+          key={data.station.id}
+          data={data}
+          refresh={live.refresh}
+          onSaved={(revision, selected) => {
+            // A poll may have superseded the post-save refresh.
+            live.setData((current) =>
+              current.station && current.station.id === data.station.id && current.revision < revision
+                ? { ...current, selected, revision, judges: current.judges.map((j) => ({ ...j, approved: false })) }
+                : current,
+            );
+          }}
+        />
       ) : (
-        <h1 className="text-4xl text-textPrimary">No room yet</h1>
+        <h1 className="text-textPrimary py-10 text-5xl">No room yet</h1>
       )}
     </Frame>
   );
 }
 
-function Steps({ data, refresh }: { data: PicksView; refresh: () => Promise<void> }) {
+function Selection({
+  data,
+  refresh,
+  onSaved,
+}: {
+  data: PicksView;
+  refresh: () => Promise<void>;
+  onSaved: (revision: number, selected: string[]) => void;
+}) {
   const { act, busy } = useAct(refresh);
-  const [choice, setChoice] = useState<string | null>(null);
-  const { room } = data;
-  const others = data.partners;
+  const { station, judges, revision, submitted, closed } = data;
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const queued = useRef<string[] | null>(null);
+  const selected = draft ?? data.selected;
+  const saved = !draft && judges.some((j) => j.mine && j.approved);
+  const count = draft ? 0 : judges.filter((j) => j.approved).length;
+  const teams = data.options.filter((t) => selected.includes(t.projectId));
+  const request = { roomId: station.id, revision, projectIds: selected };
+  // Changing the picks takes back everyone's approval, so that waits for a yes.
+  // The yes only counts for the picks it was asked about.
+  const [changing, setChanging] = useState<{ projectId: string; revision: number } | null>(null);
+  const asking = changing?.revision === revision;
+  const opener = useRef<Element | null>(null);
+  useChange(revision, (now, before) => {
+    if (changing?.revision === before) toast("Someone else just changed the picks.");
+  });
+  async function toggle(projectId: string, sure = false) {
+    if (locked || over) return;
+    if (!sure && !queued.current && count) {
+      opener.current = document.activeElement;
+      return setChanging({ projectId, revision });
+    }
+    // Show quick taps immediately, but serialize writes against the exact room revision.
+    const current = queued.current ?? selected;
+    if (current.length === 2 && !current.includes(projectId)) return;
+    const next = current.includes(projectId)
+      ? current.filter((id) => id !== projectId)
+      : [...current, projectId];
+    const saving = !!queued.current;
+    queued.current = next;
+    flushSync(() => setDraft(next));
+    // Its remove button just went, so focus stays with the slot it leaves.
+    if (document.activeElement === document.body) document.getElementById("empty-slot")?.focus();
+    if (saving) return;
 
-  if (data.closed)
-    return (
-      <>
-        <h1 className="text-4xl text-textPrimary">Picks are closed</h1>
-        <p className="mt-2 text-lg">
-          {room?.agreed ? `${room.name} chose ${room.agreed.number} ${room.agreed.name}.` : "Finalists are being decided."}
-        </p>
-      </>
-    );
+    let base = revision;
+    try {
+      for (;;) {
+        const projectIds: string[] = queued.current;
+        const sent = await act("pick.select", { roomId: station.id, revision: base, projectIds });
+        if (!sent.ok) break;
+        base = sent.result.revision;
+        onSaved(base, projectIds);
+        if (queued.current === projectIds) break;
+      }
+    } finally {
+      queued.current = null;
+      setDraft(null);
+    }
+  }
 
-  // Step 3: the room agrees on one of its pair picks.
-  if (data.pairPick && room) {
-    const vote = room.pairs.find((p) => p.mine)?.vote?.projectId ?? null;
-    const waiting = room.pairs.filter((p) => !p.pick);
-    const options = [...new Map(room.pairs.flatMap((p) => (p.pick ? [[p.pick.projectId, p.pick]] : []) as [string, Team][])).values()];
-    return (
-      <>
-        <h1 className="text-4xl text-textPrimary">{room.agreed ? `${room.name}'s pick` : `Pick one team for ${room.name}`}</h1>
-        {room.agreed ? (
-          <p className="mt-2 text-xl text-textPrimary">
-            {room.agreed.number} {room.agreed.name}
-          </p>
-        ) : waiting.length ? (
-          <p className="mt-2">Waiting for {waiting.map((p) => p.label).join(" and ")} to agree on their pick.</p>
-        ) : null}
-        <Choices
-          options={options}
-          value={choice ?? vote}
-          onChange={setChoice}
-          note={(t) =>
-            room.pairs
-              .map((p) => [p.pick?.projectId === t.projectId && `${p.label}'s pick`, p.vote?.projectId === t.projectId && `${p.label} chose this`])
-              .flat()
-              .filter(Boolean)
-              .join(", ")
-          }
-        />
-        {room.missing.length ? (
-          <section className="mt-8">
-            <h2 className="text-lg font-medium text-error">Missing scores</h2>
-            <ul className="mt-2 divide-y divide-border border-y border-border">
-              {room.missing.map((m) => (
-                <li key={`${m.judge}${m.projectId}`} className="flex justify-between gap-4 py-2">
-                  <span className="truncate">
-                    {m.number} {m.name}
+  const over = submitted || closed;
+  // Anyone watching sees the last circle land before the page moves on.
+  const [watching] = useState(!over);
+  const landing = submitted && watching;
+  useEffect(() => {
+    if (!over) return;
+    const go = setTimeout(() => window.location.replace("/judging/judge/finals"), landing ? 1800 : 0);
+    return () => clearTimeout(go);
+  }, [over, landing]);
+
+  if (over && !landing) return <p role="status">Opening finals…</p>;
+  const locked = busy === "pick.submit";
+  const slot = "bg-primary text-onPrimary flex h-14 min-w-0 items-center gap-2 rounded-lg px-3 text-left font-bold sm:text-lg";
+  return (
+    <>
+      <h1 id="picks-title" tabIndex={-1} className="text-textPrimary mb-5 text-4xl text-balance outline-none">Select your two finalists</h1>
+      {!data.options.length && <p className="text-lg">Projects appear here as teams present.</p>}
+      <fieldset
+        aria-busy={!!busy}
+        className="grid gap-x-8 sm:grid-cols-2 xl:grid-cols-3 [&_a]:scroll-mb-56 [&_input]:scroll-mb-56"
+      >
+        <legend className="sr-only">Room picks</legend>
+        {data.options.map(({ projectId, name, devpost }) => {
+          const picked = selected.includes(projectId);
+          const full = !picked && selected.length === 2;
+          return (
+            <div
+              key={projectId}
+              className={cn(
+                "border-border flex items-center border-b",
+                picked ? "bg-primary text-onPrimary" : full ? "text-textMuted" : "text-textPrimary hover:bg-wash",
+              )}
+            >
+              <label className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 py-2 text-lg leading-snug has-disabled:cursor-default has-focus-visible:outline-3 has-focus-visible:-outline-offset-3">
+                <input
+                  id={`pick-${projectId}`}
+                  type="checkbox"
+                  className="sr-only"
+                  checked={picked}
+                  disabled={locked || full || over}
+                  onChange={() => toggle(projectId)}
+                />
+                <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-md", !picked && "border-line border-2", full && "opacity-40")}>
+                  {picked && <Check className="size-6" strokeWidth={3} />}
+                </span>
+                <span className={cn("min-w-0 flex-1 break-words", picked && "font-bold")}>{name}</span>
+              </label>
+              {devpost && (
+                <a
+                  href={devpost}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Devpost for ${name} (new tab)`}
+                  title="Devpost"
+                  className="grid size-12 shrink-0 place-items-center"
+                >
+                  <ArrowUpRight className="size-5" aria-hidden />
+                </a>
+              )}
+            </div>
+          );
+        })}
+      </fieldset>
+      <Dialog open={asking} onOpenChange={(open) => !open && setChanging(null)}>
+        <DialogContent onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById("keep-picks")?.focus();
+          }}
+          onCloseAutoFocus={() => {
+            // Its own control may be gone or full by now.
+            const from = opener.current;
+            const back = from?.isConnected && from.matches("input:enabled, button:enabled") ? from as HTMLElement : document.getElementById("empty-slot") ?? document.getElementById("picks-title");
+            back?.focus();
+          }}
+          className="max-sm:top-auto max-sm:bottom-4 max-sm:translate-y-0">
+          <DialogTitle className="text-textPrimary pr-8 text-2xl">Change the room’s picks?</DialogTitle>
+          <DialogDescription className="text-textSecondary text-base">Everyone will need to submit again.</DialogDescription>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row-reverse sm:*:flex-1">
+            <Button variant="outline" className="border-line h-14 text-lg" onClick={() => { setChanging(null); void toggle(changing!.projectId, true); }}>Change picks</Button>
+            <Button id="keep-picks" className="h-14 text-lg font-bold" onClick={() => setChanging(null)}>Keep picks</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Bottom className="lg:flex-row lg:items-center lg:gap-8">
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-2">
+          {[0, 1].map((i) => {
+            const team = teams[i];
+            return team && over ? (
+              <p key={team.projectId} className={slot}><span className="line-clamp-2 min-w-0 leading-tight break-words">{team.name}</span></p>
+            ) : team ? (
+              <button
+                type="button"
+                key={team.projectId}
+                disabled={locked}
+                aria-label={`Remove ${team.name} from picks`}
+                onClick={() => toggle(team.projectId)}
+                className={slot}
+              >
+                <span className="line-clamp-2 min-w-0 flex-1 leading-tight break-words">{team.name}</span>
+                <X className="size-5 shrink-0" aria-hidden />
+              </button>
+            ) : (
+              <p key={i} id={i === teams.length ? "empty-slot" : undefined} tabIndex={-1} className="border-line text-textMuted focus-visible:outline-primary flex focus-visible:outline-3 focus-visible:outline-offset-2 h-14 items-center rounded-lg border-2 border-dashed px-3 sm:text-lg">
+                {i ? "Second pick" : "First pick"}
+              </p>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-x-4 gap-y-2 max-[380px]:flex-wrap">
+          <details className="group relative min-w-0 flex-1 max-[380px]:basis-full">
+            <summary className="flex min-h-14 cursor-pointer list-none flex-col justify-center [&::-webkit-details-marker]:hidden">
+              <span className="flex flex-wrap gap-1 sm:gap-1.5" aria-hidden>
+                {judges.map((judge, i) => (
+                  <Approval key={i} on={!draft && judge.approved} mine={judge.mine} />
+                ))}
+              </span>
+              <span className="text-textPrimary mt-1 flex items-center gap-1 text-sm whitespace-nowrap underline decoration-dotted underline-offset-4" role="status">
+                {data.pending ? "Opens after the last demo" : landing ? `All ${judges.length} submitted` : `${count} of ${judges.length} submitted`}
+                <ChevronUp aria-hidden className="size-4 transition-transform group-open:rotate-180" />
+              </span>
+              <span className="sr-only">Show judges</span>
+            </summary>
+            <ul className="border-line bg-surface text-textPrimary absolute bottom-full z-10 mb-3 max-h-[40dvh] w-72 max-w-[80vw] overflow-auto rounded-lg border p-4">
+              {judges.map((j, index) => (
+                <li key={index} className="flex justify-between gap-3 py-1">
+                  <span className="min-w-0 break-words">
+                    {j.name}
+                    {j.mine && " (you)"}
                   </span>
-                  <span className="shrink-0">{m.judge}</span>
+                  <span className={cn(!draft && j.approved && "font-bold")}>{!draft && j.approved ? "Submitted" : "Waiting"}</span>
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
-        <Bottom>
+          </details>
           <Button
-            className="h-14 flex-1 text-lg"
-            disabled={waiting.length > 0 || !(choice ?? vote) || (choice ?? vote) === vote}
-            loading={busy === "pick.room"}
-            onClick={async () => {
-              const sent = await act("pick.room", { projectId: choice });
-              if (sent.ok) setChoice(null);
-            }}
+            className="h-14 min-w-32 text-lg font-bold max-[380px]:h-12 max-[380px]:flex-1 sm:min-w-40"
+            aria-live="polite"
+            disabled={data.pending || selected.length !== 2 || saved || over || !!busy || !!draft}
+            loading={busy === "pick.submit"}
+            onClick={() => act("pick.submit", request)}
           >
-            {vote && (choice ?? vote) === vote ? "Your pair's choice is in" : "Choose for our pair"}
+            {landing ? "Opening finals…" : busy === "pick.select" ? "Saving…" : saved ? "Submitted" : "Submit"}
           </Button>
-        </Bottom>
-      </>
-    );
-  }
-
-  // Step 2: both picks are in and they differ.
-  if (data.revealed && data.mine) {
-    const options = [data.mine, ...others.flatMap((o) => (o.pick ? [o.pick] : []))].filter(
-      (t, i, all) => all.findIndex((x) => x.projectId === t.projectId) === i,
-    );
-    return (
-      <>
-        <h1 className="text-4xl text-textPrimary">You picked different teams</h1>
-        <p className="mt-2">Talk it over, then both choose the same one. Your scores stay as they are.</p>
-        <Choices
-          options={options}
-          value={choice ?? data.myAgreed}
-          onChange={setChoice}
-          note={(t) =>
-            [
-              t.projectId === data.mine!.projectId && "Your pick",
-              ...others.map((o) => o.pick?.projectId === t.projectId && `${o.name}'s pick`),
-              ...others.map((o) => o.agreed === t.projectId && `${o.name} agrees on this`),
-            ]
-              .filter(Boolean)
-              .join(", ")
-          }
-        />
-        <Bottom>
-          <Button
-            className="h-14 flex-1 text-lg"
-            disabled={!(choice ?? data.myAgreed) || (choice ?? data.myAgreed) === data.myAgreed}
-            loading={busy === "pick.agree"}
-            onClick={() => act("pick.agree", { projectId: choice })}
-          >
-            {data.myAgreed && (choice ?? data.myAgreed) === data.myAgreed ? "Waiting for your partner" : "Agree on this team"}
-          </Button>
-        </Bottom>
-      </>
-    );
-  }
-
-  // Step 1: a private pick.
-  const mine = data.mine?.projectId ?? null;
-  const picked = choice ?? mine;
-  return (
-    <>
-      <h1 className="text-4xl text-textPrimary">Your pick</h1>
-      <p className="mt-2">
-        {mine
-          ? `Waiting for ${others.filter((o) => !o.chosen).map((o) => o.name).join(" and ") || "your partner"}. You can still change it.`
-          : others.length
-            ? `${others.map((o) => o.name).join(" and ")} can't see it until you've both chosen.`
-            : null}
-        {data.waiting ? ` ${data.waiting} ${data.waiting === 1 ? "demo is" : "demos are"} still to come.` : null}
-      </p>
-      {data.options.length ? (
-        <Choices options={data.options} value={picked} onChange={setChoice} total />
-      ) : (
-        <p className="mt-6 text-textMuted">Teams show up here as you judge them.</p>
-      )}
-      <Bottom>
-        <Button
-          className="h-14 flex-1 text-lg"
-          disabled={!picked || picked === mine}
-          loading={busy === "pick.nominate"}
-          onClick={async () => {
-            const sent = await act("pick.nominate", { projectId: picked });
-            if (sent.ok) setChoice(null);
-          }}
-        >
-          {mine && picked === mine ? "Pick saved" : mine ? "Change pick" : "Save pick"}
-        </Button>
+        </div>
       </Bottom>
     </>
   );
 }
 
-export function Bottom({ children }: { children: React.ReactNode }) {
+/** One circle a judge. The list goes through when every circle is full. */
+function Approval({ on, mine }: { on: boolean; mine: boolean }) {
   return (
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="mx-auto flex max-w-2xl gap-2">{children}</div>
-    </div>
+    <span className={cn("border-line grid size-7 place-items-center rounded-full border-2 sm:size-8", mine && "border-primary border-[3px]")}>
+      {on && (
+        <span className="approve-in bg-primary text-onPrimary -m-1 grid size-7 place-items-center rounded-full sm:size-8">
+          <Check className="size-5" strokeWidth={3} />
+        </span>
+      )}
+    </span>
   );
 }
 
-function Choices({
-  options,
-  value,
-  onChange,
-  note,
-  total,
-}: {
-  options: (Team & { total?: number | null })[];
-  value: string | null;
-  onChange: (projectId: string) => void;
-  note?: (team: Team) => string;
-  total?: boolean;
-}) {
+export function Bottom({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="mt-6 divide-y divide-border border-y border-border">
-      <legend className="sr-only">Teams</legend>
-      {options.map((team) => (
-        <label
-          key={team.projectId}
-          className={cn("flex min-h-14 cursor-pointer items-center gap-3 px-3 py-2 hover:bg-wash", value === team.projectId && "bg-brandSoft")}
-        >
-          <input
-            type="radio"
-            name="pick"
-            className="size-5 accent-primary"
-            checked={value === team.projectId}
-            onChange={() => onChange(team.projectId)}
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block text-textPrimary">
-              {team.number} {team.name}
-            </span>
-            {note?.(team) ? <span className="block text-sm text-textMuted">{note(team)}</span> : null}
-          </span>
-          {total ? (
-            <span className="font-display text-2xl text-textPrimary tabular-nums">{team.total ?? "No score"}</span>
-          ) : null}
-        </label>
-      ))}
-    </fieldset>
+    <div className="border-border bg-surface fixed inset-x-0 bottom-0 z-20 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-8 md:py-5">
+      <div className={cn("mx-auto flex max-w-[76rem] flex-col gap-3", className)}>{children}</div>
+    </div>
   );
 }

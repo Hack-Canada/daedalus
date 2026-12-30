@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
+import { flushSync } from "react-dom";
+
 import { useNow } from "@/lib/judging/client/snapshot";
 import { PHASE_NAMES, readClock, type Clock } from "@/lib/judging/client/timer";
 import { formatCountdown } from "@/lib/judging/time";
@@ -23,6 +25,12 @@ export function Countdown({ to, className }: { to: string; className?: string })
       {formatCountdown(Date.parse(to) - now)}
     </span>
   );
+}
+
+/** Focus follows what changed: the team that moved, or the title of what opened. */
+export function focusAfter(id: string, change: () => void) {
+  flushSync(change);
+  document.getElementById(id)?.focus({ preventScroll: true });
 }
 
 export function useClock(clock: Clock, startAt: string) {
@@ -182,6 +190,8 @@ type NoteProps = {
   label?: string;
   action: string;
   danger?: boolean;
+  /** Where focus goes afterwards. */
+  returnTo?: string;
   /** Resolves true once it went through, which closes the dialog. */
   onSubmit: (note: string) => Promise<boolean>;
   children?: React.ReactNode;
@@ -195,7 +205,8 @@ export function NoteDialog({
 }: NoteProps & { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent {...(props.description ? {} : { "aria-describedby": undefined })}>
+      <DialogContent onCloseAutoFocus={() => props.returnTo && document.getElementById(props.returnTo)?.focus()}
+        {...(props.description ? {} : { "aria-describedby": undefined })}>
         <DialogTitle className="pr-8 text-xl text-textPrimary">{props.title}</DialogTitle>
         {props.description ? (
           <DialogDescription className="text-textSecondary">{props.description}</DialogDescription>

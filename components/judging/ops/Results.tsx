@@ -5,13 +5,11 @@ import { useState } from "react";
 import { useAct, useSnapshot, type Initial } from "@/lib/judging/client/snapshot";
 import type { Viewer } from "@/lib/judging/page";
 import type { ResultsView } from "@/lib/judging/snapshots/ops";
-import { ROOM_PICKS } from "@/lib/judging/scoring";
 import { formatTime } from "@/lib/judging/time";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { NoteDialog, selectClass } from "../bits";
+import { NoteDialog } from "../bits";
 import { Frame } from "../Frame";
 import { IconButton } from "../judge/Finals";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -44,38 +42,20 @@ export function Results({ viewer, initial }: { viewer: Viewer; initial: Initial<
 }
 
 function Finalists({ data, act, busy }: Props) {
-  const confirmed = data.finalists.length === 5;
-  const picks = data.rooms.map((r) => r.agreed);
-  const [fifth, setFifth] = useState({ projectId: "", reason: "" });
+  const confirmed = data.finalists.length > 0;
   const [reopening, setReopening] = useState(false);
-  const pickIds = new Set(picks.map((p) => p?.projectId));
-  // For the fifth seat: every leading team, plus any pair pick that isn't among
-  // them. Room picks already have a seat.
-  const options = [...new Map([...data.board, ...data.rooms.flatMap((r) => [r.agreed, ...r.pairs.map((p) => p.pick)])].flatMap((t) => (t ? [[t.projectId, t as Team]] : []) as [string, Team][])).values()].filter((t) => !pickIds.has(t.projectId));
-  const pending = data.rooms.filter((r) => !r.agreed);
-  // A room can still settle on the team that was chosen for the fifth seat.
-  const fifthId = pickIds.has(fifth.projectId) ? "" : fifth.projectId;
-  const ready = !pending.length && data.rooms.length === ROOM_PICKS && !!fifthId && fifth.reason.trim().length >= 3;
+  const ready = data.rooms.length > 0 && data.rooms.every((room) => room.picks.length === 2);
+  const projectIds = data.rooms.flatMap((room) => room.picks.map((p) => p.projectId));
 
   return (
     <>
-      <h1 className="text-4xl text-textPrimary">{confirmed ? "Five finalists confirmed" : "Choose five finalists"}</h1>
-
-      <ul className="mt-5 grid gap-x-10 border-t border-border md:grid-cols-2">
+      <h1 className="text-4xl text-textPrimary">Finalists</h1>
+      <p>{data.finalsRoom} · {formatTime(data.finalsStart)} – {formatTime(data.finalsEnd)}</p>
+      <ul className="mt-5 divide-y divide-border border-y border-border">
         {data.rooms.map((room) => (
-          <li key={room.id} className="border-b border-border py-3">
-            <p className="flex items-baseline justify-between gap-4">
-              <span className="font-display text-3xl text-textPrimary">{room.name}</span>
-              <span className={cn("text-right font-medium", room.agreed ? "text-textPrimary" : "text-goldInk")}>{label(room.agreed) || "No pick yet"}</span>
-            </p>
-            <ul className="mt-1 text-sm">
-              {room.pairs.map((p) => (
-                <li key={p.label} className="flex justify-between gap-4 py-0.5">
-                  <span>{p.label}</span>
-                  <span className="truncate text-right">{p.waitingOn ?? label(p.pick)}</span>
-                </li>
-              ))}
-            </ul>
+          <li key={room.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+            <span className="font-medium text-textPrimary">{room.name}</span>
+            <span>{room.picks.length ? room.picks.map(label).join(" · ") : !room.total ? "Needs active judges" : room.pending ? "Demos in progress" : `${room.approved} of ${room.total} submitted`}</span>
           </li>
         ))}
       </ul>
@@ -85,8 +65,10 @@ function Finalists({ data, act, busy }: Props) {
           <ol className="mt-6 divide-y divide-border border-y border-border">
             {data.finalists.map((f) => (
               <li key={f.seat} className="flex flex-wrap justify-between gap-x-4 py-3">
-                <span className="text-lg text-textPrimary">{label(f)}</span>
-                <span>{f.room ? `${f.room}'s pick` : f.rationale}</span>
+                <span className="text-lg text-textPrimary">{formatTime(f.startAt)} · {label(f)}</span>
+                <span>{f.room} · {f.devpost ? (
+                  <a className="underline underline-offset-4" href={f.devpost} target="_blank" rel="noopener noreferrer">Devpost ↗</a>
+                ) : "Missing Devpost link"}</span>
               </li>
             ))}
           </ol>
@@ -110,60 +92,17 @@ function Finalists({ data, act, busy }: Props) {
           )}
         </>
       ) : data.lead ? (
-        <>
-          <ol className="mt-6 divide-y divide-border border-y border-border">
-            {data.rooms.map((room, i) => (
-              <li key={room.id} className="flex min-h-17 items-center gap-3 py-3">
-                <span className="w-6 font-display text-2xl text-textPrimary">{i + 1}</span>
-                <span className={cn("min-w-0 flex-1 text-lg", room.agreed ? "text-textPrimary" : "text-goldInk")}>{label(room.agreed) || "No pick yet"}</span>
-                <span className="shrink-0">{room.name}&apos;s pick</span>
-              </li>
-            ))}
-            <li className="flex flex-wrap items-center gap-3 py-3">
-              <span className="w-6 font-display text-2xl text-textPrimary">{data.rooms.length + 1}</span>
-              <select
-                aria-label="Fifth finalist"
-                className={cn(selectClass, "min-w-56 flex-1")}
-                value={fifthId}
-                onChange={(e) => setFifth({ ...fifth, projectId: e.target.value })}
-              >
-                <option value="">Choose the fifth team</option>
-                {options.map((t) => {
-                  const row = data.board.find((b) => b.projectId === t.projectId);
-                  return (
-                    <option key={t.projectId} value={t.projectId}>
-                      {label(t)}
-                      {row ? `, ${row.average}` : ""}
-                      {row?.pairPick ? " (pair pick)" : ""}
-                    </option>
-                  );
-                })}
-              </select>
-              <Input
-                aria-label="Why the fifth finalist"
-                placeholder="Why this team?"
-                className="h-11 min-w-56 flex-1"
-                value={fifth.reason}
-                onChange={(e) => setFifth({ ...fifth, reason: e.target.value })}
-              />
-            </li>
-          </ol>
-          {data.rules.fifthFinalist ? null : <p className="mt-3 text-goldInk">The rule for the fifth finalist isn&apos;t approved yet.</p>}
-          <Button
-            className="mt-5 h-14 px-8 text-lg"
-            disabled={!ready}
-            loading={busy === "finalists.confirm"}
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Button className="h-14 px-8 text-lg" disabled={!ready} loading={busy === "finalists.confirm"}
             onClick={() => {
               if (data.missing.length && !window.confirm(`Go ahead with ${data.missing.length} scores missing?`)) return;
-              const seats = [...data.rooms.map((r) => ({ projectId: r.agreed!.projectId, reason: "" })), { projectId: fifthId, reason: fifth.reason }];
-              void act("finalists.confirm", { seats, missingScores: data.missing.length }, { done: "Finalists confirmed" });
-            }}
-          >
-            Confirm five finalists
+              void act("finalists.confirm", { projectIds, missingScores: data.missing.length }, { done: "Schedule generated" });
+            }}>
+            Generate finals schedule
           </Button>
-          {pending.length ? <p className="mt-2">Waiting for {pending.map((r) => r.name).join(", ")}.</p> : null}
-          {data.rooms.length === ROOM_PICKS ? null : <p className="mt-2 text-goldInk">Finals need a pick from {ROOM_PICKS} rooms. {data.rooms.length} have a judging pair now.</p>}
-        </>
+          {data.rooms.some((room) => room.picks.length > 0) &&
+            <Button variant="outline" className="h-14" onClick={() => setReopening(true)}>Reopen picks</Button>}
+        </div>
       ) : (
         <p className="mt-4">A judging lead confirms the finalists.</p>
       )}
@@ -171,7 +110,7 @@ function Finalists({ data, act, busy }: Props) {
         open={reopening}
         onClose={() => setReopening(false)}
         title="Change the finalists"
-        description="This opens scores and picks again."
+        description="This reopens scoring and clears all room approvals. Every judge must submit again."
         action="Reopen"
         onSubmit={async (reason) => (await act("finalists.reopen", { reason })).ok}
       />
@@ -244,7 +183,7 @@ function Ballots({ data, act, busy }: Props) {
           disabled={missing.length > 0 || data.ties.length > 0}
           loading={busy === "placements.release"}
           onClick={() => {
-            if (window.confirm("Release all five placements? This can't be undone.")) void act("placements.release", {}, { done: "Placements released" });
+            if (window.confirm("Release all placements? This can't be undone.")) void act("placements.release", {}, { done: "Placements released" });
           }}
         >
           Release placements
@@ -403,7 +342,7 @@ function SponsorResults({ data, act, busy }: Props) {
   );
 }
 
-/** For the fifth seat. Judges differ, so these are never compared for anyone. */
+/** Individual scores for organizer review. */
 function Board({ data }: { data: ResultsView }) {
   const [open, setOpen] = useState<string | null>(null);
   if (!data.board.length) return null;
@@ -416,7 +355,7 @@ function Board({ data }: { data: ResultsView }) {
             <button type="button" aria-expanded={open === row.projectId} className="flex min-h-12 w-full items-center gap-3 py-2 text-left hover:bg-wash" onClick={() => setOpen(open === row.projectId ? null : row.projectId)}>
               <span className="min-w-0 flex-1 truncate text-textPrimary">{label(row)}</span>
               {row.missing ? <span className="text-sm font-medium text-error">{row.missing} missing</span> : null}
-              {row.pairPick ? <span className="text-sm">Pair pick</span> : null}
+              {row.roomPick ? <span className="text-sm">Room pick</span> : null}
               <span className="w-14 text-right font-display text-2xl text-textPrimary tabular-nums">{row.average}</span>
             </button>
             {open === row.projectId ? (

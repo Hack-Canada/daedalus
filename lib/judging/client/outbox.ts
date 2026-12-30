@@ -158,7 +158,8 @@ export class Outbox {
       projectId,
       rubric,
       base: row?.base ?? serverRevision,
-      sending: row?.sending ?? null,
+      // A definitive refusal can be replaced. A lost reply still needs the original id.
+      sending: row?.refused ? null : row?.sending ?? null,
       next: { ...edit, submit },
       conflict: row?.conflict ?? null,
       refused: null,

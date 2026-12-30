@@ -35,6 +35,7 @@ const patch = z
     summary: text(LIMITS.summary),
     writeUp: text(LIMITS.writeUp),
     demoUrl: text(LIMITS.url),
+    devpostUrl: text(LIMITS.url),
     repoUrl: text(LIMITS.url),
     videoUrl: text(LIMITS.url),
     aiDisclosure: text(LIMITS.aiDisclosure),

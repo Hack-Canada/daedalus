@@ -1,16 +1,12 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import {
   judgingEntries,
   judgingFinalists,
-  judgingNominations,
   judgingPanels,
-  judgingRoomVotes,
-  judgingRooms,
   judgingScorecards,
   judgingStaff,
-  judgingStations,
   judgingTracks,
   judgingVisits,
 } from "@/lib/db/schema";
@@ -22,7 +18,6 @@ import {
   requireOrganizer,
   reviewerRow,
   type Principal,
-  type Reader,
 } from "../principal";
 import { requireRule } from "../rules";
 import { missingRows, scoreProblems } from "../scoring";
@@ -66,7 +61,7 @@ async function rubricFor(ctx: Ctx, rubric: string) {
 }
 
 /** The judge must have been in the room. A track reviewer needs the entry. */
-async function requireSeat(ctx: Ctx, staffId: string, card: Card) {
+async function requireSeat(ctx: Ctx, staffId: string, card: Card, draft: boolean) {
   if (card.rubric === "general") {
     const [seat] = await ctx.tx
       .select({ visitId: judgingPanels.visitId })
@@ -79,6 +74,18 @@ async function requireSeat(ctx: Ctx, staffId: string, card: Card) {
         ),
       )
       .limit(1);
+    // Judges can prepare the next card without starting the room's clock.
+    // Only the recorded panel can actually submit a score.
+    if (!seat && draft) {
+      const judge = requireJudge(ctx.who);
+      if (judge.stationId) {
+        const [booking] = await ctx.tx.select({ id: judgingVisits.id }).from(judgingVisits)
+          .where(and(eq(judgingVisits.eventId, ctx.event.id), eq(judgingVisits.kind, "general"),
+            eq(judgingVisits.stationId, judge.stationId), eq(judgingVisits.projectId, card.projectId),
+            eq(judgingVisits.status, "booked"))).limit(1);
+        if (booking) return;
+      }
+    }
     if (!seat) throw forbidden("You can score a team once its demo starts.");
     return;
   }
@@ -94,7 +101,7 @@ async function requireSeat(ctx: Ctx, staffId: string, card: Card) {
   if (!entry) throw forbidden("That team didn't enter this track.");
 }
 
-async function requireOpenScoring(ctx: Ctx) {
+export async function requireOpenScoring(ctx: Ctx) {
   const [final] = await ctx.tx
     .select({ seat: judgingFinalists.seat })
     .from(judgingFinalists)
@@ -111,7 +118,7 @@ async function writeCard(
   options: { baseRevision: number | null; submit: boolean; paperSheet?: string },
 ) {
   if (card.rubric === "general") await requireOpenScoring(ctx);
-  await requireSeat(ctx, staffId, card);
+  await requireSeat(ctx, staffId, card, !options.submit);
   const { rows, max } = await rubricFor(ctx, card.rubric);
   if (scoreProblems(rows, max, card.scores).length)
     throw new JudgingError(`Scores are whole numbers from 0 to ${max}.`);
@@ -141,6 +148,7 @@ async function writeCard(
     });
   // Editing a submitted card keeps it submitted, so it can't go missing again.
   const submitted = options.submit || current?.status === "submitted";
+  if (submitted && !options.submit) await requireSeat(ctx, staffId, card, false);
   if (submitted && blank.length)
     throw new JudgingError("Keep every row scored on a submitted card.", 422);
   const values = {
@@ -184,145 +192,6 @@ export function publicCard(row: typeof judgingScorecards.$inferSelect) {
     status: row.status,
     revision: row.revision,
   };
-}
-
-/** Projects this pair has judged, which are the ones it may pick. */
-async function judgedAt(reader: Reader, stationId: string) {
-  const rows = await reader
-    .select({ projectId: judgingVisits.projectId })
-    .from(judgingVisits)
-    .where(
-      and(
-        eq(judgingVisits.stationId, stationId),
-        eq(judgingVisits.kind, "general"),
-        inArray(judgingVisits.status, ["live", "done"]),
-      ),
-    );
-  return new Set(rows.map((r) => r.projectId));
-}
-
-export async function pairPicks(reader: Reader, eventId: string) {
-  const judges = await reader
-    .select({
-      id: judgingStaff.id,
-      name: judgingStaff.name,
-      stationId: judgingStaff.stationId,
-    })
-    .from(judgingStaff)
-    .where(
-      and(
-        eq(judgingStaff.eventId, eventId),
-        eq(judgingStaff.kind, "judge"),
-        isNull(judgingStaff.revokedAt),
-      ),
-    );
-  const nominations = await reader
-    .select()
-    .from(judgingNominations)
-    .where(eq(judgingNominations.eventId, eventId));
-  const picks = new Map<
-    string,
-    {
-      judges: { id: string; name: string; nominated: string | null; agreed: string | null }[];
-      /** Everyone at the pair has nominated, so the picks can be shown. */
-      revealed: boolean;
-      agreedId: string | null;
-    }
-  >();
-  for (const judge of judges) {
-    if (!judge.stationId) continue;
-    const mine = nominations.find(
-      (n) => n.staffId === judge.id && n.stationId === judge.stationId,
-    );
-    const pair = picks.get(judge.stationId) ?? {
-      judges: [],
-      revealed: false,
-      agreedId: null,
-    };
-    pair.judges.push({
-      id: judge.id,
-      name: judge.name,
-      nominated: mine?.projectId ?? null,
-      agreed: mine?.agreedId ?? null,
-    });
-    picks.set(judge.stationId, pair);
-  }
-  for (const pair of picks.values()) {
-    pair.revealed = pair.judges.every((j) => j.nominated);
-    const agreed = new Set(pair.judges.map((j) => j.agreed));
-    pair.agreedId =
-      pair.revealed && agreed.size === 1 ? pair.judges[0].agreed : null;
-  }
-  return picks;
-}
-
-/** Room picks, derived: agreed once every active pair names the same team. */
-export async function roomPicks(reader: Reader, eventId: string) {
-  const stations = await reader
-    .select({
-      id: judgingStations.id,
-      label: judgingStations.label,
-      active: judgingStations.active,
-      roomId: judgingStations.roomId,
-      room: judgingRooms.name,
-      order: judgingRooms.sortOrder,
-      sort: judgingStations.sortOrder,
-    })
-    .from(judgingStations)
-    .innerJoin(judgingRooms, eq(judgingRooms.id, judgingStations.roomId))
-    .where(
-      and(eq(judgingStations.eventId, eventId), eq(judgingStations.kind, "pair")),
-    )
-    .orderBy(judgingRooms.sortOrder, judgingStations.sortOrder);
-  const picks = await pairPicks(reader, eventId);
-  const votes = await reader
-    .select()
-    .from(judgingRoomVotes)
-    .where(eq(judgingRoomVotes.eventId, eventId));
-  const rooms = new Map<
-    string,
-    {
-      id: string;
-      name: string;
-      pairs: {
-        stationId: string;
-        label: string;
-        pickId: string | null;
-        revealed: boolean;
-        voteId: string | null;
-      }[];
-      agreedId: string | null;
-    }
-  >();
-  for (const station of stations) {
-    const pair = picks.get(station.id);
-    // A pair with nobody on it has no say and cannot block its room.
-    if (!station.active || !pair) continue;
-    const room = rooms.get(station.roomId) ?? {
-      id: station.roomId,
-      name: station.room,
-      pairs: [],
-      agreedId: null,
-    };
-    room.pairs.push({
-      stationId: station.id,
-      label: station.label,
-      pickId: pair.agreedId,
-      revealed: pair.revealed,
-      voteId: votes.find((v) => v.stationId === station.id)?.projectId ?? null,
-    });
-    rooms.set(station.roomId, room);
-  }
-  for (const room of rooms.values()) {
-    const named = new Set(room.pairs.map((p) => p.voteId));
-    const [vote] = named;
-    // A vote stands only while some pair still backs that team.
-    room.agreedId =
-      named.size === 1 && vote && room.pairs.some((p) => p.pickId === vote)
-        ? vote
-        : null;
-  }
-  return [...rooms.values()];
 }
 
 export const scoringCommands = {
@@ -425,96 +294,4 @@ export const scoringCommands = {
         );
     },
   }),
-
-  /** Private until every judge at the pair has chosen. */
-  "pick.nominate": command({
-    input: z.object({ projectId: id }),
-    allow: requireJudge,
-    detail: () => ({}),
-    async run(ctx, input) {
-      const judge = requireJudge(ctx.who);
-      if (!judge.stationId) throw new JudgingError("You aren't assigned to a pair.", 409);
-      await lockPair(ctx, judge.stationId);
-      await requireOpenScoring(ctx);
-      if (!(await judgedAt(ctx.tx, judge.stationId)).has(input.projectId))
-        throw forbidden("Pick a team your pair has seen.");
-      const before = (await pairPicks(ctx.tx, ctx.event.id)).get(judge.stationId);
-      if (before?.revealed)
-        throw new JudgingError("Picks are already shown. Agree on one together.", 409);
-      const values = {
-        stationId: judge.stationId,
-        projectId: input.projectId,
-        agreedId: null,
-        updatedAt: ctx.now,
-      };
-      await ctx.tx
-        .insert(judgingNominations)
-        .values({ staffId: judge.id, eventId: ctx.event.id, ...values })
-        .onConflictDoUpdate({ target: judgingNominations.staffId, set: values });
-      const after = (await pairPicks(ctx.tx, ctx.event.id)).get(judge.stationId)!;
-      const [first] = after.judges;
-      if (after.revealed && after.judges.every((j) => j.nominated === first.nominated))
-        await ctx.tx
-          .update(judgingNominations)
-          .set({ agreedId: first.nominated })
-          .where(eq(judgingNominations.stationId, judge.stationId));
-    },
-  }),
-
-  "pick.agree": command({
-    input: z.object({ projectId: id }),
-    allow: requireJudge,
-    async run(ctx, input) {
-      const judge = requireJudge(ctx.who);
-      if (!judge.stationId) throw new JudgingError("You aren't assigned to a pair.", 409);
-      await lockPair(ctx, judge.stationId);
-      await requireOpenScoring(ctx);
-      const pair = (await pairPicks(ctx.tx, ctx.event.id)).get(judge.stationId);
-      if (!pair?.revealed)
-        throw new JudgingError("Wait for your partner's pick.", 409);
-      if (!pair.judges.some((j) => j.nominated === input.projectId))
-        throw forbidden("Agree on one of your two picks.");
-      await ctx.tx
-        .update(judgingNominations)
-        .set({ agreedId: input.projectId, updatedAt: ctx.now })
-        .where(eq(judgingNominations.staffId, judge.id));
-    },
-  }),
-
-  "pick.room": command({
-    input: z.object({ projectId: id }),
-    allow: requireJudge,
-    async run(ctx, input) {
-      const judge = requireJudge(ctx.who);
-      await requireOpenScoring(ctx);
-      const rooms = await roomPicks(ctx.tx, ctx.event.id);
-      const room = rooms.find((r) =>
-        r.pairs.some((p) => p.stationId === judge.stationId),
-      );
-      if (!room || !judge.stationId)
-        throw new JudgingError("You aren't assigned to a pair.", 409);
-      const open = room.pairs.find((p) => !p.pickId);
-      if (open) throw new JudgingError(`${open.label} hasn't agreed on a pick yet.`, 409);
-      if (!room.pairs.some((p) => p.pickId === input.projectId))
-        throw forbidden("Choose one of the room's pair picks.");
-      const values = {
-        roomId: room.id,
-        projectId: input.projectId,
-        staffId: judge.id,
-        updatedAt: ctx.now,
-      };
-      await ctx.tx
-        .insert(judgingRoomVotes)
-        .values({ stationId: judge.stationId, eventId: ctx.event.id, ...values })
-        .onConflictDoUpdate({ target: judgingRoomVotes.stationId, set: values });
-    },
-  }),
 };
-
-async function lockPair(ctx: Ctx, stationId: string) {
-  await ctx.tx
-    .select({ id: judgingStations.id })
-    .from(judgingStations)
-    .where(eq(judgingStations.id, stationId))
-    .for("no key update");
-}

@@ -28,6 +28,7 @@ export function projectFor(i: number) {
       `Next we would test it with a real group for a month and cut whatever they ignore.`,
     ].join("\n\n"),
     repoUrl: `https://github.com/hc-rehearsal/project-${pad(i + 1)}`,
+    devpostUrl: `https://devpost.com/software/hc-rehearsal-${pad(i + 1)}`,
     demoUrl: `https://project-${pad(i + 1)}.rehearsal.example.com`,
     videoUrl: i % 3 === 0 ? `https://video.rehearsal.example.com/${pad(i + 1)}` : "",
     aiDisclosure:

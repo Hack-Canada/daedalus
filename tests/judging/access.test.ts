@@ -185,7 +185,23 @@ test("a table shared by two tracks shows and runs only the reader's own", async 
   await run({ userId: "reviewer01" }, "visit.checkIn", { visitId: of("project-006") });
 });
 
-test("a judge opens only their own teams, their room's picks and announced finalists", async () => {
+test("public screens carry only what the hallway needs", async () => {
+  const event = (await getActiveEvent(db))!;
+  const row = (await view("ops", { userId: "lead" })).lanes[0].visits[0];
+  await setClock(db, onDay("10:00"));
+  await act(db, "lead", "visit.start", { visitId: row.id });
+  const data = await displayView(db, event, "my350", onDay("10:01"));
+  const keys = new Set<string>();
+  JSON.stringify(data, (key, value) => (key && !/^\d+$/.test(key) && keys.add(key), value));
+  assert.deepEqual([...keys].sort(), ["delayMs", "endsAt", "key", "label", "name", "next", "now", "number", "open", "pairs", "phases", "room", "startAt", "wait"]);
+  assert.doesNotMatch(JSON.stringify(data), /@|https?:|scoring|project-/);
+  // Nothing shows before the announced time.
+  const early = await displayView(db, event, "my350", onDay("09:20"));
+  assert.ok(early!.pairs.every((p) => !p.now && !p.next && !p.wait.length));
+  assert.equal(await displayView(db, event, "nope", onDay("10:01")), null);
+});
+
+test("a judge opens only their own teams and announced finalists", async () => {
   const rows = await db.select().from(judgingVisits).where(eq(judgingVisits.kind, "general"));
   const of = (stationId: string) => rows.filter((r) => r.stationId === stationId).map((r) => r.projectId);
   const [mine] = of("pair-my370-a"); // Pair 7, judges 13 and 14.
@@ -195,10 +211,16 @@ test("a judge opens only their own teams, their room's picks and announced final
   assert.equal((await open("judge13", mine)).projectId, mine);
   for (const p of [room, other, final]) await refuses(open("judge13", p), /access/);
 
-  // The next pair agrees on a team, so the room can read it.
-  await db.update(judgingVisits).set({ status: "done" }).where(eq(judgingVisits.projectId, room));
-  for (const n of ["15", "16"]) await act(db, `judge${n}`, "pick.nominate", { projectId: room });
-  assert.equal((await open("judge13", room)).projectId, room);
+  // Sharing a selection grants names and Devpost links. Project details still require a seat.
+  const second = of("pair-my370-b")[1];
+  for (const id of [room, second])
+    await db.update(judgingVisits).set({ status: "done" }).where(eq(judgingVisits.projectId, id));
+  const selection = await view("picks", { userId: "judge15" });
+  await act(db, "judge15", "pick.select", { roomId: selection.station.id, revision: 0, projectIds: [room, second] });
+  const shared = await view("picks", { userId: "judge13" });
+  assert.deepEqual(shared.selected, [room, second]);
+  assert.equal(shared.judges.length, 6);
+  await refuses(open("judge13", room), /access/);
   await refuses(open("judge19", room), /access/);
 
   // Taken off the pair: nothing but what they already judged.
@@ -222,22 +244,6 @@ test("a new sponsor code is returned once and never stored", async () => {
   const { sql } = await import("drizzle-orm");
   const found = await db.execute(sql`SELECT 1 FROM "judgingReceipt" WHERE result::text LIKE ${`%${code}%`} UNION ALL SELECT 1 FROM "judgingAudit" WHERE detail::text LIKE ${`%${code}%`}`);
   assert.equal(found.rows.length, 0);
-});
-
-test("public screens carry only what the hallway needs", async () => {
-  const event = (await getActiveEvent(db))!;
-  const row = (await view("ops", { userId: "lead" })).lanes[0].visits[0];
-  await setClock(db, onDay("10:00"));
-  await act(db, "lead", "visit.start", { visitId: row.id });
-  const data = await displayView(db, event, "my350", onDay("10:01"));
-  const keys = new Set<string>();
-  JSON.stringify(data, (key, value) => (key && !/^\d+$/.test(key) && keys.add(key), value));
-  assert.deepEqual([...keys].sort(), ["delayMs", "endsAt", "key", "label", "name", "next", "now", "number", "open", "pairs", "phases", "room", "startAt", "wait"]);
-  assert.doesNotMatch(JSON.stringify(data), /@|https?:|scoring|project-/);
-  // Nothing shows before the announced time.
-  const early = await displayView(db, event, "my350", onDay("09:20"));
-  assert.ok(early!.pairs.every((p) => !p.now && !p.next && !p.wait.length));
-  assert.equal(await displayView(db, event, "nope", onDay("10:01")), null);
 });
 
 test("judges never see contacts, emails or each other's scores", async () => {

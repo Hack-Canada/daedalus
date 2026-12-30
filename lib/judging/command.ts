@@ -54,6 +54,23 @@ export type Command<I = any, P = any> = {
 export const command = <I, P = undefined>(definition: Command<I, P>) =>
   definition as Command;
 
+/** Serialize room picks, finalist confirmation and ballots for one event. */
+export async function lockResults(ctx: Ctx) {
+  await ctx.tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtext(${`judging-results:${ctx.event.id}`}))`,
+  );
+}
+
+export async function lockJudgeResults(ctx: Ctx) {
+  // Keep assignments and visits stable without bumping the schedule revision.
+  await ctx.tx
+    .select()
+    .from(judgingScheduleState)
+    .where(eq(judgingScheduleState.eventId, ctx.event.id))
+    .for("share");
+  await lockResults(ctx);
+}
+
 export async function databaseNow(reader: Reader, event: JudgingEvent) {
   const result = await reader.execute(
     sql`SELECT extract(epoch FROM clock_timestamp()) * 1000 AS ms`,

@@ -120,6 +120,13 @@
       "when": 1798444958770,
       "tag": "0016_judging-guards",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798646400000,
+      "tag": "0017_judge-picks",
+      "breakpoints": true
     }
   ]
 }

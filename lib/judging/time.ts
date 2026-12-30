@@ -19,6 +19,14 @@ export const formatTime = (value: Instant) => clock.format(new Date(value));
 /** Sun, Jan 10 */
 export const formatDay = (value: Instant) => day.format(new Date(value));
 
+/** Equal whole-minute slots. Spare minutes at the end absorb overruns. */
+export function finalsSchedule<T>(teams: T[], start: Date, end: Date) {
+  const duration = (end.getTime() - start.getTime()) / 60_000;
+  const slot = teams.length ? Math.floor(duration / teams.length) * 60_000 : 0;
+  const at = (i: number) => new Date(start.getTime() + i * slot).toISOString();
+  return teams.map((team, i) => ({ ...team, startAt: at(i), endAt: at(i + 1) }));
+}
+
 export function formatCountdown(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(total / 60);

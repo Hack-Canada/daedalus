@@ -57,12 +57,7 @@ export const RULES = {
     }),
     value: {
       max: 10,
-      rubric: [
-        { key: "technical", label: "Technical execution", weight: 40 },
-        { key: "innovation", label: "Innovation", weight: 25 },
-        { key: "design", label: "Design and user experience", weight: 20 },
-        { key: "presentation", label: "Presentation", weight: 15 },
-      ],
+      rubric: [{ key: "overall", label: "Overall", weight: 100 }],
     },
   },
   lateTeams: {
@@ -76,12 +71,6 @@ export const RULES = {
     blocks: "Logging a demo fix",
     schema: z.object({ allowed: z.boolean() }),
     value: { allowed: true },
-  },
-  fifthFinalist: {
-    label: "Fifth finalist",
-    blocks: "Confirming finalists",
-    schema: z.object({ method: z.string().min(1).max(300) }),
-    value: { method: "Organizer panel, with a written reason" },
   },
   ballots: {
     label: "Final ballots",

@@ -33,7 +33,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Whether the shared draft has moved on from what was submitted. */
 export function changedSince(draft: DraftFields, sent: DraftFields) {
-  const keys = ["name", "summary", "writeUp", "demoUrl", "repoUrl", "videoUrl", "aiDisclosure"] as const;
+  const keys = ["name", "summary", "writeUp", "demoUrl", "devpostUrl", "repoUrl", "videoUrl", "aiDisclosure"] as const;
   return (
     keys.some((k) => draft[k] !== sent[k]) ||
     ["name", "email", "phone"].some(

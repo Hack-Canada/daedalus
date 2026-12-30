@@ -20,6 +20,7 @@ export type DraftFields = {
   summary: string;
   writeUp: string;
   demoUrl: string;
+  devpostUrl?: string;
   repoUrl: string;
   videoUrl: string;
   aiDisclosure: string;
@@ -43,6 +44,7 @@ export const EMPTY_DRAFT: DraftFields = {
   summary: "",
   writeUp: "",
   demoUrl: "",
+  devpostUrl: "",
   repoUrl: "",
   videoUrl: "",
   aiDisclosure: "",

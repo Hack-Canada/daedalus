@@ -5,6 +5,7 @@ import {
   judgingBlocks,
   judgingConflicts,
   judgingEvents,
+  judgingFinalists,
   judgingProjects,
   judgingRooms,
   judgingRules,
@@ -108,6 +109,13 @@ export const setupCommands = {
     lock: "schedule",
     async run(ctx, input) {
       const next = { ...ctx.event, ...input.times };
+      if (next.finalsStartAt.getTime() !== ctx.event.finalsStartAt.getTime() ||
+          next.finalsEndAt.getTime() !== ctx.event.finalsEndAt.getTime() ||
+          (input.finalsRoom && input.finalsRoom !== ctx.event.finalsRoom)) {
+        const [confirmed] = await ctx.tx.select({ seat: judgingFinalists.seat })
+          .from(judgingFinalists).where(eq(judgingFinalists.eventId, ctx.event.id)).limit(1);
+        if (confirmed) throw new JudgingError("The finals schedule is locked.", 409);
+      }
       const early: [TimeKey, TimeKey][] = [
         ["submissionOpensAt", "submissionCutoffAt"],
         ["submissionCutoffAt", "judgingStartAt"],

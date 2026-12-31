@@ -1,3 +1,4 @@
+import { migrationDatabaseConfig } from "../lib/db/connection-config";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -10,9 +11,7 @@ import { configureLocalProxy } from "../lib/db/local-proxy";
 
 nextEnv.loadEnvConfig(process.cwd());
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set");
-}
+const { connectionString } = migrationDatabaseConfig(process.env);
 
 // Drizzle compares timestamps against the newest recorded migration. A lower
 // timestamp on a merged branch would silently skip that migration on upgrade.
@@ -30,8 +29,8 @@ for (const [i, entry] of journal.entries.entries()) {
   }
 }
 
-configureLocalProxy(process.env.DATABASE_URL);
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+configureLocalProxy(connectionString);
+const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
 
 // Existing databases were built before this journal was recorded. An empty
 // journal would replay 0001 and fail on the account primary key.

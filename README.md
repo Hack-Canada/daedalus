@@ -86,6 +86,9 @@ Follow these instructions to get a local copy of Daedalus up and running.
     # Database (PostgreSQL) - Contact Sohel (VP Backend) for this URL
     DATABASE_URL="postgresql://username:password@host:port/database"
 
+    # For Neon, use the pooled URL above and the matching direct URL for tooling.
+    # DIRECT_DATABASE_URL="<matching direct Neon URL>"
+
     # Auth.js - Generate a secret key
     AUTH_SECRET="your-auth-secret-here"  # Generate with: openssl rand -base64 32
     AUTH_URL="http://localhost:3000"
@@ -143,6 +146,8 @@ Follow these instructions to get a local copy of Daedalus up and running.
 **Database Connection Issues:**
 
 - Ensure your `DATABASE_URL` is correct (contact Sohel if needed)
+- For Neon runtime/migration routing, pool tuning and the secret-free `db:check`
+  preflight, see [Neon capacity guidance](docs/neon-capacity.md).
 - Check that your database is running and accessible
 - Verify your `.env.local` file is in the project root
 

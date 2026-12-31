@@ -45,7 +45,6 @@ export async function finalistsOf(reader: Reader, eventId: string) {
       projectId: judgingFinalists.projectId,
       roomId: judgingFinalists.roomId,
       room: judgingRooms.name,
-      rationale: judgingFinalists.rationale,
       number: judgingProjects.number,
       name: submitted.name,
       devpostUrl: submitted.devpostUrl,

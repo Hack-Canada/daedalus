@@ -232,7 +232,7 @@ test("a judge opens only their own teams and announced finalists", async () => {
   assert.equal((await open("judge14", mine)).projectId, mine);
 
   // Confirmed finalists stay private until they are announced.
-  await db.insert(judgingFinalists).values({ eventId: "rehearsal", seat: 1, projectId: final, rationale: "", confirmedBy: "Lead", confirmedAt: new Date() });
+  await db.insert(judgingFinalists).values({ eventId: "rehearsal", seat: 1, projectId: final, confirmedBy: "Lead", confirmedAt: new Date() });
   await refuses(open("judge13", final), /access/);
   await db.insert(judgingReleases).values({ eventId: "rehearsal", key: "finalists", snapshot: [], releasedBy: "Lead", releasedAt: new Date() });
   assert.equal((await open("judge13", final)).projectId, final);

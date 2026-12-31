@@ -1,6 +1,6 @@
 {
   "id": "82ed3800-b6b5-4685-89d3-2248d22012aa",
-  "prevId": "9e05c858-6815-41db-8904-daf044841dfb",
+  "prevId": "d19c4e70-2b58-4a11-8f63-0a7e5c91b4d2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -3989,13 +3989,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "rationale": {
-          "name": "rationale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "''"
-        },
         "confirmedBy": {
           "name": "confirmedBy",
           "type": "text",
@@ -4403,145 +4396,6 @@
             "id"
           ],
           "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.judgingNomination": {
-      "name": "judgingNomination",
-      "schema": "",
-      "columns": {
-        "staffId": {
-          "name": "staffId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "eventId": {
-          "name": "eventId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "stationId": {
-          "name": "stationId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "projectId": {
-          "name": "projectId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreedId": {
-          "name": "agreedId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "createdAt": {
-          "name": "createdAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "judgingNomination_station": {
-          "name": "judgingNomination_station",
-          "columns": [
-            {
-              "expression": "stationId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "judgingNomination_staffId_judgingStaff_id_fk": {
-          "name": "judgingNomination_staffId_judgingStaff_id_fk",
-          "tableFrom": "judgingNomination",
-          "tableTo": "judgingStaff",
-          "columnsFrom": [
-            "staffId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingNomination_eventId_judgingEvent_id_fk": {
-          "name": "judgingNomination_eventId_judgingEvent_id_fk",
-          "tableFrom": "judgingNomination",
-          "tableTo": "judgingEvent",
-          "columnsFrom": [
-            "eventId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingNomination_stationId_judgingStation_id_fk": {
-          "name": "judgingNomination_stationId_judgingStation_id_fk",
-          "tableFrom": "judgingNomination",
-          "tableTo": "judgingStation",
-          "columnsFrom": [
-            "stationId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingNomination_projectId_judgingProject_id_fk": {
-          "name": "judgingNomination_projectId_judgingProject_id_fk",
-          "tableFrom": "judgingNomination",
-          "tableTo": "judgingProject",
-          "columnsFrom": [
-            "projectId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingNomination_agreedId_judgingProject_id_fk": {
-          "name": "judgingNomination_agreedId_judgingProject_id_fk",
-          "tableFrom": "judgingNomination",
-          "tableTo": "judgingProject",
-          "columnsFrom": [
-            "agreedId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -5235,109 +5089,6 @@
           "tableTo": "judgingRoom",
           "columnsFrom": [
             "roomId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.judgingRoomVote": {
-      "name": "judgingRoomVote",
-      "schema": "",
-      "columns": {
-        "stationId": {
-          "name": "stationId",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "eventId": {
-          "name": "eventId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "roomId": {
-          "name": "roomId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "projectId": {
-          "name": "projectId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "staffId": {
-          "name": "staffId",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updatedAt": {
-          "name": "updatedAt",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "judgingRoomVote_stationId_judgingStation_id_fk": {
-          "name": "judgingRoomVote_stationId_judgingStation_id_fk",
-          "tableFrom": "judgingRoomVote",
-          "tableTo": "judgingStation",
-          "columnsFrom": [
-            "stationId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingRoomVote_eventId_judgingEvent_id_fk": {
-          "name": "judgingRoomVote_eventId_judgingEvent_id_fk",
-          "tableFrom": "judgingRoomVote",
-          "tableTo": "judgingEvent",
-          "columnsFrom": [
-            "eventId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingRoomVote_roomId_judgingRoom_id_fk": {
-          "name": "judgingRoomVote_roomId_judgingRoom_id_fk",
-          "tableFrom": "judgingRoomVote",
-          "tableTo": "judgingRoom",
-          "columnsFrom": [
-            "roomId"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "judgingRoomVote_projectId_judgingProject_id_fk": {
-          "name": "judgingRoomVote_projectId_judgingProject_id_fk",
-          "tableFrom": "judgingRoomVote",
-          "tableTo": "judgingProject",
-          "columnsFrom": [
-            "projectId"
           ],
           "columnsTo": [
             "id"

@@ -567,43 +567,6 @@ export const judgingRoomSelections = pgTable("judgingRoomSelection", {
   revision: integer("revision").notNull(),
 });
 
-/** Historical nominations from the retired pair vote. */
-export const judgingNominations = pgTable(
-  "judgingNomination",
-  {
-    staffId: text("staffId")
-      .primaryKey()
-      .references(() => judgingStaff.id),
-    eventId: eventId(),
-    stationId: text("stationId")
-      .notNull()
-      .references(() => judgingStations.id),
-    projectId: text("projectId")
-      .notNull()
-      .references(() => judgingProjects.id),
-    agreedId: text("agreedId").references(() => judgingProjects.id),
-    createdAt: createdAt(),
-    updatedAt: at("updatedAt").notNull().defaultNow(),
-  },
-  (t) => [index("judgingNomination_station").on(t.stationId)],
-);
-
-/** Historical room votes. */
-export const judgingRoomVotes = pgTable("judgingRoomVote", {
-  stationId: text("stationId")
-    .primaryKey()
-    .references(() => judgingStations.id),
-  eventId: eventId(),
-  roomId: text("roomId")
-    .notNull()
-    .references(() => judgingRooms.id),
-  projectId: text("projectId")
-    .notNull()
-    .references(() => judgingProjects.id),
-  staffId: text("staffId").notNull(),
-  updatedAt: at("updatedAt").notNull().defaultNow(),
-});
-
 export const judgingFinalists = pgTable(
   "judgingFinalist",
   {
@@ -613,7 +576,6 @@ export const judgingFinalists = pgTable(
       .notNull()
       .references(() => judgingProjects.id),
     roomId: text("roomId").references(() => judgingRooms.id),
-    rationale: text("rationale").notNull().default(""),
     confirmedBy: text("confirmedBy").notNull(),
     confirmedAt: at("confirmedAt").notNull(),
   },

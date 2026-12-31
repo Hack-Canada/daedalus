@@ -30,7 +30,7 @@ import { auditWorld } from "../scheduler/check";
 import { weightedTotal } from "../scoring";
 import { finalsSchedule } from "../time";
 import { placeName } from "../world";
-import { activeTeams, loadLanes, projectNames, trackNames, type View } from "./shared";
+import { activeTeams, loadLanes, projectNames, type View } from "./shared";
 
 export async function opsView(view: View) {
   const { reader, event, who } = view;
@@ -83,11 +83,8 @@ export async function opsView(view: View) {
   );
   const published = state.status === "published";
   return {
-    lead: isLead(who),
     revision: state.revision,
     published,
-    startsAt: (state.startsAt ?? event.judgingStartAt).toISOString(),
-    endsAt: event.judgingEndAt.toISOString(),
     lanes: [...loaded.stations.values()]
       .filter((s) => s.active || visits.some((v) => v.stationId === s.id && v.status !== "cancelled"))
       .sort((a, b) => a.sortOrder - b.sortOrder)
@@ -342,11 +339,10 @@ export type SetupView = Awaited<ReturnType<typeof setupView>>;
 export async function resultsView(view: View) {
   const { reader, event, who } = view;
   requireOrganizer(who);
-  const [rules, names, tracks, cards, staff, rooms, released, decisions, trackRows] =
+  const [rules, names, cards, staff, rooms, released, decisions, trackRows] =
     await Promise.all([
       loadRules(reader, event.id),
       projectNames(reader, event.id),
-      trackNames(reader, event.id),
       reader
         .select()
         .from(judgingScorecards)
@@ -437,7 +433,7 @@ export async function resultsView(view: View) {
       const d = decisions.find((x) => x.trackId === track.id);
       return {
         trackId: track.id,
-        track: tracks.get(track.id) ?? "",
+        track: track.name,
         sponsor,
         judgedBy: track.judgedBy,
         confirmBy: track.confirmBy,

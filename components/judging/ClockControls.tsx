@@ -6,7 +6,6 @@ import type { useAct } from "@/lib/judging/client/snapshot";
 import type { LaneVisit } from "@/lib/judging/snapshots/shared";
 import { PHASE_NAMES, type Clock } from "@/lib/judging/client/timer";
 import { formatCountdown } from "@/lib/judging/time";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 

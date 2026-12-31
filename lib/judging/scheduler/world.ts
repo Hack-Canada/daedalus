@@ -103,12 +103,6 @@ export function byStart(a: KernelVisit, b: KernelVisit) {
   return a.startAt - b.startAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
-export function lane(world: World, stationId: string) {
-  return [...world.visits.values()]
-    .filter((v) => v.stationId === stationId && occupies(v))
-    .sort(byStart);
-}
-
 export function cloneWorld(world: World): World {
   return {
     ...world,

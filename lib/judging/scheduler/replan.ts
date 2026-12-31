@@ -192,7 +192,6 @@ export function projectLane(
   let cursor = world.now;
   let behindMs: number | null = null;
   let finishAt: number | null = null;
-  const starts = new Map<string, number>();
   for (const visit of visits) {
     const startAt =
       visit.status === "live" ? visit.startAt : Math.max(visit.startAt, cursor);
@@ -201,9 +200,8 @@ export function projectLane(
         ? busyUntil(world, visit)
         : startAt + (visit.endAt - visit.startAt);
     if (behindMs === null) behindMs = startAt - promised(visit.id);
-    starts.set(visit.id, startAt);
     cursor = endAt;
     finishAt = endAt;
   }
-  return { behindMs: behindMs ?? 0, finishAt, starts };
+  return { behindMs: behindMs ?? 0, finishAt };
 }

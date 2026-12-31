@@ -86,7 +86,6 @@ CREATE TABLE "judgingFinalist" (
 	"seat" integer NOT NULL,
 	"projectId" text NOT NULL,
 	"roomId" text,
-	"rationale" text DEFAULT '' NOT NULL,
 	"confirmedBy" text NOT NULL,
 	"confirmedAt" timestamp with time zone NOT NULL,
 	CONSTRAINT "judgingFinalist_eventId_seat_pk" PRIMARY KEY("eventId","seat"),
@@ -120,16 +119,6 @@ CREATE TABLE "judgingMember" (
 	"removedAt" timestamp with time zone,
 	"promoConsent" boolean DEFAULT false NOT NULL,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "judgingNomination" (
-	"staffId" text PRIMARY KEY NOT NULL,
-	"eventId" text NOT NULL,
-	"stationId" text NOT NULL,
-	"projectId" text NOT NULL,
-	"agreedId" text,
-	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
-	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "judgingNotice" (
@@ -195,15 +184,6 @@ CREATE TABLE "judgingRequest" (
 	"requestedBy" text NOT NULL,
 	"resolvedBy" text,
 	"createdAt" timestamp with time zone DEFAULT now() NOT NULL,
-	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE "judgingRoomVote" (
-	"stationId" text PRIMARY KEY NOT NULL,
-	"eventId" text NOT NULL,
-	"roomId" text NOT NULL,
-	"projectId" text NOT NULL,
-	"staffId" text NOT NULL,
 	"updatedAt" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -453,11 +433,6 @@ ALTER TABLE "judgingIssue" ADD CONSTRAINT "judgingIssue_stationId_judgingStation
 ALTER TABLE "judgingMember" ADD CONSTRAINT "judgingMember_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingMember" ADD CONSTRAINT "judgingMember_projectId_judgingProject_id_fk" FOREIGN KEY ("projectId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingMember" ADD CONSTRAINT "judgingMember_userId_user_id_fk" FOREIGN KEY ("userId") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingNomination" ADD CONSTRAINT "judgingNomination_staffId_judgingStaff_id_fk" FOREIGN KEY ("staffId") REFERENCES "public"."judgingStaff"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingNomination" ADD CONSTRAINT "judgingNomination_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingNomination" ADD CONSTRAINT "judgingNomination_stationId_judgingStation_id_fk" FOREIGN KEY ("stationId") REFERENCES "public"."judgingStation"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingNomination" ADD CONSTRAINT "judgingNomination_projectId_judgingProject_id_fk" FOREIGN KEY ("projectId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingNomination" ADD CONSTRAINT "judgingNomination_agreedId_judgingProject_id_fk" FOREIGN KEY ("agreedId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingNotice" ADD CONSTRAINT "judgingNotice_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingNotice" ADD CONSTRAINT "judgingNotice_projectId_judgingProject_id_fk" FOREIGN KEY ("projectId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingNotice" ADD CONSTRAINT "judgingNotice_stationId_judgingStation_id_fk" FOREIGN KEY ("stationId") REFERENCES "public"."judgingStation"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -470,10 +445,6 @@ ALTER TABLE "judgingRequest" ADD CONSTRAINT "judgingRequest_eventId_judgingEvent
 ALTER TABLE "judgingRequest" ADD CONSTRAINT "judgingRequest_trackId_judgingTrack_id_fk" FOREIGN KEY ("trackId") REFERENCES "public"."judgingTrack"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingRequest" ADD CONSTRAINT "judgingRequest_projectId_judgingProject_id_fk" FOREIGN KEY ("projectId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingRequest" ADD CONSTRAINT "judgingRequest_visitId_judgingVisit_id_fk" FOREIGN KEY ("visitId") REFERENCES "public"."judgingVisit"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingRoomVote" ADD CONSTRAINT "judgingRoomVote_stationId_judgingStation_id_fk" FOREIGN KEY ("stationId") REFERENCES "public"."judgingStation"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingRoomVote" ADD CONSTRAINT "judgingRoomVote_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingRoomVote" ADD CONSTRAINT "judgingRoomVote_roomId_judgingRoom_id_fk" FOREIGN KEY ("roomId") REFERENCES "public"."judgingRoom"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-ALTER TABLE "judgingRoomVote" ADD CONSTRAINT "judgingRoomVote_projectId_judgingProject_id_fk" FOREIGN KEY ("projectId") REFERENCES "public"."judgingProject"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingRoom" ADD CONSTRAINT "judgingRoom_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingRule" ADD CONSTRAINT "judgingRule_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "judgingScorecard" ADD CONSTRAINT "judgingScorecard_eventId_judgingEvent_id_fk" FOREIGN KEY ("eventId") REFERENCES "public"."judgingEvent"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
@@ -515,7 +486,6 @@ CREATE UNIQUE INDEX "judgingFinalist_project" ON "judgingFinalist" USING btree (
 CREATE INDEX "judgingIssue_open" ON "judgingIssue" USING btree ("eventId","resolvedAt");--> statement-breakpoint
 CREATE UNIQUE INDEX "judgingMember_one_project" ON "judgingMember" USING btree ("eventId","userId") WHERE "judgingMember"."joinedAt" IS NOT NULL AND "judgingMember"."removedAt" IS NULL;--> statement-breakpoint
 CREATE INDEX "judgingMember_project" ON "judgingMember" USING btree ("projectId");--> statement-breakpoint
-CREATE INDEX "judgingNomination_station" ON "judgingNomination" USING btree ("stationId");--> statement-breakpoint
 CREATE INDEX "judgingNotice_project" ON "judgingNotice" USING btree ("projectId","createdAt");--> statement-breakpoint
 CREATE INDEX "judgingNotice_station" ON "judgingNotice" USING btree ("stationId","createdAt");--> statement-breakpoint
 CREATE INDEX "judgingPanel_staff" ON "judgingPanel" USING btree ("staffId");--> statement-breakpoint

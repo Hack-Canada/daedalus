@@ -9,10 +9,9 @@ import {
   judgingTracks,
 } from "@/lib/db/schema";
 
-import { databaseNow, loadRules } from "../command";
+import { loadRules } from "../command";
 import {
   getScheduleState,
-  isRehearsal,
   type JudgingEvent,
   type Principal,
   type Reader,
@@ -100,7 +99,6 @@ export async function timersFor(reader: Reader, visitIds: string[]) {
       {
         startedAt: t.startedAt.toISOString(),
         phases: t.phases,
-        extendedSeconds: t.extendedSeconds,
       },
     ]),
   );
@@ -109,7 +107,6 @@ export async function timersFor(reader: Reader, visitIds: string[]) {
 export type TimerView = {
   startedAt: string;
   phases: { key: string; endsAt: string }[];
-  extendedSeconds: number;
 };
 
 export type LaneVisit = ReturnType<typeof laneVisit>;
@@ -195,10 +192,7 @@ export async function loadLanes(view: Pick<View, "reader" | "event" | "now">) {
   };
 }
 
-export async function noticesFor(
-  reader: Reader,
-  to: { projectId: string } | { stationId: string },
-) {
+export async function noticesFor(reader: Reader, projectId: string) {
   const rows = await reader
     .select({
       id: judgingNotices.id,
@@ -206,11 +200,7 @@ export async function noticesFor(
       createdAt: judgingNotices.createdAt,
     })
     .from(judgingNotices)
-    .where(
-      "projectId" in to
-        ? eq(judgingNotices.projectId, to.projectId)
-        : eq(judgingNotices.stationId, to.stationId),
-    )
+    .where(eq(judgingNotices.projectId, projectId))
     .orderBy(desc(judgingNotices.createdAt), judgingNotices.id)
     .limit(5);
   return rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
@@ -265,7 +255,6 @@ export async function projectDetail(
     videoUrl: payload.videoUrl,
     aiDisclosure: payload.aiDisclosure,
     members: row.roster.map((m) => m.name),
-    receivedAt: row.receivedAt.toISOString(),
     fixes: fixes.map((f) => ({
       id: f.id,
       note: f.note,
@@ -283,10 +272,3 @@ export async function projectDetail(
 }
 
 export type ProjectDetail = NonNullable<Awaited<ReturnType<typeof projectDetail>>>;
-
-export const viewClock = (reader: Reader, event: JudgingEvent) =>
-  databaseNow(reader, event);
-export const eventFacts = (event: JudgingEvent) => ({
-  name: event.name,
-  rehearsal: isRehearsal(event),
-});

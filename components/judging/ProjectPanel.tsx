@@ -10,7 +10,7 @@ import { ProjectLinks } from "./bits";
 /** Kept for the page's life, so going back to a team is instant and offline. */
 const seen = new Map<string, ProjectDetail>();
 
-export function useProject(projectId: string | null, query = "") {
+export function useProject(projectId: string | null) {
   const [, render] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function useProject(projectId: string | null, query = "") {
     let stopped = false;
     const load = async () => {
       try {
-        const res = await fetch(`/api/judging/view/project?id=${encodeURIComponent(projectId)}${query}`, { cache: "no-store" });
+        const res = await fetch(`/api/judging/view/project?id=${encodeURIComponent(projectId)}`, { cache: "no-store" });
         const body = await res.json();
         if (stopped) return;
         if (!res.ok) return setFailed(projectId);
@@ -36,7 +36,7 @@ export function useProject(projectId: string | null, query = "") {
       stopped = true;
       clearInterval(id);
     };
-  }, [projectId, query]);
+  }, [projectId]);
   const data = projectId ? (seen.get(projectId) ?? null) : null;
   return { data, failed: !data && failed === projectId };
 }

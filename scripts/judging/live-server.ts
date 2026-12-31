@@ -91,7 +91,6 @@ export async function startLive(secret: string, port = LIVE_PORT) {
       JUDGING_LIVE_SECRET: secret,
     },
     published,
-    connections: () => sockets.clients.size as number,
     /** Cuts every connection, like a dropped network. */
     cut: () => sockets.clients.forEach((ws: any) => ws.terminate()),
     async close() {

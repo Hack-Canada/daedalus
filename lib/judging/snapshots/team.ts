@@ -74,7 +74,6 @@ const timesOf = ({ event, who, now }: View) => ({
   },
   open: now >= event.submissionOpensAt && now < event.submissionCutoffAt,
   canEnter: who.user!.role === "hacker",
-  name: who.user!.name,
 });
 
 /**
@@ -98,7 +97,7 @@ export async function todayView(view: View) {
       .leftJoin(judgingSubmissions, eq(judgingSubmissions.id, judgingProjects.submissionId))
       .where(eq(judgingProjects.id, projectId)),
     teamItinerary(view, projectId),
-    noticesFor(reader, { projectId }),
+    noticesFor(reader, projectId),
     releasesOf(reader, event.id),
   ]);
   const finalists = released.get("finalists")?.snapshot as Placement[] | undefined;
@@ -237,7 +236,6 @@ export async function teamView(view: View) {
             revision: submission.revision,
             receivedAt: submission.receivedAt.toISOString(),
             submittedBy: submission.submittedBy,
-            repoCheck: submission.repoCheck,
             payload: submission.payload,
             roster: submission.roster.map((r) => r.name),
           }
@@ -255,7 +253,6 @@ export async function teamView(view: View) {
 }
 
 export type TeamView = Awaited<ReturnType<typeof teamView>>;
-export type TeamProjectView = Extract<TeamView, { project: object }>;
 export type ItineraryItem = NonNullable<
   Awaited<ReturnType<typeof teamItinerary>>
 >[number];

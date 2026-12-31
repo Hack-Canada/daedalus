@@ -24,7 +24,7 @@ import {
 import { finalsSchedule } from "../time";
 import { devpostLink } from "../submission";
 import { submitted } from "../submitted";
-import { loadLanes, noticesFor, type View } from "./shared";
+import { loadLanes, type View } from "./shared";
 
 /**
  * Whether a general judge may open a project: it is in their pair's queue, they
@@ -90,7 +90,6 @@ export async function judgeView(view: View) {
   const { reader, event, who } = view;
   const judge = requireJudge(who);
   const me = {
-    staffId: judge.id,
     name: judge.name,
     confirmed: !!judge.nameConfirmedAt,
   };
@@ -115,7 +114,7 @@ export async function judgeView(view: View) {
   const stationId = judge.stationId;
   if (!stationId) return { ...personal, station: null };
   const lane = lanes.lane(stationId);
-  const [confirmed, people, notices, seats] = await Promise.all([
+  const [confirmed, people, seats] = await Promise.all([
     finalistsOf(reader, event.id),
     reader
       .select({ id: judgingStaff.id, name: judgingStaff.name, kind: judgingStaff.kind })
@@ -127,7 +126,6 @@ export async function judgeView(view: View) {
           isNull(judgingStaff.revokedAt),
         ),
       ),
-    noticesFor(reader, { stationId }),
     // Demos I sat in on, including any from a pair I have since left.
     reader
       .select({ projectId: judgingVisits.projectId, visitId: judgingVisits.id })
@@ -150,7 +148,6 @@ export async function judgeView(view: View) {
     lane,
     projects,
     closed: confirmed.length > 0,
-    scoringRule: lanes.rules.scoring.approved,
     scorable: seats.map((s) => s.projectId),
     owed: seats
       .filter((s) => !submitted.has(s.projectId))
@@ -159,7 +156,6 @@ export async function judgeView(view: View) {
         number: lanes.names.get(s.projectId)?.number ?? 0,
         name: lanes.names.get(s.projectId)?.name ?? "",
       })),
-    notices,
   };
 }
 export type JudgeData = Awaited<ReturnType<typeof judgeView>>;
@@ -246,7 +242,6 @@ export async function finalsView(view: View) {
           ranking: ballot.ranking,
           revision: ballot.revision,
           by: ballot.submittedBy,
-          excused: ballot.excusedReason,
         }
       : null,
   };
@@ -255,7 +250,7 @@ export type FinalsView = Awaited<ReturnType<typeof finalsView>>;
 
 /** The queue and clock for one station. No scores, notes or contacts. */
 export async function volunteerView(view: View) {
-  const { reader, who, params } = view;
+  const { who, params } = view;
   const asked = params.get("station");
   const mine = timekeeperRows(who).find((s) => s.stationId)?.stationId ?? null;
   if (!isOrganizer(who) && !timekeeperRows(who).length)
@@ -275,8 +270,6 @@ export async function volunteerView(view: View) {
   return {
     stations,
     lane: lanes.lane(stationId),
-    published: lanes.state.status === "published",
-    notices: await noticesFor(reader, { stationId }),
   };
 }
 export type VolunteerView = Awaited<ReturnType<typeof volunteerView>>;

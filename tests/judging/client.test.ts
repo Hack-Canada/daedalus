@@ -33,7 +33,7 @@ test("a team is told one thing at a time, and trouble comes first", () => {
 
 test("a live team is asked to leave when questions end", () => {
   const phases = [["setup", 1], ["pitch", 4], ["questions", 5], ["scoring", 6]].map(([key, m]) => ({ key: key as string, endsAt: at(m as number) }));
-  const live = item(0, { status: "live", timer: { startedAt: at(0), phases, extendedSeconds: 0 } });
+  const live = item(0, { status: "live", timer: { startedAt: at(0), phases } });
   assert.equal(nextStop([live], T + 4.9 * 60_000)?.state, "live");
   assert.equal(nextStop([live], T + 5 * 60_000)?.state, "leave");
 });

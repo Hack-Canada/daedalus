@@ -12,6 +12,22 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set");
 }
 
+// Drizzle compares timestamps against the newest recorded migration. A lower
+// timestamp on a merged branch would silently skip that migration on upgrade.
+const journal = JSON.parse(
+  readFileSync("./drizzle/meta/_journal.json", "utf8"),
+) as { entries: { idx: number; tag: string; when: number }[] };
+for (const [i, entry] of journal.entries.entries()) {
+  if (
+    entry.idx !== i ||
+    !entry.tag.startsWith(String(i).padStart(4, "0") + "_") ||
+    !Number.isSafeInteger(entry.when) ||
+    (i > 0 && entry.when <= journal.entries[i - 1].when)
+  ) {
+    throw new Error(`Invalid migration order at ${entry.tag}`);
+  }
+}
+
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
 
 // Existing databases were built before this journal was recorded. An empty
@@ -54,10 +70,6 @@ async function recordAppliedMigrations() {
     "0014_wallet-install-reward": `select 1 from information_schema.columns where table_name = 'walletPass' and column_name = 'installEventAt'`,
   };
 
-  const journal = JSON.parse(
-    readFileSync("./drizzle/meta/_journal.json", "utf8"),
-  ) as { entries: { tag: string; when: number }[] };
-
   for (const entry of journal.entries) {
     const check = applied[entry.tag];
     if (!check || !(await exists(check))) break;
@@ -71,8 +83,24 @@ async function recordAppliedMigrations() {
   }
 }
 
-await recordAppliedMigrations();
+async function verifySchema() {
+  // Exercise the columns used by the routes, even when migrate() did no work.
+  await pool.query('SELECT "installEventAt", "installRewarded" FROM "walletPass" LIMIT 0');
+  await pool.query('SELECT "userId", "action", "nextAt" FROM "applicationWriteLimit" LIMIT 0');
+  const limits = await pool.query(`
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."applicationWriteLimit"'::regclass AND convalidated
+      AND conname IN ('applicationWriteLimit_userId_action_pk', 'applicationWriteLimit_userId_user_id_fk')
+  `);
+  if (limits.rowCount !== 2) {
+    throw new Error("Missing application write limit primary or foreign key");
+  }
+}
 
-const db = drizzle({ client: pool });
-await migrate(db, { migrationsFolder: "./drizzle" });
-await pool.end();
+try {
+  await recordAppliedMigrations();
+  await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
+  await verifySchema();
+} finally {
+  await pool.end();
+}

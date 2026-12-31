@@ -1,15 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-import { ApiResponse } from "@/types/api";
-import { guardApplicationEdit } from "@/lib/apply/guard";
+import { withApplicationEdit } from "@/lib/apply/guard";
 import { saveTeamEssay } from "@/lib/db/queries/team";
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse>> {
-  const guard = await guardApplicationEdit();
-  if (!guard.ok) return guard.response;
-
+export const POST = withApplicationEdit(async (user, req) => {
   const body = await req.json().catch(() => null);
   if (typeof body?.essay !== "string") {
     return NextResponse.json(
@@ -18,9 +12,9 @@ export async function POST(
     );
   }
 
-  const result = await saveTeamEssay(guard.userId, body.essay);
+  const result = await saveTeamEssay(user.id, body.essay);
   return NextResponse.json(
     { success: result.success, message: result.message },
     { status: result.success ? 200 : 400 },
   );
-}
+});

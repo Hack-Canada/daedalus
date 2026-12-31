@@ -1,17 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 
-import { ApiResponse } from "@/types/api";
 import { isApplyTrack } from "@/config/apply";
-import { guardApplicationEdit } from "@/lib/apply/guard";
+import { withApplicationEdit } from "@/lib/apply/guard";
 import { setApplicationTrack } from "@/lib/db/queries/team";
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse>> {
-  const guard = await guardApplicationEdit();
-  if (!guard.ok) return guard.response;
-
-  if (guard.user.role !== "unassigned" || guard.user.status !== "not_applied") {
+export const POST = withApplicationEdit(async (user, req) => {
+  if (user.role !== "unassigned" || user.status !== "not_applied") {
     return NextResponse.json({
       success: false,
       message: "This application can no longer change tracks.",
@@ -28,9 +22,9 @@ export async function POST(
     );
   }
 
-  const result = await setApplicationTrack(guard.userId, track);
+  const result = await setApplicationTrack(user.id, track);
   return NextResponse.json(
     { success: result.success, message: result.message },
     { status: result.success ? 200 : 400 },
   );
-}
+});

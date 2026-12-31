@@ -35,8 +35,15 @@ const pool =
     connectionString,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 2000,
+    // Neon WebSocket connects from a laptop often take longer than 2s.
+    connectionTimeoutMillis: 10_000,
   });
+
+if (!reused) {
+  pool.on("error", (error) => {
+    console.error("Database pool:", error instanceof Error ? error.message : error);
+  });
+}
 
 export const db = reused?.db ?? drizzle({ client: pool, schema: schema });
 

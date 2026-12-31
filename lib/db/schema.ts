@@ -821,6 +821,8 @@ export const walletPasses = pgTable("walletPass", {
   design: text("design").notNull(),
   serialNumber: text("serialNumber"),
   shareUrl: text("shareUrl"),
+  installEventAt: timestamp("installEventAt", { withTimezone: true }),
+  installRewarded: boolean("installRewarded").notNull().default(false),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("createdAt")
     .notNull()

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { artworkForRole, passArtwork, passFileName, passIdentity, passSchool } from "./artwork";
-import { fillTemplate, walletClient } from "./client";
+import { fillTemplate, MissingWalletPass, walletClient } from "./client";
 import { walletDevice } from "./device";
+import { validWalletSignature, walletEvent, walletRewardDelta } from "./webhook";
 import {
   hackerDesignFor,
   hackerSchool,
@@ -267,4 +269,59 @@ assert.deepEqual(walletDevice("Mozilla/5.0 (Linux; Android 14; Pixel Tablet)"), 
 });
 
 await checkTemplateSync();
+const longQr = profileQrValue("12345678-1234-1234-1234-123456789abc");
+for (const design of ["first-light", "welcome-back", "flag-captured"] as const) {
+  const attendee = { ...templated, design, qrValue: longQr };
+  const client = walletClient("test", (async (_url, init) => {
+    if (init?.method === "POST") {
+      assert.equal(JSON.parse(String(init.body)).barcodeValue, longQr);
+      return Response.json({ serialNumber: "serial", shareUrl: "https://example.org" });
+    }
+    assert.equal(init?.method, "GET");
+    return Response.json({ body: walletPass(attendee) });
+  }) as typeof fetch);
+  await client.issue(attendee);
+  await client.syncPass("serial", attendee);
+}
+const missing = walletClient("test", (async () =>
+  Response.json({ error: "Pass not found" }, { status: 404 })) as typeof fetch);
+await assert.rejects(missing.syncPass("serial", templated), MissingWalletPass);
+
+const now = Date.now();
+const installed = {
+  type: "pass.installed",
+  timestamp: new Date(now).toISOString(),
+  data: { serialNumber: "serial", appleDevices: 1, googleSaves: 0 },
+};
+const body = Buffer.from(JSON.stringify(installed));
+const secret = `whsec_${Buffer.from("test").toString("base64")}`;
+function signedHeaders(time: number) {
+  const stamp = Math.floor(time / 1000).toString();
+  const signature = createHmac("sha256", "test").update(`id.${stamp}.`).update(body).digest("base64");
+  return new Headers({ "webhook-id": "id", "webhook-timestamp": stamp, "webhook-signature": `v1,${signature}` });
+}
+assert.ok(validWalletSignature(signedHeaders(now), body, secret));
+assert.ok(!validWalletSignature(signedHeaders(now), Buffer.from("{}"), secret));
+assert.ok(!validWalletSignature(signedHeaders(now - 301000), body, secret));
+const state = { installRewarded: false, installEventAt: null as Date | null };
+for (const [offset, type, appleDevices, googleSaves, expected] of [
+  [0, "pass.installed", 1, 0, 5],
+  [0, "pass.installed", 1, 0, null],
+  [1, "pass.installed", 1, 1, 0],
+  [2, "pass.removed", 0, 1, 0],
+  [3, "pass.removed", 0, 0, -5],
+  [1, "pass.installed", 1, 1, null],
+  [4, "pass.removed", 0, 0, 0],
+  [5, "pass.installed", 0, 1, 5],
+  [6, "pass.revoked", 0, 0, -5],
+] as const) {
+  const event = walletEvent.parse({
+    type, timestamp: new Date(now + offset).toISOString(),
+    data: { serialNumber: "serial", appleDevices, googleSaves },
+  });
+  const delta = walletRewardDelta(event, state);
+  assert.equal(delta, expected);
+  if (delta !== null) state.installEventAt = event.timestamp;
+  if (delta) state.installRewarded = delta > 0;
+}
 console.log("wallet pass check ok");

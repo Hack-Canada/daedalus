@@ -6,6 +6,9 @@ import {
 import { walletPass, type WalletDesign } from "./pass";
 
 const apiBase = "https://api.walletwallet.dev/api/passes";
+// WalletWallet caps template values at 64, but full passes allow longer barcodes.
+const templateQrLimit = 64;
+export class MissingWalletPass extends Error {}
 
 type PassField = { label?: string; value?: string; changeMessage?: string };
 
@@ -38,6 +41,10 @@ export function walletClient(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     if (!response.ok) {
+      if (method === "GET" && response.status === 404) {
+        const detail = await response.clone().json().catch(() => null);
+        if (detail?.error === "Pass not found") throw new MissingWalletPass();
+      }
       const detail = await response.text().catch(() => "");
       const error = new Error(
         detail
@@ -85,7 +92,8 @@ export function walletClient(
       team?: string;
       points?: number;
     }) {
-      const payload = isHackerDesign(attendee.design)
+      const payload =
+        isHackerDesign(attendee.design) && attendee.qrValue.length <= templateQrLimit
         ? {
             template: HACKER_TEMPLATES[attendee.design].id,
             values: hackerTemplateValues(attendee.design, attendee),
@@ -116,7 +124,10 @@ export function walletClient(
     ) {
       const url = passPath(serialNumber);
       const current = (await call("GET", `${url}/body`)) as PassBody;
-      if (isHackerDesign(attendee.design)) {
+      if (
+        isHackerDesign(attendee.design) &&
+        attendee.qrValue.length <= templateQrLimit
+      ) {
         const template = HACKER_TEMPLATES[attendee.design].id;
         const values = hackerTemplateValues(attendee.design, attendee);
         const same =
@@ -139,6 +150,9 @@ export function walletClient(
         }
       }
       if (current.template) {
+        if (isHackerDesign(attendee.design)) {
+          return call("PUT", url, walletPass(attendee));
+        }
         throw new Error("Template pass: update its values instead");
       }
       if (!current.body || typeof current.body !== "object") {
@@ -157,6 +171,7 @@ export function walletClient(
         label: string,
       ) => fields?.find((entry) => entry.label === label)?.value;
       if (
+        body.barcodeValue === next.barcodeValue &&
         body.primaryFields?.[0]?.value === attendee.name &&
         field(body.headerFields, next.headerFields[0].label) ===
           next.headerFields[0].value &&

@@ -6,13 +6,12 @@ import { loadEnvConfig } from "@next/env";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 
+import { migrationDatabaseConfig } from "../lib/db/connection-config";
+
 loadEnvConfig(process.cwd());
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set");
-}
-
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+const { connectionString } = migrationDatabaseConfig(process.env);
+const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
 
 // Existing databases were built before this journal was recorded. An empty
 // journal would replay 0001 and fail on the account primary key.
@@ -71,8 +70,10 @@ async function recordAppliedMigrations() {
   }
 }
 
-await recordAppliedMigrations();
-
-const db = drizzle({ client: pool });
-await migrate(db, { migrationsFolder: "./drizzle" });
-await pool.end();
+try {
+  await recordAppliedMigrations();
+  const db = drizzle({ client: pool });
+  await migrate(db, { migrationsFolder: "./drizzle" });
+} finally {
+  await pool.end();
+}

@@ -5,21 +5,24 @@ import {
   PASS_CREAM,
   passIdentity,
 } from "@/lib/wallet/artwork";
+import type { WalletDesign } from "@/lib/wallet/pass";
 
 export function PassCard({
   name,
   role,
+  design,
   profileUrl,
   school,
   points,
 }: {
   name: string;
   role: string;
+  design?: WalletDesign;
   profileUrl: string;
   school?: string;
   points?: number;
 }) {
-  const art = artworkForRole(role);
+  const art = artworkForRole(role, design);
   const identity = passIdentity(art.roleLabel, "", school);
   const longName = name.length > 18;
 

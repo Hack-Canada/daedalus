@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/auth";
 import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserPoints } from "@/lib/db/queries/points";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
+import { hackerDesignForEmail } from "@/lib/wallet/hacker-design";
 import { walletDevice } from "@/lib/wallet/device";
 import { BackButton } from "@/components/ui/back-button";
 import PageWrapper from "@/components/PageWrapper";
@@ -38,7 +39,11 @@ export default async function QRCodePage() {
   }
 
   const profileUrl = `https://app.hackcanada.org/profile/${currentUser.id}`;
-  const art = artworkForRole(currentUser.role);
+  const design =
+    currentUser.role === "hacker"
+      ? await hackerDesignForEmail(currentUser.email)
+      : undefined;
+  const art = artworkForRole(currentUser.role, design);
   const name = currentUser.name || "Guest";
   const school = await getPassSchool(currentUser.id, currentUser.role);
   const points =
@@ -67,6 +72,7 @@ export default async function QRCodePage() {
           <PassPreview
             name={name}
             role={currentUser.role}
+            design={design}
             roleLabel={art.roleLabel}
             profileUrl={profileUrl}
             school={school}

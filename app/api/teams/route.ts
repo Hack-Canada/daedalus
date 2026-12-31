@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 
 import { guardSignedIn } from "@/lib/apply/guard";
 import { invalid, teamResponse } from "@/lib/apply/team-http";
 import { createTeam } from "@/lib/db/queries/team";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 import { teamIssue, teamSettingsSchema } from "@/lib/validations/team";
 
 export async function POST(req: NextRequest) {
@@ -20,5 +21,6 @@ export async function POST(req: NextRequest) {
     parsed.data.isPublic,
     parsed.data.lookingFor ?? "",
   );
+  if (result.success) after(() => syncWalletPoints([guard.userId]));
   return teamResponse(result);
 }

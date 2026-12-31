@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { loadFont } from "@/lib/og";
 
 import { artworkForRole, PASS_CREAM, passIdentity } from "./artwork";
+import type { HackerDesign } from "./hacker-design";
 import { profileQrValue } from "./pass";
 
 export const PASS_IMAGE_SIZE = { width: 690, height: 1010 };
@@ -22,13 +23,15 @@ export async function renderPassImage({
   name,
   userId,
   school,
+  design,
 }: {
   role: string;
   name: string;
   userId: string;
   school?: string;
+  design?: HackerDesign;
 }) {
-  const art = artworkForRole(role);
+  const art = artworkForRole(role, design);
   const identity = passIdentity(art.roleLabel, "", school);
   const longName = name.length > 18;
   const [background, wideLogo, qr, rubik] = await Promise.all([
@@ -171,6 +174,7 @@ export async function renderPassPng(input: {
   name: string;
   userId: string;
   school?: string;
+  design?: HackerDesign;
 }) {
   const image = await renderPassImage(input);
   return Buffer.from(await image.arrayBuffer());

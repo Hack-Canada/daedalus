@@ -44,7 +44,7 @@ export type TeamMail =
   | { kind: "accepted"; to: string; name: string; teamName: string };
 
 type Result =
-  | { success: true; message: string; mail?: TeamMail }
+  | { success: true; message: string; mail?: TeamMail; userId?: string }
   | { success: false; message: string };
 
 function displayName(firstName: string | null, name: string) {
@@ -989,7 +989,12 @@ export async function decideTeamRequest(
             teamName: team.name,
           }
         : undefined;
-      return { success: true as const, message: "They're on the team.", mail };
+      return {
+        success: true as const,
+        message: "They're on the team.",
+        mail,
+        userId: request.userId,
+      };
     });
   } catch (error) {
     console.error("Decide team request failed:", error);

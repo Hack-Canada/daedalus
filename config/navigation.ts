@@ -1,4 +1,5 @@
 import {
+  Activity,
   Dices,
   Gavel,
   Globe,
@@ -68,6 +69,7 @@ export const navSections: NavSection[] = [
     label: "Crew",
     items: [
       { name: "Scanner", href: "/scanner", icon: ScanQrCode, requiresVolunteer: true },
+      { name: "Operations", href: "/operations", icon: Activity, requiresOrganizer: true },
       { name: "Points Manager", href: "/points-manager", icon: ListChecks, requiresOrganizer: true },
     ],
   },

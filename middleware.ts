@@ -44,6 +44,15 @@ function finish(res: NextResponse, stale: string[]) {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Operations verifies its own encrypted session and explicit allowlist.
+  // Skip the normal DB-backed auth callback during a primary database outage.
+  if (pathname === "/operations" || pathname.startsWith("/operations/")) {
+    const response = nextWithPath(req);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
   const session = await auth();
   const stale = session ? [] : staleSessionCookies(req);
 

@@ -165,6 +165,19 @@ export const emailVerificationTokens = pgTable("emailVerificationToken", {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
+// One reusable row per account and write category, never one per request.
+export const applicationWriteLimits = pgTable(
+  "applicationWriteLimit",
+  {
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    action: text("action").notNull(),
+    nextAt: timestamp("nextAt", { withTimezone: true }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.action] })],
+);
+
 export const hackerApplications = pgTable("hackerApplication", {
   id: text("id")
     .primaryKey()
@@ -821,6 +834,8 @@ export const walletPasses = pgTable("walletPass", {
   design: text("design").notNull(),
   serialNumber: text("serialNumber"),
   shareUrl: text("shareUrl"),
+  installEventAt: timestamp("installEventAt", { withTimezone: true }),
+  installRewarded: boolean("installRewarded").notNull().default(false),
   status: text("status").notNull().default("pending"),
   createdAt: timestamp("createdAt")
     .notNull()

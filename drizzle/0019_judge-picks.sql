@@ -18,7 +18,7 @@ WITH latest AS (
   SELECT '{"max":10,"rubric":[{"key":"overall","label":"Overall","weight":100}]}'::jsonb AS card
 )
 INSERT INTO "judgingRule" ("eventId", "key", "version", "value", "createdBy")
-SELECT "eventId", 'scoring', "version" + 1, card, 'Migration 0017'
+SELECT "eventId", 'scoring', "version" + 1, card, 'Migration 0019'
 FROM latest CROSS JOIN proposal
 WHERE "value" = '{"max":10,"rubric":[
   {"key":"technical","label":"Technical execution","weight":40},

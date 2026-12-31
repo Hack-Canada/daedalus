@@ -70,6 +70,17 @@ export function ensureAcceptanceGrantTable() {
   return acceptanceGrantTable;
 }
 
+let walletInstallColumns: Promise<unknown> | null = null;
+
+export function ensureWalletInstallColumns() {
+  walletInstallColumns ??= db.execute(sql`
+    ALTER TABLE "walletPass"
+      ADD COLUMN IF NOT EXISTS "installEventAt" timestamptz,
+      ADD COLUMN IF NOT EXISTS "installRewarded" boolean NOT NULL DEFAULT false
+  `);
+  return walletInstallColumns;
+}
+
 let bettingTables: Promise<void> | null = null;
 
 export function ensureBettingTables() {

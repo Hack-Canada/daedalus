@@ -151,12 +151,12 @@ async function admin(query: string) {
 }
 
 /** Drops and recreates one of this script's own databases, then migrates it. */
-export async function createDatabase(name: string) {
+export async function createDatabase(name: string, migrationsFolder?: string) {
   if (!/^hc_judging_[a-z0-9_]+$/.test(name))
     throw new Error(`Refusing to recreate ${name}`);
   await admin(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
   await admin(`CREATE DATABASE "${name}"`);
-  await migrateDatabase(name);
+  await migrateDatabase(name, migrationsFolder);
 }
 
 export async function cloneDatabase(from: string, name: string) {
@@ -189,7 +189,7 @@ async function baselineSql(): Promise<string[]> {
   return kit.generateMigration(kit.generateDrizzleJson({}), first);
 }
 
-export async function migrateDatabase(name: string) {
+export async function migrateDatabase(name: string, migrationsFolder = path.join(ROOT, "drizzle")) {
   const pool = openPool(name, 1);
   try {
     await requireOwnCluster(pool);
@@ -198,7 +198,7 @@ export async function migrateDatabase(name: string) {
       for (const statement of await baselineSql()) await pool.query(statement);
     }
     await migrate(drizzle({ client: pool }), {
-      migrationsFolder: path.join(ROOT, "drizzle"),
+      migrationsFolder,
     });
     // The seeder refuses any database without this marker.
     await pool.query(`CREATE SCHEMA IF NOT EXISTS rehearsal`);

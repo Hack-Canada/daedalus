@@ -1,6 +1,6 @@
 {
-  "id": "82ed3800-b6b5-4685-89d3-2248d22012aa",
-  "prevId": "d19c4e70-2b58-4a11-8f63-0a7e5c91b4d2",
+  "id": "ed926334-dd14-4000-a4e5-7334428a344d",
+  "prevId": "815512c7-29f1-42b2-b1ca-ac704cb1b6c9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -248,6 +248,59 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.applicationWriteLimit": {
+      "name": "applicationWriteLimit",
+      "schema": "",
+      "columns": {
+        "userId": {
+          "name": "userId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "nextAt": {
+          "name": "nextAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "applicationWriteLimit_userId_user_id_fk": {
+          "name": "applicationWriteLimit_userId_user_id_fk",
+          "tableFrom": "applicationWriteLimit",
+          "tableTo": "user",
+          "columnsFrom": [
+            "userId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "applicationWriteLimit_userId_action_pk": {
+          "name": "applicationWriteLimit_userId_action_pk",
+          "columns": [
+            "userId",
+            "action"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -3231,6 +3284,19 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "installEventAt": {
+          "name": "installEventAt",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "installRewarded": {
+          "name": "installRewarded",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "status": {
           "name": "status",

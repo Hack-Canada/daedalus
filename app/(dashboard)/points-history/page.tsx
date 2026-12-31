@@ -98,6 +98,9 @@ export default async function PointsHistoryPage() {
       return `Met a hacker (${metadata.visitCount || 0} so far)`;
     }
     if (metadata?.type === "profile_complete") return "Finished your profile";
+    if (metadata?.type === "wallet_install") {
+      return points > 0 ? "Added pass to Wallet" : "Wallet pass bonus removed";
+    }
     if (metadata?.type === "bet_placed") return `Bet: ${metadata.question || "Market"}`;
     if (metadata?.type === "bet_won") return `Bet won: ${metadata.question || "Market"}`;
     if (metadata?.type === "bet_refund") return `Bet refunded: ${metadata.question || "Market"}`;
@@ -107,7 +110,10 @@ export default async function PointsHistoryPage() {
   };
 
   const earned = transactions
-    .filter((t) => t.points > 0 && (t.metadata as TransactionMetadata | null)?.type !== "bet_refund")
+    .filter((t) => {
+      const type = (t.metadata as TransactionMetadata | null)?.type;
+      return type === "wallet_install" || (t.points > 0 && type !== "bet_refund");
+    })
     .reduce((n, t) => n + t.points, 0);
   const SPENDING = new Set(["shop_redemption", "bet_placed", "minigame_lost"]);
   const refunded = transactions
@@ -126,6 +132,9 @@ export default async function PointsHistoryPage() {
           </h1>
           <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
             Everything you&apos;ve earned and spent during the event.
+            {currentUser.role === "hacker"
+              ? " Scanning another hacker's profile grants 1 point. Adding your pass to your device gives 5."
+              : ""}
           </p>
         </div>
 

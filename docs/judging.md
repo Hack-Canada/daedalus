@@ -45,7 +45,9 @@ page or clock, and ignores rehearsal events.
 
 ## Before the event
 
-1. Run the migrations (`0014` to `0018`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
+Use `npm run judging:test -- migrations` to rehearse the upgrade locally from the baseline, wallet rewards, and application limits. This also tests reruns and verifies that a missing scheduling constraint blocks deployment.
+
+1. Run `bun run db:migrate` before deploying. Keep wallet rewards at `0014`. Both branches share schema reconciliation and application limits (`0015`–`0016`), followed by judging (`0017`–`0020`). `0018` installs `btree_gist`. Stop if schema verification fails.
 2. Optional: set `JUDGING_GITHUB_TOKEN`, a read-only token, so repository checks don't hit GitHub's anonymous limit. Without it, some repositories are listed for an organizer to check by hand.
 3. A portal admin opens `/judging` and names the event. They become the first judging lead.
 4. In Setup, add rooms, pairs, walking times, sponsors, codes, judges and volunteers.
@@ -55,7 +57,7 @@ page or clock, and ignores rehearsal events.
 
 ## Policy and timing
 
-Each general judge rates the project once from 0 to 10. Track rubrics are separate. Migration `0017` proposes the new scorecard only for events using the previous default with no general scorecards. Approve it in Setup. Custom rubrics and events with existing general scores keep their rules. Judges can draft notes on booked teams and file scores once they sit on the panel. Only feedback marked for teams can be released. Add a Devpost project URL at submission to show it in both schedules.
+Each general judge rates the project once from 0 to 10. Track rubrics are separate. Migration `0019` proposes the new scorecard only for events using the previous default with no general scorecards. Approve it in Setup. Custom rubrics and events with existing general scores keep their rules. Judges can draft notes on booked teams and file scores once they sit on the panel. Only feedback marked for teams can be released. Add a Devpost project URL at submission to show it in both schedules.
 
 Plan for at least two presented projects in every participating room. A room with fewer than two cannot submit its picks. Collect Devpost links before the submission cutoff. The generated schedule flags missing links before release.
 
@@ -77,7 +79,7 @@ Keep the portal home or team itinerary open for in-app reminders at ten and thre
 - `lib/judging/snapshots` holds every read, one per role.
 - `lib/judging/live` tells pages when to read again. See below.
 - Scores are kept in the browser (IndexedDB) until the server confirms them.
-- Postgres constraints, in `0016`, stop double bookings even if the code is wrong.
+- Postgres constraints, in `0018`, stop double bookings even if the code is wrong.
 
 ## Live updates
 

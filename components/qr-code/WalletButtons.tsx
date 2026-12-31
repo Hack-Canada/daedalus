@@ -16,8 +16,10 @@ export function WalletButtons({
 }) {
   const [shareUrl, setShareUrl] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [retryIn, setRetryIn] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const trackedWallet = useRef(false);
+  const started = useRef(false);
   const walletName = appleFirst ? "Apple Wallet" : "Google Wallet";
 
   const markWalletCreated = (url: string) => {
@@ -33,21 +35,24 @@ export function WalletButtons({
     setPending(true);
     setError(null);
     try {
-      const response = await fetch("/api/wallet/pass", { method: "POST" });
-      const result = await response.json();
-      if (response.status === 409) {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        const retry = await fetch("/api/wallet/pass", { method: "POST" });
-        const retried = await retry.json();
-        if (!retry.ok || !retried.success || !retried.data?.shareUrl) {
-          throw new Error(retried.message || "Could not create a wallet pass");
+      for (let attempt = 0; ; attempt++) {
+        const response = await fetch("/api/wallet/pass", { method: "POST" });
+        const result = response.headers.get("content-type")?.includes("application/json")
+          ? await response.json()
+          : null;
+        if (response.status === 409 && attempt < 3) {
+          for (let seconds = 3; seconds > 0; seconds--) {
+            setRetryIn(seconds);
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+          setRetryIn(0);
+          continue;
         }
-        return markWalletCreated(retried.data.shareUrl);
+        if (!response.ok || !result?.success || !result.data?.shareUrl) {
+          throw new Error(result?.message || "Could not create a wallet pass. Please try again.");
+        }
+        return markWalletCreated(result.data.shareUrl);
       }
-      if (!response.ok || !result.success || !result.data?.shareUrl) {
-        throw new Error(result.message || "Could not create a wallet pass");
-      }
-      return markWalletCreated(result.data.shareUrl);
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "Couldn't prepare your wallet pass";
@@ -59,6 +64,8 @@ export function WalletButtons({
   };
 
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
     void issue().catch(() => undefined);
     // Issue once so desktop can show the share QR without a second click.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -124,7 +131,11 @@ export function WalletButtons({
         </button>
       )}
       {pending && !shareUrl && (
-        <p className="mt-3 text-sm text-[#3b4a5a]">Preparing your pass…</p>
+        <p role="status" className="mt-3 text-sm text-[#3b4a5a]">
+          {retryIn
+            ? `Your pass is still being prepared. Checking again in ${retryIn}s…`
+            : "Preparing your pass…"}
+        </p>
       )}
       {error && (
         <div className="mt-3 flex flex-wrap items-center gap-3">

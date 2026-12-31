@@ -107,8 +107,11 @@ function Start({
 }
 
 /** Edits are saved as they're typed, field by field, so teammates can share. */
-function useDraft(server: DraftFields, refresh: () => Promise<void>, userId: string) {
+function useDraft(server: DraftFields, serverRevision: number, refresh: () => Promise<void>, userId: string) {
   const [patch, setPatch] = useState<Patch>({});
+  // Saved words the page hasn't read back yet, because its refresh failed or lost a race.
+  const [unread, setUnread] = useState<{ patch: Patch; revision: number } | null>(null);
+  if (unread && serverRevision >= unread.revision) setUnread(null);
   const [state, setState] = useState<"saved" | "saving" | "error">("saved");
   const [problem, setProblem] = useState("");
   const pending = useRef<Patch>({});
@@ -125,9 +128,10 @@ function useDraft(server: DraftFields, refresh: () => Promise<void>, userId: str
     setState("saving");
     const save = async () => {
       try {
-        await sendCommand("project.save", { patch: sent }, { as: userId });
+        const { draftRevision } = await sendCommand("project.save", { patch: sent }, { as: userId });
         await refresh();
-        // Drop the overlay, except where someone typed again meanwhile.
+        setUnread((u) => ({ patch: addPatch(u?.patch ?? {}, sent), revision: draftRevision }));
+        // Only what was typed meanwhile is still unsaved.
         setPatch(pending.current);
         setState(Object.keys(pending.current).length ? "saving" : "saved");
         return true;
@@ -174,7 +178,7 @@ function useDraft(server: DraftFields, refresh: () => Promise<void>, userId: str
     };
   }, [flush]);
 
-  return { draft: mergeDraft(server, patch), change, flush, state, problem };
+  return { draft: mergeDraft(server, addPatch(unread?.patch ?? {}, patch)), change, flush, state, problem };
 }
 
 function Editor({
@@ -187,7 +191,7 @@ function Editor({
   userId: string;
 }) {
   const { project, tracks } = data;
-  const { draft, change, flush, state, problem } = useDraft(project.draft, refresh, userId);
+  const { draft, change, flush, state, problem } = useDraft(project.draft, project.draftRevision, refresh, userId);
   const { act, busy } = useAct(refresh);
   const [checked, setChecked] = useState(false);
   const [refused, setRefused] = useState<Record<string, string>>({});

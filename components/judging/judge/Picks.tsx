@@ -258,7 +258,7 @@ function Selection({
             </ul>
           </details>
           <Button
-            className="h-14 min-w-32 text-lg font-bold max-[380px]:h-12 max-[380px]:flex-1 sm:min-w-40"
+            className="h-14 w-36 text-lg leading-tight font-bold max-[380px]:h-12 max-[380px]:flex-1 sm:w-48"
             aria-live="polite"
             disabled={data.pending || selected.length !== 2 || saved || over || !!busy || !!draft}
             loading={busy === "pick.submit"}

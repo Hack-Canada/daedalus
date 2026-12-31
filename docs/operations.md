@@ -83,6 +83,8 @@ failed = failedAt IS NOT NULL
 oldest = maximum age of pending createdAt; 0 only when no pending jobs
 ```
 
+Cancelled jobs are excluded from the pending count, oldest pending age and attempts on pending jobs.
+
 No recipients, payloads or per-user details are queried. An absent table is “not configured,” not an error count of zero. Counts cover all kinds; no unreliable guess about “critical” job kind names is made.
 
 ## Read-only adapters

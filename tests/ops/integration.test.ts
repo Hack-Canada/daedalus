@@ -220,11 +220,11 @@ test("delivery aggregate follows the parent table contract without reading recip
     ('v','verify','queue-user','v',2,now()-interval '5 minutes',NULL,NULL,NULL),
     ('r','reset','queue-user','r',1,now(),now(),NULL,NULL),
     ('a','application','queue-user','a',3,now(),NULL,now(),NULL),
-    ('c','verify','queue-user','c',2,now(),NULL,NULL,now())`);
+    ('c','verify','queue-user','c',50,now()-interval '1 day',NULL,NULL,now())`);
   const { rows } = await primary.query(aggregateQueries.queue!);
   assert.equal(rows[0]["queue.pending"], 1);
   assert.equal(rows[0]["queue.failed"], 1);
   assert.equal(rows[0]["queue.attempts"], 2);
-  assert.ok(rows[0]["queue.oldest"] >= 299);
+  assert.ok(rows[0]["queue.oldest"] >= 299 && rows[0]["queue.oldest"] < 600);
   assert.ok(!JSON.stringify(rows).includes("example.invalid"));
 });

@@ -38,13 +38,17 @@ const pool =
     connectionTimeoutMillis: 2000,
   });
 
+// A disconnected idle client emits an error outside the request promise.
+// The pool discards it. Keep that error from terminating the worker.
+if (!reused) {
+  pool.on("error", () => console.error("Idle database connection lost"));
+}
+
 export const db = reused?.db ?? drizzle({ client: pool, schema: schema });
 
-if (process.env.NODE_ENV !== "production") {
-  globalThis._pool = pool;
-  globalThis._db = db;
-  globalThis._poolUrl = connectionString;
-}
+globalThis._pool = pool;
+globalThis._db = db;
+globalThis._poolUrl = connectionString;
 
 let decisionEmailColumn: Promise<unknown> | null = null;
 

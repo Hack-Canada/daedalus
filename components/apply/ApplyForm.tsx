@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -130,12 +130,37 @@ export function ApplyForm({
         email: userEmail,
       }),
     });
-    const result = (await response.json()) as {
+    const result = (await response.json().catch(() => null)) as null | {
       success: boolean;
       message: string;
     };
-    if (!result.success) throw new Error(result.message);
+    if (!response.ok || !result?.success) {
+      const retry = Number(response.headers.get("Retry-After"));
+      if ((response.status === 429 || response.status === 503) && retry > 0) {
+        throw new Error(`Please try again in ${retry} second${retry === 1 ? "" : "s"}.`);
+      }
+      throw new Error(result?.message || "Could not save your application. Please try again.");
+    }
     return result.message;
+  };
+
+  // Button disabled state takes a render. Ignore repeated clicks and Enter
+  // synchronously, including while validation is still running.
+  const writing = useRef(false);
+  const submitted = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const runOnce = async (action: () => Promise<void>) => {
+    if (writing.current || resumeUploading) return;
+    writing.current = true;
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      if (!submitted.current) {
+        writing.current = false;
+        setBusy(false);
+      }
+    }
   };
 
   const onSave = async () => {
@@ -192,6 +217,7 @@ export function ApplyForm({
   const onSubmit = form.handleSubmit(async (values) => {
     try {
       await persist("/api/application/submit", values);
+      submitted.current = true;
       router.push("/apply?submitted=1");
       router.refresh();
     } catch (error) {
@@ -204,14 +230,11 @@ export function ApplyForm({
       <form
         id="apply-form"
         className="space-y-12"
-        onSubmit={
-          onLastPage
-            ? onSubmit
-            : (event) => {
-                event.preventDefault();
-                void onNext();
-              }
-        }
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!onLastPage) void runOnce(onNext);
+          else if (canSubmit && teamReady) void runOnce(onSubmit);
+        }}
         noValidate
       >
         <div className="space-y-4">
@@ -269,6 +292,7 @@ export function ApplyForm({
               type="button"
               variant="outline"
               className={actionButton}
+              disabled={busy}
               onClick={() => {
                 setStep(0);
                 window.scrollTo({ top: 0 });
@@ -282,8 +306,8 @@ export function ApplyForm({
               type="button"
               variant="outline"
               className={actionButton}
-              disabled={form.formState.isSubmitting || resumeUploading}
-              onClick={() => void onSave()}
+              disabled={busy || resumeUploading}
+              onClick={() => void runOnce(onSave)}
             >
               Save draft
             </Button>
@@ -292,8 +316,8 @@ export function ApplyForm({
             <Button
               type="button"
               className={actionButton}
-              disabled={resumeUploading}
-              onClick={() => void onNext()}
+              disabled={busy || resumeUploading}
+              onClick={() => void runOnce(onNext)}
             >
               {resumeUploading ? "Uploading resume..." : "Next"}
             </Button>
@@ -303,7 +327,7 @@ export function ApplyForm({
               type="submit"
               className={actionButton}
               disabled={
-                form.formState.isSubmitting || resumeUploading || !teamReady
+                busy || resumeUploading || !teamReady
               }
             >
               {resumeUploading

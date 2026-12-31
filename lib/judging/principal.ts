@@ -114,29 +114,34 @@ export async function resolvePrincipal(
 
   if (!session.userId) return principal;
   const [user] = await reader
-    .select()
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      role: users.role,
+      emailVerified: users.emailVerified,
+      projectId: judgingMembers.projectId,
+    })
     .from(users)
-    .where(eq(users.id, session.userId));
-  if (!user) return principal;
-
-  const [member] = await reader
-    .select({ projectId: judgingMembers.projectId })
-    .from(judgingMembers)
-    .where(
+    .leftJoin(
+      judgingMembers,
       and(
         eq(judgingMembers.eventId, event.id),
-        eq(judgingMembers.userId, user.id),
+        eq(judgingMembers.userId, users.id),
         isNull(judgingMembers.removedAt),
         // An invite is not membership.
         isNotNull(judgingMembers.joinedAt),
       ),
-    );
+    )
+    .where(eq(users.id, session.userId));
+  if (!user) return principal;
+
   principal.user = {
     id: user.id,
     name: user.name,
     email: user.email.toLowerCase(),
     role: user.role,
-    projectId: member?.projectId ?? null,
+    projectId: user.projectId,
   };
 
   const grants = await reader

@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
-import { databaseNow } from "@/lib/judging/command";
 import { missing } from "@/lib/judging/errors";
-import { errorResponse, snapshotResponse } from "@/lib/judging/http";
+import { errorResponse } from "@/lib/judging/http";
+import { serveView } from "@/lib/judging/live/serve";
 import { getActiveEvent } from "@/lib/judging/principal";
-import { displayView } from "@/lib/judging/snapshots/display";
+import { displayRoom, displayView } from "@/lib/judging/snapshots/display";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +15,16 @@ export async function GET(
   try {
     const event = await getActiveEvent(db);
     const { room } = await params;
-    const now = event && (await databaseNow(db, event));
-    const data = now && (await displayView(db, event, room, now));
-    if (!data) throw missing("No screen for that room.");
-    return snapshotResponse(req, `display|${room}`, now, data);
+    const found = event && (await displayRoom(db, event.id, room));
+    if (!found) throw missing("No screen for that room.");
+    return await serveView(req, db, event, {
+      name: "display",
+      // The name is read before the versions, so it is part of the check too.
+      params: `${room}|${found.name}`,
+      who: null,
+      topics: ["event", "display", `room:${found.id}`],
+      build: (now) => displayView(db, event, found, now),
+    });
   } catch (error) {
     return errorResponse(error);
   }

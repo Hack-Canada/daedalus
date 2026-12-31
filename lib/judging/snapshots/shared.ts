@@ -18,6 +18,7 @@ import {
   type Reader,
 } from "../principal";
 import { projectLane } from "../scheduler/replan";
+import { submitted } from "../submitted";
 import { loadWorld, type Loaded, type VisitRow } from "../world";
 
 export type View = {
@@ -50,7 +51,8 @@ export async function projectNames(
       id: judgingProjects.id,
       number: judgingProjects.number,
       status: judgingProjects.status,
-      payload: judgingSubmissions.payload,
+      name: submitted.name,
+      summary: submitted.summary,
       extraTravelSeconds: judgingProjects.extraTravelSeconds,
       publicLabel: judgingProjects.publicLabel,
     })
@@ -65,8 +67,8 @@ export async function projectNames(
       r.id,
       {
         number: r.number,
-        name: r.payload.name,
-        summary: r.payload.summary,
+        name: r.name,
+        summary: r.summary,
         withdrawn: r.status === "withdrawn",
         settings: { extraTravelSeconds: r.extraTravelSeconds, publicLabel: r.publicLabel },
       },

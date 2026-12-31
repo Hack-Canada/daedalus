@@ -12,7 +12,7 @@ import {
 } from "@/lib/judging/client/snapshot";
 import { nextStop, reminderDue, type Stop } from "@/lib/judging/client/next-stop";
 import type { Viewer } from "@/lib/judging/page";
-import type { ItineraryItem, TeamView } from "@/lib/judging/snapshots/team";
+import type { ItineraryItem, TodayView } from "@/lib/judging/snapshots/team";
 import { formatTime } from "@/lib/judging/time";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -20,12 +20,12 @@ import { Button } from "@/components/ui/button";
 import { Countdown, NoteDialog, PhaseClock, selectClass, Strip } from "../bits";
 import { Frame } from "../Frame";
 
-type Project = NonNullable<TeamView["project"]>;
+type Project = NonNullable<TodayView["project"]>;
 
-export function Team({ viewer, initial }: { viewer: Viewer; initial: Initial<TeamView> }) {
+export function Team({ viewer, initial }: { viewer: Viewer; initial: Initial<TodayView> }) {
   // Near a demo the answer matters more, so it is checked more often.
   const [near, setNear] = useState(false);
-  const live = useSnapshot<TeamView>("/api/judging/view/team", initial, near ? 4000 : 8000);
+  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, near ? 4000 : 8000);
   const { data } = live;
   return (
     <Frame
@@ -47,7 +47,7 @@ function Today({
   refresh,
   onNear,
 }: {
-  data: TeamView;
+  data: TodayView;
   refresh: () => Promise<void>;
   onNear: (near: boolean) => void;
 }) {
@@ -134,7 +134,7 @@ function Today({
 
       {project?.submission ? (
         <p className="mt-8 text-sm text-textMuted">
-          {project.submission.payload.name} received at {formatTime(project.submission.receivedAt)}.{" "}
+          {project.submission.name} received at {formatTime(project.submission.receivedAt)}.{" "}
           <a href="/judging/submit" className="text-primary underline underline-offset-4">
             View submission
           </a>
@@ -258,7 +258,7 @@ export function PlainSign({
   project,
   finished,
 }: {
-  data: TeamView;
+  data: TodayView;
   project: Project | null;
   finished: boolean;
 }) {

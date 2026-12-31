@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { JudgingError } from "./errors";
+import type { LivePass } from "./live/pass";
 
 const PRIVATE = { "Cache-Control": "private, no-store" };
 
@@ -45,23 +46,35 @@ export async function readJson(req: Request, limit = 100_000) {
   throw new JudgingError("That request couldn't be read.");
 }
 
+const hash = (text: string) => createHash("sha256").update(text).digest("base64url").slice(0, 22);
+
 /**
  * Sends a snapshot with the server clock in a header, and 304 when nothing
- * changed. Call it only after the caller was authorized for this data: the tag
- * covers the audience, so one person's tag never matches another's.
+ * changed. A tag has two halves. The stamp covers what the answer depends on,
+ * and matching it skips the build. The other covers the answer itself, so a
+ * rebuild that comes out the same still isn't sent again. Both cover who is
+ * asking, so one person's tag never matches another's.
  */
-export function snapshotResponse(
+export async function snapshotResponse(
   req: Request,
-  audience: string,
-  now: Date,
-  data: unknown,
+  { audience, now, stamp, pass, build }: {
+    audience: string;
+    now: Date;
+    stamp: string | null;
+    pass: LivePass | null;
+    build: () => Promise<unknown>;
+  },
 ) {
-  const body = JSON.stringify(data);
-  const etag = `"${createHash("sha256").update(`${audience}\n${body}`).digest("base64url").slice(0, 32)}"`;
-  const headers = { ...PRIVATE, ETag: etag, "X-Server-Now": String(now.getTime()) };
-  if (req.headers.get("if-none-match") === etag)
-    return new Response(null, { status: 304, headers });
-  return new Response(body, {
-    headers: { ...headers, "Content-Type": "application/json" },
+  const headers: Record<string, string> = { ...PRIVATE, "X-Server-Now": String(now.getTime()) };
+  if (pass) headers["X-Judging-Live"] = JSON.stringify(pass);
+  const seen = /^(?:W\/)?"([\w-]*)\.([\w-]+)"$/.exec(req.headers.get("if-none-match") ?? "");
+  const same = (body: string) =>
+    new Response(null, { status: 304, headers: { ...headers, ETag: `"${stamp ?? ""}.${body}"` } });
+  if (stamp && seen?.[1] === stamp) return same(seen[2]);
+  const text = JSON.stringify(await build());
+  const body = hash(`${audience}\n${text}`);
+  if (seen?.[2] === body) return same(body);
+  return new Response(text, {
+    headers: { ...headers, ETag: `"${stamp ?? ""}.${body}"`, "Content-Type": "application/json" },
   });
 }

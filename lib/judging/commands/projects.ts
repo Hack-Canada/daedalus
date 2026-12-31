@@ -187,6 +187,7 @@ export const projectCommands = {
           joinedAt: ctx.now,
         })),
       );
+      ctx.touch(...people.map((p) => `person:${p.email.toLowerCase()}` as const));
       return { projectId: project.id };
     },
   }),
@@ -195,6 +196,7 @@ export const projectCommands = {
   "project.save": command({
     input: z.object({ patch }),
     allow: requireProject,
+    quiet: true,
     detail: ({ patch }) => ({ fields: Object.keys(patch) }),
     async run(ctx, input) {
       const { projectId } = requireProject(ctx.who);
@@ -221,6 +223,21 @@ export const projectCommands = {
         })
         .where(eq(judgingProjects.id, projectId))
         .returning({ draftRevision: judgingProjects.draftRevision });
+      ctx.touch(`project:${projectId}`);
+      if (draft.name !== old.name) {
+        // An invite shows the project's name.
+        const invited = await ctx.tx
+          .select({ email: judgingMembers.email })
+          .from(judgingMembers)
+          .where(
+            and(
+              eq(judgingMembers.projectId, projectId),
+              isNull(judgingMembers.joinedAt),
+              isNull(judgingMembers.removedAt),
+            ),
+          );
+        ctx.touch(...invited.map((m) => `person:${m.email}` as const));
+      }
       return row;
     },
   }),
@@ -253,6 +270,7 @@ export const projectCommands = {
   "project.invite": command({
     input: z.object({ email: z.string().trim().toLowerCase().email("Enter an email.") }),
     allow: requireProject,
+    quiet: true,
     async run(ctx, input) {
       const { projectId } = requireProject(ctx.who);
       const { now } = await lockProject(ctx, projectId);
@@ -270,12 +288,14 @@ export const projectCommands = {
         name: input.email,
         email: input.email,
       });
+      ctx.touch(`project:${projectId}`, `person:${input.email}`);
     },
   }),
 
   "project.join": command({
     input: z.object({ memberId: id }),
     allow: hacker,
+    quiet: true,
     async run(ctx, input) {
       const me = ctx.who.user!;
       const [invite] = await ctx.tx
@@ -299,6 +319,7 @@ export const projectCommands = {
         .update(judgingMembers)
         .set({ userId: me.id, name: me.name, joinedAt: now })
         .where(eq(judgingMembers.id, invite.id));
+      ctx.touch(`project:${invite.projectId}`, `person:${me.email}`);
     },
   }),
 
@@ -306,6 +327,7 @@ export const projectCommands = {
   "project.remove": command({
     input: z.object({ memberId: id }),
     allow: requireProject,
+    quiet: true,
     async run(ctx, input) {
       const { projectId } = requireProject(ctx.who);
       const { project, now } = await lockProject(ctx, projectId);
@@ -324,6 +346,7 @@ export const projectCommands = {
         .update(judgingMembers)
         .set({ removedAt: now })
         .where(eq(judgingMembers.id, target.id));
+      ctx.touch(`project:${projectId}`, `person:${target.email}`);
     },
   }),
 
@@ -331,6 +354,7 @@ export const projectCommands = {
   "member.promo": command({
     input: z.object({ consent: z.boolean() }),
     allow: requireProject,
+    quiet: true,
     async run(ctx, input) {
       const { projectId, user } = requireProject(ctx.who);
       await ctx.tx
@@ -343,6 +367,7 @@ export const projectCommands = {
             isNull(judgingMembers.removedAt),
           ),
         );
+      ctx.touch(`project:${projectId}`);
     },
   }),
 
@@ -357,6 +382,7 @@ export const projectCommands = {
         .refine((v) => !v || isSafeUrl(v), "Add a full link, starting with https://"),
     }),
     allow: requireProject,
+    quiet: true,
     async run(ctx, input) {
       const { projectId } = requireProject(ctx.who);
       const { project, now } = await lockProject(ctx, projectId);
@@ -380,6 +406,7 @@ export const projectCommands = {
         createdBy: ctx.actor.name,
         createdAt: now,
       });
+      ctx.touch(`project:${projectId}`);
     },
   }),
 
@@ -413,6 +440,7 @@ export const projectCommands = {
         .update(judgingProjects)
         .set({ status: "withdrawn", updatedAt: ctx.now })
         .where(eq(judgingProjects.id, project.id));
+      ctx.touch("crew", `project:${project.id}`);
     },
   }),
 
@@ -424,11 +452,15 @@ export const projectCommands = {
     }),
     allow: requireOrganizer,
     async run(ctx, { projectId, ...set }) {
-      await lockProject(ctx, projectId);
+      const { project } = await lockProject(ctx, projectId);
       await ctx.tx
         .update(judgingProjects)
         .set({ ...set, updatedAt: ctx.now })
         .where(eq(judgingProjects.id, projectId));
+      ctx.touch("crew");
+      // Room screens show the label, and shouldn't hear about anything else.
+      if (set.publicLabel !== undefined && (set.publicLabel || null) !== (project.publicLabel || null))
+        ctx.touch("display");
     },
   }),
 };
@@ -504,5 +536,8 @@ async function submit(
     .update(judgingProjects)
     .set({ status: "submitted", submissionId: submission.id, updatedAt: now })
     .where(eq(judgingProjects.id, projectId));
+  ctx.touch("crew", `project:${projectId}`);
+  // A room screen may already show the name from an earlier submission.
+  if (project.submissionId) ctx.touch("display");
   return { receivedAt: now.toISOString(), revision: submission.revision, repoCheck: repo.check };
 }

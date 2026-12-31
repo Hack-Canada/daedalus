@@ -329,6 +329,8 @@ export const visitCommands = {
           resolvedAt: ctx.now,
         })
         .where(eq(judgingIssues.id, issue.id));
+      // An open no-show holds up its room's picks.
+      ctx.touch("crew");
     },
   }),
 
@@ -431,6 +433,8 @@ async function ackVisit(
     .update(judgingVisits)
     .set(patch)
     .where(eq(judgingVisits.id, visitId));
+  ctx.touch(`project:${projectId}`, `station:${row.stationId}`);
+  if (row.trackId) ctx.touch(`track:${row.trackId}`);
 }
 
 async function phasesFor(ctx: Ctx, row: VisitRow): Promise<TimerPhase[]> {

@@ -24,7 +24,7 @@ import { act, publish, setClock } from "@/lib/judging/rehearsal/drive";
 import { rehearsalCode } from "@/lib/judging/rehearsal/data";
 import { onDay, seedRehearsal } from "@/lib/judging/rehearsal/seed";
 import { findView } from "@/lib/judging/snapshots";
-import { displayView } from "@/lib/judging/snapshots/display";
+import { displayRoom, displayView } from "@/lib/judging/snapshots/display";
 import { closeSponsorSession, openSponsorSession } from "@/lib/judging/sponsor-session";
 
 import { refuses, testDatabase } from "./harness";
@@ -50,7 +50,7 @@ test("each role reads its own view and is refused the others", async () => {
     lead: ["ops", "setup", "results", "volunteer", "plan"],
     judge01: ["judge", "picks", "finals"],
     timekeeper01: ["volunteer"],
-    team001a: ["team"],
+    team001a: ["today", "team"],
   };
   const all = ["ops", "setup", "results", "plan", "judge", "picks", "finals", "volunteer", "sponsor"];
   for (const [userId, mine] of Object.entries(allowed))
@@ -190,15 +190,16 @@ test("public screens carry only what the hallway needs", async () => {
   const row = (await view("ops", { userId: "lead" })).lanes[0].visits[0];
   await setClock(db, onDay("10:00"));
   await act(db, "lead", "visit.start", { visitId: row.id });
-  const data = await displayView(db, event, "my350", onDay("10:01"));
+  const room = (await displayRoom(db, event.id, "my350"))!;
+  const data = await displayView(db, event, room, onDay("10:01"));
   const keys = new Set<string>();
   JSON.stringify(data, (key, value) => (key && !/^\d+$/.test(key) && keys.add(key), value));
   assert.deepEqual([...keys].sort(), ["delayMs", "endsAt", "key", "label", "name", "next", "now", "number", "open", "pairs", "phases", "room", "startAt", "wait"]);
   assert.doesNotMatch(JSON.stringify(data), /@|https?:|scoring|project-/);
   // Nothing shows before the announced time.
-  const early = await displayView(db, event, "my350", onDay("09:20"));
+  const early = await displayView(db, event, room, onDay("09:20"));
   assert.ok(early!.pairs.every((p) => !p.now && !p.next && !p.wait.length));
-  assert.equal(await displayView(db, event, "nope", onDay("10:01")), null);
+  assert.equal(await displayRoom(db, event.id, "nope"), null);
 });
 
 test("a judge opens only their own teams and announced finalists", async () => {
@@ -258,7 +259,7 @@ test("judges never see contacts, emails or each other's scores", async () => {
 test("teams see no schedule before the announced time", async () => {
   const event = (await getActiveEvent(db))!;
   const who = await principal({ userId: "team001a" });
-  const at = (now: Date) => findView("team")!({ reader: db, event, who, now, params: new URLSearchParams() }) as Promise<any>;
+  const at = (now: Date) => findView("today")!({ reader: db, event, who, now, params: new URLSearchParams() }) as Promise<any>;
   assert.equal((await at(onDay("09:29"))).itinerary, null);
   assert.equal((await at(onDay("09:30"))).itinerary.length, 1);
 });
@@ -266,11 +267,14 @@ test("teams see no schedule before the announced time", async () => {
 test("a tag only matches for the same audience, and other sites can't post", async () => {
   const req = (tag?: string) => new Request("http://localhost:3001/x", { headers: tag ? { "if-none-match": tag } : {} });
   const now = new Date();
-  const first = snapshotResponse(req(), "judge|a", now, { a: 1 });
+  const answer = (tag: string | undefined, audience: string, data: unknown = { a: 1 }) =>
+    snapshotResponse(req(tag), { audience, now, stamp: null, pass: null, build: async () => data });
+  const first = await answer(undefined, "judge|a");
   const tag = first.headers.get("etag")!;
   assert.match(first.headers.get("cache-control")!, /no-store/);
-  assert.equal(snapshotResponse(req(tag), "judge|a", now, { a: 1 }).status, 304);
-  assert.equal(snapshotResponse(req(tag), "judge|b", now, { a: 1 }).status, 200);
+  assert.equal((await answer(tag, "judge|a")).status, 304);
+  assert.equal((await answer(tag, "judge|a", { a: 2 })).status, 200);
+  assert.equal((await answer(tag, "judge|b")).status, 200);
   const post = (origin: string | null) =>
     new Request("http://localhost:3001/x", { method: "POST", body: "{}", headers: { host: "localhost:3001", "content-type": "application/json", ...(origin ? { origin } : {}) } });
   requireSameOrigin(post("http://localhost:3001"));

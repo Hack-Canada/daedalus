@@ -33,6 +33,7 @@ import {
   recordRevision,
   requireRevision,
   setRequest,
+  touchVisit,
   visitIn,
   type Loaded,
 } from "../world";
@@ -170,6 +171,7 @@ export const scheduleCommands = {
         .update(judgingScheduleState)
         .set({ status: "published", startsAt: startAt, publishedAt: ctx.now })
         .where(eq(judgingScheduleState.eventId, ctx.event.id));
+      ctx.touch("event");
       return {
         placed: rows.length,
         unplaced: plan.unplaced.length,
@@ -253,6 +255,7 @@ export const scheduleCommands = {
             eq(judgingStations.eventId, ctx.event.id),
           ),
         );
+      ctx.touch("crew", "display");
       const world = loaded.world;
       const station = world.stations.get(input.stationId);
       if (station) station.closesAt = 0;
@@ -293,6 +296,7 @@ export const scheduleCommands = {
             eq(judgingStations.eventId, ctx.event.id),
           ),
         );
+      ctx.touch("crew", "display");
     },
   }),
 
@@ -449,6 +453,7 @@ export async function insertVisit(
       noticedStartAt: startAt,
     })
     .returning();
+  touchVisit(ctx, loaded, row);
   loaded.rows.set(row.id, row);
   loaded.world.visits.set(row.id, {
     id: row.id,

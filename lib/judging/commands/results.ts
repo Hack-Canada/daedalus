@@ -24,6 +24,7 @@ import { requireJudge, requireLead, type Reader } from "../principal";
 import { requireRule, type RuleState } from "../rules";
 import { tallyBallots } from "../scoring";
 import { devpostLink } from "../submission";
+import { submitted } from "../submitted";
 import { roomPicks } from "./picks";
 
 const id = z.string().min(1).max(64);
@@ -46,7 +47,9 @@ export async function finalistsOf(reader: Reader, eventId: string) {
       room: judgingRooms.name,
       rationale: judgingFinalists.rationale,
       number: judgingProjects.number,
-      name: judgingSubmissions.payload,
+      name: submitted.name,
+      devpostUrl: submitted.devpostUrl,
+      demoUrl: submitted.demoUrl,
     })
     .from(judgingFinalists)
     .innerJoin(judgingProjects, eq(judgingProjects.id, judgingFinalists.projectId))
@@ -57,7 +60,7 @@ export async function finalistsOf(reader: Reader, eventId: string) {
     .leftJoin(judgingRooms, eq(judgingRooms.id, judgingFinalists.roomId))
     .where(eq(judgingFinalists.eventId, eventId))
     .orderBy(judgingFinalists.seat)
-    .then((rows) => rows.map((r) => ({ ...r, name: r.name.name, devpost: devpostLink(r.name) })));
+    .then((rows) => rows.map(({ devpostUrl, demoUrl, ...r }) => ({ ...r, devpost: devpostLink({ devpostUrl, demoUrl }) })));
 }
 
 /** Pairs that owe a final ballot: active and staffed. */
@@ -145,6 +148,8 @@ async function release(ctx: Ctx, key: string, snapshot: unknown) {
     .onConflictDoNothing()
     .returning({ key: judgingReleases.key });
   if (!rows.length) throw new JudgingError("Already released.", 409);
+  // A track's result shows only to its own judges.
+  ctx.touch(["finalists", "placements", "feedback"].includes(key) ? "event" : `track:${key}`);
 }
 
 async function approvedLineup(ctx: Ctx) {
@@ -187,6 +192,7 @@ export const resultCommands = {
       await ctx.tx.insert(judgingFinalists).values(lineup.map((p, index) => ({
         ...p, eventId: ctx.event.id, seat: index + 1, confirmedBy: ctx.actor.name, confirmedAt: ctx.now,
       })));
+      ctx.touch("crew");
     },
   }),
 
@@ -205,6 +211,7 @@ export const resultCommands = {
       await ctx.tx
         .delete(judgingFinalists)
         .where(eq(judgingFinalists.eventId, ctx.event.id));
+      ctx.touch("crew");
     },
   }),
 
@@ -297,6 +304,7 @@ export const resultCommands = {
           target: [judgingBallots.eventId, judgingBallots.stationId],
           set: values,
         });
+      ctx.touch(`station:${pair.stationId}`);
     },
   }),
 
@@ -321,6 +329,7 @@ export const resultCommands = {
         .returning({ stationId: judgingBallots.stationId });
       if (!inserted.length)
         throw new JudgingError("That pair already filed a ballot.", 409);
+      ctx.touch(`station:${input.stationId}`);
     },
   }),
 
@@ -391,6 +400,7 @@ export const resultCommands = {
         .returning({ confirmedAt: judgingSponsorDecisions.confirmedAt });
       if (!rows[0]?.confirmedAt)
         throw new JudgingError("The track needs a confirmed decision first.", 409);
+      ctx.touch(`track:${input.trackId}`);
     },
   }),
 
@@ -412,6 +422,7 @@ export const resultCommands = {
           partnerRecordedBy: null,
         })
         .where(decided(ctx, input.trackId));
+      ctx.touch(`track:${input.trackId}`);
     },
   }),
 

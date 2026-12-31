@@ -23,6 +23,7 @@ import {
 } from "../principal";
 import { finalsSchedule } from "../time";
 import { devpostLink } from "../submission";
+import { submitted } from "../submitted";
 import { loadLanes, noticesFor, type View } from "./shared";
 
 /**
@@ -69,12 +70,12 @@ export async function judgeMayOpen(
 async function program(reader: Reader, eventId: string, ids: string[]) {
   if (!ids.length) return {} as Record<string, { name: string; summary: string; devpost: string | null; members: string[] }>;
   const rows = await reader
-    .select({ id: judgingProjects.id, payload: judgingSubmissions.payload, roster: judgingSubmissions.roster })
+    .select({ id: judgingProjects.id, ...submitted, roster: judgingSubmissions.roster })
     .from(judgingProjects)
     .innerJoin(judgingSubmissions, eq(judgingProjects.submissionId, judgingSubmissions.id))
     .where(and(eq(judgingProjects.eventId, eventId), inArray(judgingProjects.id, ids)));
-  return Object.fromEntries(rows.map(({ id, payload, roster }) => [
-    id, { name: payload.name, summary: payload.summary, devpost: devpostLink(payload), members: roster.map((m) => m.name) },
+  return Object.fromEntries(rows.map(({ id, roster, ...entry }) => [
+    id, { name: entry.name, summary: entry.summary, devpost: devpostLink(entry), members: roster.map((m) => m.name) },
   ]));
 }
 

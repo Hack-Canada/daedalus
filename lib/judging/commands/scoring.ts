@@ -175,6 +175,7 @@ async function writeCard(
           ...values,
         })
         .returning();
+  ctx.touch(`staff:${staffId}`);
   return publicCard(saved);
 }
 
@@ -272,6 +273,7 @@ export const scoringCommands = {
             eq(judgingPanels.staffId, input.staffId),
           ),
         );
+      ctx.touch(`staff:${input.staffId}`);
     },
   }),
 
@@ -292,6 +294,8 @@ export const scoringCommands = {
             mine.map((s) => s.id),
           ),
         );
+      // Partners and approvals show this name.
+      ctx.touch("crew");
     },
   }),
 };

@@ -196,6 +196,7 @@ async function update(
     .insert(judgingRoomSelections)
     .values({ roomId: room.id, ...values })
     .onConflictDoUpdate({ target: judgingRoomSelections.roomId, set: values });
+  ctx.touch(`room:${room.id}`);
   return { submitted: room.judges.every((j) => approvals.includes(j.staffId)), revision: values.revision };
 }
 

@@ -8,9 +8,11 @@ import {
   judgingReceipts,
   judgingRules,
   judgingScheduleState,
+  judgingVersions,
 } from "@/lib/db/schema";
 
 import { JudgingError, stale } from "./errors";
+import type { Topic } from "./live/topics";
 import {
   actorOf,
   isRehearsal,
@@ -32,6 +34,8 @@ export type Ctx = {
   rules: RuleState;
   /** Provisional rules may run. True only in a local rehearsal. */
   rehearsal: boolean;
+  /** Names what this command changed, so the right screens refresh. */
+  touch: (...topics: Topic[]) => void;
 };
 
 export type Command<I = any, P = any> = {
@@ -46,6 +50,8 @@ export type Command<I = any, P = any> = {
   prepare?: (input: I, reader: Reader, who: Principal) => Promise<P>;
   /** What the audit log keeps. Return null to log only the name. */
   detail?: (input: I) => unknown;
+  /** Nothing on an organizer's screen changes. */
+  quiet?: boolean;
   /** The result holds a secret, so the stored receipt leaves it out. */
   secret?: boolean;
   run: (ctx: Ctx, input: I, prepared: P) => Promise<unknown>;
@@ -113,6 +119,8 @@ export async function runCommand(
   definition: Command,
   opId: string,
   raw: unknown,
+  /** Called once the change is committed. A repeated request changes nothing. */
+  onChange?: (topics: Topic[]) => void,
 ) {
   const parsed = definition.input.safeParse(raw);
   if (!parsed.success) {
@@ -129,8 +137,9 @@ export async function runCommand(
     .digest("hex");
   const prepared = await definition.prepare?.(input, db, who);
 
+  const touched = new Set<Topic>(definition.quiet ? [] : ["ops"]);
   try {
-    return await db.transaction(async (tx) => {
+    const { result, changed } = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
       const key = and(
         eq(judgingReceipts.eventId, event.id),
@@ -153,7 +162,7 @@ export async function runCommand(
         const [first] = await tx.select().from(judgingReceipts).where(key);
         if (first.payloadHash !== payloadHash)
           throw stale("That request was already used for something else.");
-        return first.result;
+        return { result: first.result, changed: false };
       }
 
       if (definition.lock === "schedule") {
@@ -176,6 +185,7 @@ export async function runCommand(
         actor,
         rules: await loadRules(tx, event.id),
         rehearsal: isRehearsal(fresh),
+        touch: (...topics) => topics.forEach((t) => touched.add(t)),
       };
       const result = (await definition.run(ctx, input, prepared)) ?? {};
       if (definition.lock === "schedule") {
@@ -199,8 +209,20 @@ export async function runCommand(
         .update(judgingReceipts)
         .set({ result: definition.secret ? {} : result })
         .where(key);
-      return result;
+      // Last and in one order, so these shared rows are held only briefly and
+      // two commands can't wait on each other.
+      if (touched.size)
+        await tx
+          .insert(judgingVersions)
+          .values([...touched].sort().map((topic) => ({ eventId: event.id, topic })))
+          .onConflictDoUpdate({
+            target: [judgingVersions.eventId, judgingVersions.topic],
+            set: { version: sql`${judgingVersions.version} + 1` },
+          });
+      return { result, changed: true };
     });
+    if (changed && touched.size) onChange?.([...touched]);
+    return result;
   } catch (error) {
     throw translate(error);
   }

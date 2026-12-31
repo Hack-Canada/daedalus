@@ -11,6 +11,9 @@ import {
 import { toast } from "sonner";
 
 import type { CommandName } from "../commands";
+import type { LivePass } from "../live/pass";
+import { LiveSocket } from "./live";
+import { Pace } from "./pace";
 import { SendError, sendCommand } from "./send";
 
 export type Initial<T> = { data: T; now: number };
@@ -51,8 +54,10 @@ export function useNow(every = 1000) {
 }
 
 /**
- * Keeps one view fresh: polls with jitter, refreshes at once on focus and
- * reconnect, rests while hidden, and reports when its answer has gone stale.
+ * Keeps one view fresh. It refreshes when the server says something changed, on
+ * focus and on reconnect. Between those it polls: often without a live
+ * connection, seldom with one. It rests while hidden, and reports when its
+ * answer has gone stale.
  */
 export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) {
   const [data, setData] = useState(initial.data);
@@ -62,16 +67,15 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
   const tag = useRef<string | null>(null);
   const goodAt = useRef(0);
   const latest = useRef(0);
-  const interval = useRef(every);
-  useEffect(() => {
-    interval.current = every;
-  }, [every]);
+  const pace = useRef<Pace>(undefined);
+  const live = useRef<LiveSocket>(undefined);
 
   const refresh = useCallback(async () => {
     const turn = ++latest.current;
     const sent = Date.now();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 10_000);
+    pace.current?.began();
     try {
       const res = await fetch(url, {
         cache: "no-store",
@@ -89,62 +93,85 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
           // Ignore network wobble, so countdowns don't twitch.
           setOffset((o) => (Math.abs(o - next) > 400 ? next : o));
         }
-        if (body) {
-          tag.current = res.headers.get("ETag");
-          setData(body);
-        }
+        // An unchanged answer can still carry a newer tag.
+        tag.current = res.headers.get("ETag");
+        if (body) setData(body);
         goodAt.current = received;
         setStale(false);
         setGone(null);
+        const pass: LivePass | null = JSON.parse(res.headers.get("X-Judging-Live") ?? "null");
+        live.current?.update(pass);
+        if (pass?.nextAt) pace.current?.at(received + pass.nextAt - server);
       } else if ([401, 403, 404].includes(res.status)) {
         const { message } = await res.json().catch(() => ({ message: "" }));
         setGone({ status: res.status, message: message || "Your access ended." });
+        live.current?.update(null);
       }
     } catch {
       // The stale check below notices if this keeps happening.
     } finally {
       clearTimeout(timer);
+      pace.current?.ended();
     }
   }, [url]);
 
   useEffect(() => {
     goodAt.current = Date.now();
     tag.current = null;
-    let timer: ReturnType<typeof setTimeout>;
-    let stopped = false;
     const age = () => Date.now() - goodAt.current;
-    const limit = () => Math.max(12_000, interval.current * 3);
-    const loop = () => {
-      timer = setTimeout(
-        async () => {
-          if (document.visibilityState === "visible") await refresh();
-          if (age() > limit()) setStale(true);
-          if (!stopped) loop();
-        },
-        interval.current * (0.85 + Math.random() * 0.3),
-      );
-    };
+    const old = () => age() > Math.max(12_000, beat.interval * 3);
+    const beat = new Pace(async () => {
+      if (document.visibilityState === "visible") await refresh();
+      if (old()) setStale(true);
+    });
+    const socket = new LiveSocket({
+      changed: (spread) => beat.nudge(spread),
+      // Catches up on anything missed while connecting, or while cut off.
+      state: (up) => {
+        beat.live = up;
+        beat.nudge();
+      },
+    });
+    pace.current = beat;
+    live.current = socket;
+    let hiddenAt = 0;
     const wake = () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible") {
+        hiddenAt = Date.now();
+        return;
+      }
       // Back from a pocket: don't trust the old screen until it's checked.
-      if (age() > limit()) setStale(true);
-      void refresh();
+      if (old()) setStale(true);
+      // A sleeping phone's connection can be dead without knowing it.
+      if (hiddenAt && Date.now() - hiddenAt > 15_000) socket.reopen();
+      hiddenAt = 0;
+      beat.wake();
     };
-    const lost = () => setStale(true);
-    loop();
+    const back = () => {
+      socket.reopen();
+      beat.wake();
+    };
+    const lost = () => {
+      setStale(true);
+      socket.drop();
+    };
+    beat.start();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
-    window.addEventListener("online", wake);
+    window.addEventListener("online", back);
     window.addEventListener("offline", lost);
     return () => {
-      stopped = true;
-      clearTimeout(timer);
+      beat.stop();
+      socket.close();
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("focus", wake);
-      window.removeEventListener("online", wake);
+      window.removeEventListener("online", back);
       window.removeEventListener("offline", lost);
     };
   }, [refresh]);
+
+  // After the effect above, which makes a new pace when the url changes.
+  useEffect(() => pace.current?.setEvery(every), [every, refresh]);
 
   // A new url is a new question, so its first answer is fetched right away.
   const first = useRef(url);

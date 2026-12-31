@@ -2,14 +2,14 @@
 
 import { LiveProvider, useNow, useSnapshot, type Initial } from "@/lib/judging/client/snapshot";
 import { nextStop } from "@/lib/judging/client/next-stop";
-import type { TeamView } from "@/lib/judging/snapshots/team";
+import type { TodayView } from "@/lib/judging/snapshots/team";
 import { Button } from "@/components/ui/button";
 
 import { DoorSign, PlainSign, useReminders } from "./Team";
 
 /** The same sign as the judging page, leading the portal home. */
-export function HomeSign({ initial }: { initial: Initial<TeamView> }) {
-  const live = useSnapshot<TeamView>("/api/judging/view/team", initial, 10_000);
+export function HomeSign({ initial }: { initial: Initial<TodayView> }) {
+  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, 10_000);
   if (live.gone) return null;
   return (
     <LiveProvider live={live}>
@@ -18,7 +18,7 @@ export function HomeSign({ initial }: { initial: Initial<TeamView> }) {
   );
 }
 
-function Sign({ data }: { data: TeamView }) {
+function Sign({ data }: { data: TodayView }) {
   const now = useNow();
   const items = "itinerary" in data ? data.itinerary : null;
   const stop = items ? nextStop(items, now) : null;

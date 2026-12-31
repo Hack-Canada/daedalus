@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
-import { databaseNow } from "@/lib/judging/command";
 import { missing } from "@/lib/judging/errors";
-import { errorResponse, snapshotResponse } from "@/lib/judging/http";
+import { errorResponse } from "@/lib/judging/http";
+import { serveView } from "@/lib/judging/live/serve";
+import { topicsFor } from "@/lib/judging/live/topics";
 import { getJudging } from "@/lib/judging/session";
 import { findView } from "@/lib/judging/snapshots";
 
@@ -17,16 +18,14 @@ export async function GET(
     const judging = await getJudging();
     if (!view || !judging) throw missing("Judging isn't set up yet.");
     const { event, who } = judging;
-    const now = await databaseNow(db, event);
     const search = new URL(req.url).searchParams;
-    const data = await view({ reader: db, event, who, now, params: search });
-    const audience = [
+    return await serveView(req, db, event, {
       name,
-      search.toString(),
-      who.user?.id ?? "",
-      who.sponsor?.codeId ?? "",
-    ].join("|");
-    return snapshotResponse(req, audience, now, data);
+      params: search.toString(),
+      who,
+      topics: await topicsFor(name, { reader: db, who, params: search }),
+      build: (now) => view({ reader: db, event, who, now, params: search }),
+    });
   } catch (error) {
     return errorResponse(error);
   }

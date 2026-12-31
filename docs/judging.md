@@ -45,12 +45,13 @@ page or clock, and ignores rehearsal events.
 
 ## Before the event
 
-1. Run the migrations (`0014` to `0017`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
+1. Run the migrations (`0014` to `0018`) before deploying. `0016` needs the `btree_gist` extension, which Neon offers.
 2. Optional: set `JUDGING_GITHUB_TOKEN`, a read-only token, so repository checks don't hit GitHub's anonymous limit. Without it, some repositories are listed for an organizer to check by hand.
 3. A portal admin opens `/judging` and names the event. They become the first judging lead.
 4. In Setup, add rooms, pairs, walking times, sponsors, codes, judges and volunteers.
 5. In Setup, Rules and times, change what's wrong and approve each rule. Publishing, releasing and closing no-shows wait for the rule they depend on. Rules start as suggestions, not decisions.
-6. After submissions close, publish from Setup. Print the paper score sheets from there too.
+6. Optional: turn on [live updates](#live-updates). Without them, pages poll.
+7. After submissions close, publish from Setup. Print the paper score sheets from there too.
 
 ## Policy and timing
 
@@ -71,6 +72,39 @@ Keep the portal home or team itinerary open for in-app reminders at ten and thre
   when the full walk, breaks and station hours still fit. A slip of 2 minutes or more puts a demo on hold for an organizer if its team is already here or it starts within the
   protected time in Demo timing.
 - `lib/judging/commands` holds every write. Each one is checked, audited, and safe to send twice.
-- `lib/judging/snapshots` holds every read, one per role. Pages poll them.
+- `lib/judging/snapshots` holds every read, one per role.
+- `lib/judging/live` tells pages when to read again. See below.
 - Scores are kept in the browser (IndexedDB) until the server confirms them.
 - Postgres constraints, in `0016`, stop double bookings even if the code is wrong.
+
+## Live updates
+
+Each command names the topics it changed, such as one project, room or station, and bumps their
+versions in its own transaction. After it commits, the server tells the devices listening to those
+topics over AWS AppSync Events (WebSockets). The message says only that something changed. Each device
+then asks the portal for its page, with the usual access checks.
+
+- A poll that finds the same versions stops after four small queries, and the page isn't rebuilt.
+- While connected, active pages (judges, timekeepers, a team near its demo) still check every
+  10 seconds and other pages every minute. Without a connection they poll every 1.5 to 10 seconds.
+- A new command needs `ctx.touch(...)` for whatever it changes. `tests/judging/live.test.ts` runs every
+  command and fails if a page changed without being told.
+- `npm run judging -- dev` runs a stand-in for AppSync on this machine. A phone on the Wi-Fi can't
+  reach it, so it polls.
+
+### Turn it on
+
+1. Make a secret with `openssl rand -hex 32`.
+2. In the AWS console, open CloudFormation in the region closest to the database. Create a stack from
+   `infra/judging-live.yaml`, paste the secret, and allow it to create an IAM role.
+3. Copy the two stack outputs. Set `JUDGING_LIVE_URL`, `JUDGING_LIVE_SOCKET` and
+   `JUDGING_LIVE_SECRET` in `.env.local`, then run `npm run judging:live-check`. It connects, sends
+   20 messages, and confirms that forged passes and other people's channels are refused.
+4. Set the same three values in the portal's hosting environment and redeploy.
+
+To turn it off, remove the three values and redeploy. Pages go back to polling.
+
+To change the secret, update the stack and the portal together. Devices poll until both match.
+
+A pass lasts 15 minutes, but a connection that is already open stays open. Someone who loses access can
+still learn that something changed. They can't read what, because every read is checked.

@@ -108,6 +108,7 @@ export const setupCommands = {
     allow: requireLead,
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("event");
       const next = { ...ctx.event, ...input.times };
       if (next.finalsStartAt.getTime() !== ctx.event.finalsStartAt.getTime() ||
           next.finalsEndAt.getTime() !== ctx.event.finalsEndAt.getTime() ||
@@ -147,6 +148,7 @@ export const setupCommands = {
     }),
     allow: requireLead,
     async run(ctx, input) {
+      ctx.touch("crew");
       const parsed = RULES[input.key].schema.safeParse(input.value);
       if (!parsed.success)
         throw new JudgingError(parsed.error.issues[0].message);
@@ -161,6 +163,7 @@ export const setupCommands = {
     }),
     allow: requireLead,
     async run(ctx, input) {
+      ctx.touch("crew");
       const rule = ctx.rules[input.key];
       if (rule.version !== input.version)
         throw new JudgingError("That rule changed. Read it again first.", 409);
@@ -203,6 +206,7 @@ export const setupCommands = {
     },
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("crew");
       if (input.kind === "reviewer" && !input.trackId)
         throw new JudgingError("Choose the track they review.");
       if (input.stationId) await ownedStation(ctx, input.stationId);
@@ -227,6 +231,7 @@ export const setupCommands = {
     allow: requireOrganizer,
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("crew");
       const row = await staffRow(ctx, input.staffId);
       if (row.kind === "lead" || row.kind === "organizer") {
         requireLead(ctx.who);
@@ -259,6 +264,7 @@ export const setupCommands = {
     allow: requireOrganizer,
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("crew");
       const row = await staffRow(ctx, input.staffId);
       if (row.kind !== "judge" && row.kind !== "timekeeper")
         throw new JudgingError("Only judges and timekeepers have a station.");
@@ -284,6 +290,7 @@ export const setupCommands = {
     allow: requireOrganizer,
     lock: "schedule",
     async run(ctx) {
+      ctx.touch("crew");
       const [started] = await ctx.tx
         .select({ id: judgingVisits.id })
         .from(judgingVisits)
@@ -391,6 +398,7 @@ export const setupCommands = {
     allow: requireOrganizer,
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("event");
       const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
       if (!slug) throw new JudgingError("Use letters or numbers in the name.");
       if (input.roomId) {
@@ -431,6 +439,7 @@ export const setupCommands = {
     allow: requireOrganizer,
     lock: "schedule",
     async run(ctx, input) {
+      ctx.touch("crew", "display");
       const [room] = await ctx.tx
         .select()
         .from(judgingRooms)
@@ -555,6 +564,7 @@ export const setupCommands = {
     }),
     allow: requireOrganizer,
     async run(ctx, { trackId, ...values }) {
+      ctx.touch("event");
       if (values.judgedBy === "reviewers" && !values.rubric.length)
         throw new JudgingError("Reviewers need a rubric for this track.");
       const [sponsor] = await ctx.tx
@@ -635,6 +645,7 @@ export const setupCommands = {
         .update(judgingSponsorSessions)
         .set({ revokedAt: new Date() })
         .where(eq(judgingSponsorSessions.codeId, input.codeId));
+      ctx.touch(`code:${input.codeId}`);
     },
   }),
 };

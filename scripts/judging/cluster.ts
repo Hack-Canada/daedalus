@@ -231,6 +231,9 @@ export function rehearsalEnv(name = REHEARSAL_DB): Record<string, string> {
     "GOOGLE_CLIENT_SECRET",
     "WALLETWALLET_API_KEY",
     "JUDGING_GITHUB_TOKEN",
+    "JUDGING_LIVE_URL",
+    "JUDGING_LIVE_SOCKET",
+    "JUDGING_LIVE_SECRET",
     "FORCE_HACKATHON_PHASE",
   ];
   for (const key of known) blanks[key] = "";

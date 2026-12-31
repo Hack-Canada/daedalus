@@ -10,6 +10,7 @@ import {
   startCluster,
   stopCluster,
 } from "./cluster";
+import { startLive } from "./live-server";
 
 const USAGE = `Judging rehearsal. Local only, synthetic data only.
 
@@ -109,12 +110,14 @@ async function main() {
       return stopCluster();
     case "dev": {
       await ready();
+      const live = await startLive("rehearsal-only-secret-not-used-anywhere-else");
       const app = spawn("npm", ["run", "dev"], {
         cwd: ROOT,
         stdio: "inherit",
-        env: { ...process.env, ...rehearsalEnv(), NODE_ENV: "development" },
+        env: { ...process.env, ...rehearsalEnv(), ...live.env, NODE_ENV: "development" },
       });
       await new Promise((resolve) => app.on("exit", resolve));
+      await live.close();
       return;
     }
     default:

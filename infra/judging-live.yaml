@@ -1,0 +1,94 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Live updates for Hack Canada judging. An AppSync Event API and the function that checks who may listen.
+
+Parameters:
+  Secret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    Description: The same value as JUDGING_LIVE_SECRET in the portal. Make one with "openssl rand -hex 32".
+
+Resources:
+  Api:
+    Type: AWS::AppSync::Api
+    Properties:
+      Name: hack-canada-judging
+      EventConfig:
+        AuthProviders:
+          - AuthType: AWS_LAMBDA
+            LambdaAuthorizerConfig:
+              AuthorizerUri: !GetAtt Authorizer.Arn
+              AuthorizerResultTtlInSeconds: 300
+        ConnectionAuthModes:
+          - AuthType: AWS_LAMBDA
+        DefaultPublishAuthModes:
+          - AuthType: AWS_LAMBDA
+        DefaultSubscribeAuthModes:
+          - AuthType: AWS_LAMBDA
+
+  Channels:
+    Type: AWS::AppSync::ChannelNamespace
+    Properties:
+      ApiId: !GetAtt Api.ApiId
+      Name: judging
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  AllowAppSync:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Authorizer
+      Principal: appsync.amazonaws.com
+
+  Authorizer:
+    Type: AWS::Lambda::Function
+    Properties:
+      Runtime: nodejs24.x
+      Handler: index.handler
+      MemorySize: 256
+      Timeout: 5
+      Role: !GetAtt Role.Arn
+      Environment:
+        Variables:
+          SECRET: !Ref Secret
+      Code:
+        # The local stand-in and the tests run this same code.
+        ZipFile: |
+          const { createHmac, timingSafeEqual } = require("node:crypto");
+
+          // The portal signs what a person may hear. See lib/judging/live/pass.ts.
+          exports.handler = async ({ authorizationToken, requestContext }) => {
+            const [body = "", given = ""] = String(authorizationToken).split(".");
+            const wanted = createHmac("sha256", process.env.SECRET).update(body).digest();
+            const signature = Buffer.from(given, "base64url");
+            if (signature.length !== wanted.length || !timingSafeEqual(signature, wanted))
+              return { isAuthorized: false };
+            const pass = JSON.parse(Buffer.from(body, "base64url"));
+            const left = Math.floor(pass.exp - Date.now() / 1000);
+            const channel = (requestContext.channel || "").replace(/^\//, "");
+            // A wildcard arrives as the literal name, which no pass lists.
+            const allowed =
+              requestContext.operation === "EVENT_CONNECT" ||
+              (requestContext.operation === "EVENT_SUBSCRIBE" && !!pass.channels?.includes(channel)) ||
+              (requestContext.operation === "EVENT_PUBLISH" && pass.publish === true);
+            return { isAuthorized: left > 0 && allowed, ttlOverride: Math.max(0, Math.min(300, left)) };
+          };
+
+Outputs:
+  JUDGINGLIVEURL:
+    Description: JUDGING_LIVE_URL
+    Value: !Sub https://${Api.Dns.Http}/event
+  JUDGINGLIVESOCKET:
+    Description: JUDGING_LIVE_SOCKET
+    Value: !Sub wss://${Api.Dns.Realtime}/event/realtime

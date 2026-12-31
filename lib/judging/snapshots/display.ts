@@ -10,6 +10,15 @@ import {
 } from "@/lib/db/schema";
 
 import { getScheduleState, type JudgingEvent, type Reader } from "../principal";
+import { submitted } from "../submitted";
+
+export async function displayRoom(reader: Reader, eventId: string, slug: string) {
+  const [room] = await reader
+    .select({ id: judgingRooms.id, name: judgingRooms.name })
+    .from(judgingRooms)
+    .where(and(eq(judgingRooms.eventId, eventId), eq(judgingRooms.slug, slug)));
+  return room ?? null;
+}
 
 /**
  * The only query behind the public screens. It selects the few columns a
@@ -19,14 +28,9 @@ import { getScheduleState, type JudgingEvent, type Reader } from "../principal";
 export async function displayView(
   reader: Reader,
   event: JudgingEvent,
-  slug: string,
+  room: { id: string; name: string },
   now: Date,
 ) {
-  const [room] = await reader
-    .select({ id: judgingRooms.id, name: judgingRooms.name })
-    .from(judgingRooms)
-    .where(and(eq(judgingRooms.eventId, event.id), eq(judgingRooms.slug, slug)));
-  if (!room) return null;
   const stations = await reader
     .select({ id: judgingStations.id, label: judgingStations.label })
     .from(judgingStations)
@@ -44,7 +48,7 @@ export async function displayView(
             promisedAt: judgingVisits.promisedStartAt,
             number: judgingProjects.number,
             label: judgingProjects.publicLabel,
-            payload: judgingSubmissions.payload,
+            name: submitted.name,
             phases: judgingTimers.phases,
           })
           .from(judgingVisits)
@@ -72,7 +76,7 @@ export async function displayView(
       const queue = rows.filter((r) => r.stationId === station.id);
       const team = (row: (typeof rows)[number]) => ({
         number: row.number,
-        name: row.label || row.payload.name,
+        name: row.label || row.name,
         startAt: row.startAt.toISOString(),
       });
       const live = queue.find((r) => r.status === "live");
@@ -96,7 +100,7 @@ export async function displayView(
     }),
   };
 }
-export type DisplayView = NonNullable<Awaited<ReturnType<typeof displayView>>>;
+export type DisplayView = Awaited<ReturnType<typeof displayView>>;
 
 export async function displayRooms(reader: Reader, eventId: string) {
   return reader

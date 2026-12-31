@@ -8,7 +8,7 @@ import { finalsView, judgeMayOpen, judgeView, picksView, volunteerView } from ".
 import { moveView, opsView, planView, resultsView, setupView } from "./ops";
 import { projectDetail, type View } from "./shared";
 import { sponsorView } from "./sponsor";
-import { teamView } from "./team";
+import { teamView, todayView } from "./team";
 
 /** One entry, trimmed to what this person's grant covers. */
 async function projectView(view: View) {
@@ -49,11 +49,16 @@ async function projectView(view: View) {
   return detail;
 }
 
-const views = {
-  team: (view: View) => {
+const signedIn =
+  <T>(read: (view: View) => Promise<T>) =>
+  (view: View) => {
     if (!view.who.user) throw new JudgingError("Sign in first.", 401);
-    return teamView(view);
-  },
+    return read(view);
+  };
+
+const views = {
+  today: signedIn(todayView),
+  team: signedIn(teamView),
   judge: judgeView,
   picks: picksView,
   finals: finalsView,

@@ -149,6 +149,7 @@ export async function bookSponsor(
       target: [judgingRequests.trackId, judgingRequests.projectId],
       set: outcome,
     });
+  ctx.touch(`track:${trackId}`);
   return row
     ? {
         projectId,
@@ -184,6 +185,7 @@ export const sponsorCommands = {
           target: [judgingSponsorRatings.trackId, judgingSponsorRatings.projectId],
           set,
         });
+      ctx.touch(`track:${trackId}`);
     },
   }),
 
@@ -227,8 +229,9 @@ export const sponsorCommands = {
             eq(judgingRequests.status, "waiting"),
           ),
         )
-        .returning({ id: judgingRequests.id });
+        .returning({ trackId: judgingRequests.trackId });
       if (!rows.length) throw missing("That request was already handled.");
+      ctx.touch(`track:${rows[0].trackId}`);
     },
   }),
 
@@ -279,6 +282,7 @@ export const sponsorCommands = {
             : {}),
         })
         .where(eq(judgingSponsorDecisions.trackId, track.id));
+      ctx.touch(`track:${track.id}`);
     },
   }),
 };

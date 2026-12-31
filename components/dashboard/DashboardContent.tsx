@@ -19,7 +19,7 @@ import { ThankYouCard } from "./ThankYouCard";
 import { PrepChecklist, TeamCard, VenueCard, type TeamSummary } from "./PreEventCards";
 import { TravelCard } from "./TravelCard";
 import type { Initial } from "@/lib/judging/client/snapshot";
-import type { TeamView } from "@/lib/judging/snapshots/team";
+import type { TodayView } from "@/lib/judging/snapshots/team";
 import type { ProfileProgress } from "@/lib/profile-reward";
 import type { TravelDecision } from "@/lib/travel-reimbursement";
 
@@ -29,7 +29,7 @@ interface DashboardContentProps {
   team?: TeamSummary;
   acceptedAt?: string | null;
   progress?: ProfileProgress | null;
-  judging?: Initial<TeamView> | null;
+  judging?: Initial<TodayView> | null;
 }
 
 export const DashboardContent = ({

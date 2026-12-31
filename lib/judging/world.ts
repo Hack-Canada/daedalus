@@ -215,6 +215,16 @@ type Patch = Partial<
   >
 >;
 
+/** Everyone who can see this demo. A demo on the move touches both places. */
+export function touchVisit(ctx: Ctx, loaded: Loaded, row: Pick<VisitRow, "projectId" | "stationId" | "trackId">) {
+  ctx.touch(
+    `project:${row.projectId}`,
+    `station:${row.stationId}`,
+    `room:${loaded.stations.get(row.stationId)!.roomId}`,
+  );
+  if (row.trackId) ctx.touch(`track:${row.trackId}`);
+}
+
 /** The only way a visit changes. Writes the new state and its history row. */
 export async function changeVisit(
   ctx: Ctx,
@@ -228,6 +238,8 @@ export async function changeVisit(
     .set({ ...patch, revision: row.revision + 1, updatedAt: ctx.now })
     .where(eq(judgingVisits.id, row.id))
     .returning();
+  touchVisit(ctx, loaded, row);
+  touchVisit(ctx, loaded, next);
   loaded.rows.set(next.id, next);
   loaded.world.visits.set(next.id, toKernel(next));
   await recordRevision(ctx, [next], cause);
@@ -262,6 +274,8 @@ const noticeRow = (ctx: Ctx, to: NoticeTo, body: string) => ({
 });
 
 export async function notify(ctx: Ctx, to: NoticeTo, body: string) {
+  if (to.projectId) ctx.touch(`project:${to.projectId}`);
+  if (to.stationId) ctx.touch(`station:${to.stationId}`);
   await ctx.tx.insert(judgingNotices).values(noticeRow(ctx, to, body));
 }
 
@@ -367,6 +381,8 @@ export async function applyChanges(
       "revision" integer, "updatedAt" timestamptz)
     WHERE v."id" = x."id"`);
   for (const row of next) {
+    touchVisit(ctx, loaded, visitIn(loaded, row.id));
+    touchVisit(ctx, loaded, row);
     loaded.rows.set(row.id, row);
     loaded.world.visits.set(row.id, toKernel(row));
   }

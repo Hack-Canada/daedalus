@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { JudgingError, missing } from "@/lib/judging/errors";
 import { rehearsalEnabled } from "@/lib/judging/guard";
 import { errorResponse, readJson, requireSameOrigin } from "@/lib/judging/http";
+import { announce } from "@/lib/judging/live/announce";
+import { getActiveEvent } from "@/lib/judging/principal";
 
 const Body = z.object({ at: z.string().regex(/^\d{2}:\d{2}$/) });
 
@@ -20,6 +22,8 @@ export async function POST(req: Request) {
       import("@/lib/judging/rehearsal/seed"),
     ]);
     await setClock(db, onDay(body.data.at));
+    const event = await getActiveEvent(db);
+    if (event) await announce(event.id, ["event"]);
     return NextResponse.json({});
   } catch (error) {
     return errorResponse(error);

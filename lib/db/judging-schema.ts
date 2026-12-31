@@ -533,6 +533,17 @@ export const judgingScorecards = pgTable(
   ],
 );
 
+/** How many times each topic changed. See lib/judging/live/topics.ts. */
+export const judgingVersions = pgTable(
+  "judgingVersion",
+  {
+    eventId: text("eventId").notNull(),
+    topic: text("topic").notNull(),
+    version: integer("version").notNull().default(1),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.topic] })],
+);
+
 /** Result of every accepted command, so a retry returns the first answer. */
 export const judgingReceipts = pgTable(
   "judgingReceipt",

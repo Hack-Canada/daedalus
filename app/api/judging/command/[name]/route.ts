@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
@@ -6,6 +6,7 @@ import { runCommand } from "@/lib/judging/command";
 import { findCommand } from "@/lib/judging/commands";
 import { JudgingError, missing } from "@/lib/judging/errors";
 import { errorResponse, readJson, requireSameOrigin } from "@/lib/judging/http";
+import { announce } from "@/lib/judging/live/announce";
 import { getJudging } from "@/lib/judging/session";
 
 export async function POST(
@@ -34,6 +35,8 @@ export async function POST(
       definition,
       opId,
       input,
+      // Sent once the answer is on its way, so nobody waits for it.
+      (topics) => after(() => announce(judging.event.id, topics)),
     );
     return NextResponse.json(result, {
       headers: { "Cache-Control": "private, no-store" },

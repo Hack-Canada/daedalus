@@ -17,6 +17,7 @@ import {
 
 import { releasesOf } from "../commands/results";
 import { getScheduleState } from "../principal";
+import { submitted } from "../submitted";
 import { noticesFor, timersFor, trackNames, type View } from "./shared";
 
 type Placement = { place: number; projectId: string };
@@ -63,18 +64,86 @@ export async function teamItinerary(view: View, projectId: string) {
   }));
 }
 
-export async function teamView(view: View) {
-  const { reader, event, who, now } = view;
-  const me = who.user!;
-  const times = {
+const timesOf = ({ event, who, now }: View) => ({
+  times: {
     submissionOpensAt: event.submissionOpensAt.toISOString(),
     submissionCutoffAt: event.submissionCutoffAt.toISOString(),
     schedulePublishAt: event.schedulePublishAt.toISOString(),
     finalsStartAt: event.finalsStartAt.toISOString(),
     finalsRoom: event.finalsRoom,
+  },
+  open: now >= event.submissionOpensAt && now < event.submissionCutoffAt,
+  canEnter: who.user!.role === "hacker",
+  name: who.user!.name,
+});
+
+/**
+ * Where to be and when. Every team's phone keeps this open all day, so the
+ * write-up, draft and track questions stay in teamView.
+ */
+export async function todayView(view: View) {
+  const { reader, event, who } = view;
+  const base = timesOf(view);
+  const { projectId } = who.user!;
+  if (!projectId) return { ...base, project: null };
+  const [[project], itinerary, notices, released] = await Promise.all([
+    reader
+      .select({
+        id: judgingProjects.id,
+        status: judgingProjects.status,
+        name: submitted.name,
+        receivedAt: judgingSubmissions.receivedAt,
+      })
+      .from(judgingProjects)
+      .leftJoin(judgingSubmissions, eq(judgingSubmissions.id, judgingProjects.submissionId))
+      .where(eq(judgingProjects.id, projectId)),
+    teamItinerary(view, projectId),
+    noticesFor(reader, { projectId }),
+    releasesOf(reader, event.id),
+  ]);
+  const finalists = released.get("finalists")?.snapshot as Placement[] | undefined;
+  const placements = released.get("placements")?.snapshot as Placement[] | undefined;
+  const feedback = released.has("feedback")
+    ? (
+        await reader
+          .select({
+            strength: judgingScorecards.strength,
+            suggestion: judgingScorecards.suggestion,
+          })
+          .from(judgingScorecards)
+          .where(
+            and(
+              eq(judgingScorecards.projectId, projectId),
+              eq(judgingScorecards.rubric, "general"),
+              eq(judgingScorecards.status, "submitted"),
+            ),
+          )
+      ).filter((f) => f.strength || f.suggestion)
+    : [];
+
+  return {
+    ...base,
+    project: {
+      id: project.id,
+      status: project.status,
+      submission: project.receivedAt
+        ? { name: project.name, receivedAt: project.receivedAt.toISOString() }
+        : null,
+    },
+    itinerary,
+    notices: itinerary ? notices : [],
+    finalist: finalists?.some((f) => f.projectId === projectId) ?? false,
+    place: placements?.find((p) => p.projectId === projectId)?.place ?? null,
+    feedback,
   };
-  const open = now >= event.submissionOpensAt && now < event.submissionCutoffAt;
-  const base = { times, open, canEnter: me.role === "hacker", name: me.name };
+}
+export type TodayView = Awaited<ReturnType<typeof todayView>>;
+
+/** What the submission page needs. */
+export async function teamView(view: View) {
+  const { reader, event, who } = view;
+  const me = who.user!;
+  const base = timesOf(view);
 
   if (!me.projectId) {
     const invites = await reader
@@ -106,7 +175,7 @@ export async function teamView(view: View) {
   }
 
   const projectId = me.projectId;
-  const [[project], members, fixes, tracks, itinerary, notices, released] =
+  const [[project], members, fixes, tracks] =
     await Promise.all([
       reader.select().from(judgingProjects).where(eq(judgingProjects.id, projectId)),
       reader
@@ -139,35 +208,12 @@ export async function teamView(view: View) {
           and(eq(judgingTracks.eventId, event.id), eq(judgingTracks.active, true)),
         )
         .orderBy(judgingTracks.sortOrder, judgingTracks.name),
-      teamItinerary(view, projectId),
-      noticesFor(reader, { projectId }),
-      releasesOf(reader, event.id),
     ]);
   const [submission] = project.submissionId
     ? await reader
         .select()
         .from(judgingSubmissions)
         .where(eq(judgingSubmissions.id, project.submissionId))
-    : [];
-
-  const finalists = released.get("finalists")?.snapshot as Placement[] | undefined;
-  const placements = released.get("placements")?.snapshot as Placement[] | undefined;
-  const feedback = released.has("feedback")
-    ? (
-        await reader
-          .select({
-            strength: judgingScorecards.strength,
-            suggestion: judgingScorecards.suggestion,
-          })
-          .from(judgingScorecards)
-          .where(
-            and(
-              eq(judgingScorecards.projectId, projectId),
-              eq(judgingScorecards.rubric, "general"),
-              eq(judgingScorecards.status, "submitted"),
-            ),
-          )
-      ).filter((f) => f.strength || f.suggestion)
     : [];
 
   return {
@@ -205,11 +251,6 @@ export async function teamView(view: View) {
       })),
     },
     tracks,
-    itinerary,
-    notices: itinerary ? notices : [],
-    finalist: finalists?.some((f) => f.projectId === projectId) ?? false,
-    place: placements?.find((p) => p.projectId === projectId)?.place ?? null,
-    feedback,
   };
 }
 

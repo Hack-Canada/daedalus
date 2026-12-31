@@ -130,7 +130,7 @@ test("every judge owes their own card, whatever an old rule says", async () => {
 });
 
 test("scores and private notes stay with their author", async () => {
-  const partner = JSON.stringify([await view("judge02", "picks"), await view("judge03", "judge"), await view("team001a", "team")]);
+  const partner = JSON.stringify([await view("judge02", "picks"), await view("judge03", "judge"), await view("team001a", "today")]);
   assert.doesNotMatch(partner, /PRIVATE-NOTE/);
   const organizer = JSON.stringify([await view("lead", "results"), await view("lead", "ops")]);
   assert.doesNotMatch(organizer, /PRIVATE-NOTE/);
@@ -202,7 +202,7 @@ test("two finalists per room, no wildcard, with a current score count and one sh
   await refuses(act(db, "judge01", "score.save", card(first.projectId, { baseRevision: 2 })), /scores are closed/);
   // Confirmed isn't announced: teams and judges see nothing yet.
   const winner = `team${seats[0].projectId.slice(-3)}a`;
-  assert.equal((await view(winner, "team")).finalist, false);
+  assert.equal((await view(winner, "today")).finalist, false);
   assert.equal((await view("judge01", "finals")).finalists, null);
   await refuses(act(db, "judge01", "ballot.submit", { stationId: "pair-my350-a", ranking: seats.slice(0, 3).map((s) => s.projectId), baseRevision: 0 }), /aren't out yet/);
   await act(db, "lead", "staff.assign", { staffId: "judge:judge03", stationId: "pair-my350-a" });
@@ -210,7 +210,7 @@ test("two finalists per room, no wildcard, with a current score count and one sh
   await act(db, "lead", "finalists.release", {});
   await act(db, "lead", "staff.assign", { staffId: "judge:judge03", stationId: "pair-my360-a" });
   await refuses(act(db, "lead", "event.times", { times: {}, finalsRoom: "New auditorium" }), /schedule is locked/);
-  assert.equal((await view(winner, "team")).finalist, true);
+  assert.equal((await view(winner, "today")).finalist, true);
   const finals = await view("judge01", "finals");
   assert.equal(finals.finalists[0].startAt, finals.startsAt);
   assert.equal(finals.finalists.at(-1).endAt, onDay("15:26").toISOString());
@@ -254,7 +254,7 @@ test("one ballot a pair, no silent gaps, and ties wait for a person", async () =
   await refuses(act(db, "lead", "feedback.release", {}), /placements first/);
   await act(db, "lead", "placements.release", {});
   await refuses(vote("judge01", [e, d, c], 1), /Voting has closed/);
-  assert.equal((await view(`team${a.slice(-3)}a`, "team")).place, 1);
+  assert.equal((await view(`team${a.slice(-3)}a`, "today")).place, 1);
 });
 
 test("a tie break counts only for exactly the teams that tied", () => {
@@ -267,9 +267,9 @@ test("a tie break counts only for exactly the teams that tied", () => {
 
 test("feedback reaches the team only after release, without scores or names", async () => {
   const userId = `team${first.projectId.slice(-3)}a`;
-  assert.deepEqual((await view(userId, "team")).feedback, []);
+  assert.deepEqual((await view(userId, "today")).feedback, []);
   await act(db, "lead", "feedback.release", {});
-  const { feedback } = await view(userId, "team");
+  const { feedback } = await view(userId, "today");
   assert.deepEqual(feedback, Array(2).fill({ strength: "Good demo", suggestion: "Slow down" }));
 });
 

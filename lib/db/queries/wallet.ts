@@ -1,12 +1,52 @@
 import { and, eq, lt } from "drizzle-orm";
 
-import { db } from "@/lib/db";
-import { walletPasses } from "@/lib/db/schema";
+import { lockBalance, movePoints } from "@/lib/betting/ledger";
+import { db, ensureWalletInstallColumns } from "@/lib/db";
+import { users, walletPasses, type WalletPass } from "@/lib/db/schema";
 import type { WalletDesign } from "@/lib/wallet/pass";
+import { walletRewardDelta, type WalletEvent } from "@/lib/wallet/webhook";
 
 const STALE_PENDING_MS = 2 * 60 * 1000;
 
+async function updateReward(
+  tx: Parameters<typeof movePoints>[0],
+  pass: WalletPass,
+  delta: number,
+) {
+  if (!delta) return;
+  if (delta > 0) await lockBalance(tx, pass.userId);
+  await movePoints(tx, pass.userId, delta, pass.id, { type: "wallet_install" });
+  await tx.update(walletPasses).set({ installRewarded: delta > 0 })
+    .where(eq(walletPasses.id, pass.id));
+}
+
+export async function applyWalletEvent(event: WalletEvent) {
+  await ensureWalletInstallColumns();
+  return db.transaction(async (tx) => {
+    // Serialize deliveries per profile, including no-op events that advance the timestamp.
+    const [row] = await tx.select({ pass: walletPasses, role: users.role })
+      .from(walletPasses)
+      .innerJoin(users, eq(users.id, walletPasses.userId))
+      .where(and(
+        eq(walletPasses.serialNumber, event.data.serialNumber),
+        eq(walletPasses.status, "issued"),
+      ))
+      .for("update", { of: walletPasses });
+    if (!row) return;
+    const { pass, role } = row;
+    const delta = walletRewardDelta(event, pass);
+    if (delta === null || (delta > 0 && role !== "hacker")) return;
+    const revoked = event.type === "pass.revoked";
+    await tx.update(walletPasses)
+      .set({ installEventAt: event.timestamp, ...(revoked && { status: "revoked" }) })
+      .where(eq(walletPasses.id, pass.id));
+    await updateReward(tx, pass, delta);
+    if (delta && !revoked) return pass.userId;
+  });
+}
+
 export async function getWalletPass(userId: string) {
+  await ensureWalletInstallColumns();
   const [row] = await db
     .select()
     .from(walletPasses)
@@ -15,9 +55,25 @@ export async function getWalletPass(userId: string) {
   return row ?? null;
 }
 
-export async function claimWalletPass(userId: string, design: WalletDesign) {
+export async function claimWalletPass(userId: string, design: WalletDesign, missingSerial?: string) {
   const existing = await getWalletPass(userId);
   if (existing?.status === "issued" && existing.shareUrl) {
+    if (missingSerial && existing.serialNumber === missingSerial) {
+      const replacement = await db.transaction(async (tx) => {
+        const [row] = await tx.update(walletPasses)
+          .set({ design, status: "pending", serialNumber: null, shareUrl: null, installEventAt: null, updatedAt: new Date() })
+          .where(and(
+            eq(walletPasses.userId, userId),
+            eq(walletPasses.status, "issued"),
+            eq(walletPasses.serialNumber, missingSerial),
+          ))
+          .returning();
+        if (row?.installRewarded) await updateReward(tx, row, -5);
+        return row;
+      });
+      if (replacement) return { row: replacement, claimed: true };
+      return { row: (await getWalletPass(userId))!, claimed: false };
+    }
     return { row: existing, claimed: false };
   }
   if (existing?.status === "revoked") return { row: existing, claimed: false };
@@ -87,8 +143,11 @@ export async function setWalletDesign(userId: string, design: WalletDesign) {
 }
 
 export async function markWalletRevoked(userId: string) {
-  await db
-    .update(walletPasses)
-    .set({ status: "revoked", updatedAt: new Date() })
-    .where(eq(walletPasses.userId, userId));
+  await db.transaction(async (tx) => {
+    const [pass] = await tx.update(walletPasses)
+      .set({ status: "revoked", updatedAt: new Date() })
+      .where(eq(walletPasses.userId, userId))
+      .returning();
+    if (pass?.installRewarded) await updateReward(tx, pass, -5);
+  });
 }

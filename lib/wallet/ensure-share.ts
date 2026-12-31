@@ -10,9 +10,9 @@ import {
   setWalletDesign,
 } from "@/lib/db/queries/wallet";
 
-import { walletClient } from "./client";
+import { MissingWalletPass, walletClient } from "./client";
 import { hackerDesignForEmail } from "./hacker-design";
-import { designForRole, isWalletRole, profileQrValue } from "./pass";
+import { designForRole, isWalletRole, profileQrValue, type WalletDesign } from "./pass";
 
 async function designForUser(user: { role: string; email?: string | null }) {
   if (user.role === "hacker") return hackerDesignForEmail(user.email);
@@ -38,12 +38,19 @@ export async function ensureWalletShareUrl(user: {
     };
   }
 
-  const existing = await getWalletPass(user.id);
-  if (existing?.status === "issued" && existing.shareUrl) {
-    await refreshIssuedPass(existing.serialNumber, user);
-    return { ok: true, shareUrl: existing.shareUrl };
+  const design = await designForUser(user);
+  let { row, claimed } = await claimWalletPass(user.id, design);
+  if (row?.status === "issued" && row.shareUrl) {
+    const result = await refreshIssuedPass(row.serialNumber, user, design);
+    if (result !== "missing" || !row.serialNumber) {
+      return { ok: true, shareUrl: row.shareUrl };
+    }
+    ({ row, claimed } = await claimWalletPass(user.id, design, row.serialNumber));
+    if (row?.status === "issued" && row.shareUrl) {
+      return { ok: true, shareUrl: row.shareUrl };
+    }
   }
-  if (existing?.status === "revoked") {
+  if (row?.status === "revoked") {
     return {
       ok: false,
       status: 403,
@@ -52,12 +59,6 @@ export async function ensureWalletShareUrl(user: {
     };
   }
 
-  const design = await designForUser(user);
-  const { row, claimed } = await claimWalletPass(user.id, design);
-  if (row.status === "issued" && row.shareUrl) {
-    await refreshIssuedPass(row.serialNumber, user);
-    return { ok: true, shareUrl: row.shareUrl };
-  }
   if (!claimed) {
     return {
       ok: false,
@@ -132,11 +133,12 @@ async function refreshIssuedPass(
     email?: string | null;
     role: string;
   },
+  knownDesign?: WalletDesign,
 ) {
   if (!serialNumber || !isWalletRole(user.role)) return;
   try {
     const hacker = user.role === "hacker";
-    const design = await designForUser(user);
+    const design = knownDesign ?? await designForUser(user);
     const attendee = {
       design,
       name: user.name || "Guest",
@@ -153,6 +155,7 @@ async function refreshIssuedPass(
     } while (hacker && (await getUserPoints(user.id)) !== points);
     if (hacker) await setWalletDesign(user.id, design);
   } catch (error) {
+    if (error instanceof MissingWalletPass) return "missing";
     console.error("Wallet pass refresh failed:", error);
   }
 }

@@ -107,6 +107,12 @@ export default async function QRCodePage() {
               The pass QR is for check-in, meals and workshops. Other hackers can
               scan it to see your profile.
             </p>
+            {currentUser.role === "hacker" && (
+              <p className="text-sm text-textMuted">
+                Scanning another hacker&apos;s profile grants 1 point. Adding
+                this pass to your device gives 5.
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -57,6 +57,8 @@ page or clock, and ignores rehearsal events.
 
 Each general judge rates the project once from 0 to 10. Track rubrics are separate. Migration `0017` proposes the new scorecard only for events using the previous default with no general scorecards. Approve it in Setup. Custom rubrics and events with existing general scores keep their rules. Judges can draft notes on booked teams and file scores once they sit on the panel. Only feedback marked for teams can be released. Add a Devpost project URL at submission to show it in both schedules.
 
+Plan for at least two presented projects in every participating room. A room with fewer than two cannot submit its picks. Collect Devpost links before the submission cutoff. The generated schedule flags missing links before release.
+
 Each room shares **two** picks. Every assigned judge on an active pair in that room must press Submit on the same selection. Submit opens after the room finishes its demos. Changing either pick or starting a late demo clears that room’s approvals. The last approval locks the room and takes judges to Finals. A lead generates the shared schedule from all approved rooms in Results, then releases it. The schedule divides the configured finals window into equal whole-minute slots in room and selection order. Spare minutes at the end allow for overruns. Reopening before release clears all rooms’ approvals.
 
 In finals each pair ranks up to three teams for 3, 2 and 1 points. A lead resolves ties and records the reason.

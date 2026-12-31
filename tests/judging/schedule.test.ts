@@ -373,6 +373,12 @@ test("only the assigned timekeeper runs a clock, and revoking is immediate", asy
   await refuses(act(db, "timekeeper02", "visit.start", { visitId: row.id }), /aren't assigned/);
   await refuses(act(db, "judge01", "visit.start", { visitId: row.id }), /timekeeper runs/);
   await refuses(act(db, "team001a", "visit.start", { visitId: row.id }), /aren't assigned/);
+  const event = (await getActiveEvent(db))!;
+  const queued = await resolvePrincipal(db, event, {
+    userId: "timekeeper01", googleSubject: null, googleEmail: null, sponsorToken: null,
+  });
+  await act(db, "lead", "staff.assign", { staffId: "timekeeper:timekeeper01", stationId: "pair-my350-b" });
+  await refuses(runCommand(db, event, queued, "visit.start", commands["visit.start"], randomUUID(), { visitId: row.id }), /aren't assigned/);
   await act(db, "lead", "staff.revoke", { staffId: "timekeeper:timekeeper01" });
   await refuses(act(db, "timekeeper01", "visit.start", { visitId: row.id }), /aren't assigned/);
   // With no timekeeper left, the judges can run it themselves.

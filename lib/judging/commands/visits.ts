@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -75,7 +75,17 @@ const signedIn = (who: Principal) => {
  * share a company's tables, so a table alone gives a sponsor nothing.
  */
 export async function requireOperator(ctx: Ctx, loaded: Loaded, row: VisitRow) {
-  const { who } = ctx;
+  // Recheck only the caller's authenticated grants after acquiring the schedule lock.
+  // A move or revocation may have committed while the clock action was queued.
+  const staff = ctx.who.staff.length ? await ctx.tx
+    .select()
+    .from(judgingStaff)
+    .where(and(
+      eq(judgingStaff.eventId, ctx.event.id),
+      inArray(judgingStaff.id, ctx.who.staff.map((s) => s.id)),
+      isNull(judgingStaff.revokedAt),
+    )) : [];
+  const who = { ...ctx.who, staff };
   const { stationId } = row;
   if (isOrganizer(who)) return;
   if (timekeeperRows(who).some((s) => s.stationId === stationId)) return;

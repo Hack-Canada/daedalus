@@ -70,12 +70,19 @@ export async function judgeMayOpen(
 async function program(reader: Reader, eventId: string, ids: string[]) {
   if (!ids.length) return {} as Record<string, { name: string; summary: string; devpost: string | null; members: string[] }>;
   const rows = await reader
-    .select({ id: judgingProjects.id, ...submitted, roster: judgingSubmissions.roster })
+    .select({ id: judgingProjects.id, number: judgingProjects.number, ...submitted, roster: judgingSubmissions.roster })
     .from(judgingProjects)
     .innerJoin(judgingSubmissions, eq(judgingProjects.submissionId, judgingSubmissions.id))
     .where(and(eq(judgingProjects.eventId, eventId), inArray(judgingProjects.id, ids)));
-  return Object.fromEntries(rows.map(({ id, roster, ...entry }) => [
-    id, { name: entry.name, summary: entry.summary, devpost: devpostLink(entry), members: roster.map((m) => m.name) },
+  const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
+  const byName = Map.groupBy(rows, (row) => key(row.name));
+  return Object.fromEntries(rows.map(({ id, number, roster, ...entry }) => [
+    id, {
+      name: byName.get(key(entry.name))!.length > 1 ? `${entry.name} · #${number}` : entry.name,
+      summary: entry.summary,
+      devpost: devpostLink(entry),
+      members: roster.map((m) => m.name),
+    },
   ]));
 }
 
@@ -227,12 +234,11 @@ export async function finalsView(view: View) {
   const [ballot] = ballots;
   return {
     ...base,
-    finalists: finalsSchedule(finalists.map(({ seat, projectId, number, name }) => ({
+    finalists: finalsSchedule(finalists.map(({ seat, projectId, number }) => ({
       ...projects[projectId],
       seat,
       projectId,
       number,
-      name,
     })), event.finalsStartAt, event.finalsEndAt),
     pair: pair ?? null,
     ballot: ballot

@@ -191,6 +191,7 @@ test("two finalists per room, no wildcard, with a current score count and one sh
   await act(db, "lead", "lane.open", { stationId: "pair-my350-a" });
   await refuses(confirm([...picks,"extra"]), /finalists changed/);
   await refuses(confirm(picks.slice(0, 6)), /finalists changed/);
+  await refuses(confirm(picks.toReversed()), /finalists changed/);
   await refuses(confirm(picks, 3), /Missing scores changed/);
   await refuses(act(db, "organizer", "finalists.confirm", { projectIds: picks, missingScores: 0 }), /judging lead/);
   await confirm(picks);

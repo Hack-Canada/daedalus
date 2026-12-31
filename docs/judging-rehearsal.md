@@ -1,6 +1,12 @@
 # Judging rehearsal log
 
-## Scope
+## Shared room picks
+
+The latest local rehearsal ran 300 demos across four rooms with six judges each. All 24 judges approved their room’s two picks. The shared finals schedule had eight seven-minute slots and four minutes to spare. All eight entries had Devpost links. The run recorded 600 submitted scores, 12 pair ballots and eight placements after the lead resolved ties.
+
+The log below predates shared room picks. It records the previous rubric and five-finalist format. See [the judging guide](judging.md#policy-and-timing) for the current rules.
+
+## Original rehearsal scope
 
 Local PostgreSQL, synthetic identities, 300 teams, 866 hackers, 24 judges, 12 pairs, 381 track entries. All clock changes and releases below were local. Rehearsal sign-in replaces Google. Live OAuth, production migrations, real sponsor codes, real email and venue Wi-Fi remain untested.
 

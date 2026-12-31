@@ -69,24 +69,16 @@ const hash = (text: string) =>
  */
 export async function snapshotResponse(
   req: Request,
-  {
-    audience,
-    now,
-    stamp,
-    pass,
-    build,
-  }: {
+  { audience, now, stamp, pass, pollMin = 0, build }: {
     audience: string;
     now: Date;
     stamp: string | null;
     pass: LivePass | null;
+    pollMin?: number;
     build: () => Promise<unknown>;
   },
 ) {
-  const headers: Record<string, string> = {
-    ...PRIVATE,
-    "X-Server-Now": String(now.getTime()),
-  };
+  const headers: Record<string, string> = { ...PRIVATE, "X-Server-Now": String(now.getTime()), "X-Judging-Poll-Min": String(pollMin) };
   if (pass) headers["X-Judging-Live"] = JSON.stringify(pass);
   const seen = /^(?:W\/)?"([\w-]*)\.([\w-]+)"$/.exec(
     req.headers.get("if-none-match") ?? "",

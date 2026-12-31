@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
@@ -32,6 +33,10 @@ export async function POST(
   req: NextRequest,
 ): Promise<NextResponse<ApiResponse<ShopPurchase>>> {
   try {
+    if (!(await optionalServiceEnabled("shop"))) return NextResponse.json(
+      { success: false, message: "This optional service is temporarily paused. Try again later." },
+      { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+    );
     const currentUser = await getCurrentUser();
 
     if (!currentUser?.id || !isOrganizer(currentUser.role)) {

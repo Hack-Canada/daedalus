@@ -1,4 +1,6 @@
-// The operations dashboard replaces this default with its service switch.
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
+
+/** Shared contract with the parent wallet worker: check before claiming jobs. */
 export async function walletUpdatesEnabled() {
-  return true;
+  return optionalServiceEnabled("walletUpdates");
 }

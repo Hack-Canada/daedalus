@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import type { Metadata } from "next";
 
 import { CUPS_PLAYS_PER_DAY } from "@/config/betting";
@@ -11,6 +12,7 @@ import { CupGame } from "@/components/bets/CupGame";
 export const metadata: Metadata = { title: "Mini games" };
 
 export default async function CupsPage() {
+  if (!(await optionalServiceEnabled("games"))) return <EmptyPage title="Mini games paused" message="Mini games are temporarily paused. Check back later." />;
   const { userId, points, allowed } = await loadBettor();
   if (!allowed) return <EmptyPage title="Mini games" message="Mini games are only open to event participants." />;
   const played = await getCupsPlaysToday(userId);

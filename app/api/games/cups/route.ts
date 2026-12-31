@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import { randomInt } from "crypto";
 import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
@@ -28,6 +29,10 @@ const schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    if (!(await optionalServiceEnabled("games"))) return NextResponse.json(
+      { success: false, message: "This optional service is temporarily paused. Try again later." },
+      { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+    );
     const user = await getCurrentUser();
     if (!user?.id) return fail("Sign in to play", 401);
     if (user.role === "unassigned")

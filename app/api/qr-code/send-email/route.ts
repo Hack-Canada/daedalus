@@ -1,6 +1,7 @@
 import { withPortalCapacity } from "@/lib/portal-capacity";
 import { portalBody } from "@/lib/portal-body";
 import { allow, busy } from "@/lib/admission";
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { render } from "@react-email/render";
@@ -20,6 +21,10 @@ export const runtime = "nodejs";
 
 async function handle(req: NextRequest): Promise<NextResponse<ApiResponse>> {
   try {
+    if (!(await optionalServiceEnabled("passEmail"))) return NextResponse.json(
+      { success: false, message: "This optional service is temporarily paused. Try again later." },
+      { status: 503, headers: { "Retry-After": "60", "Cache-Control": "no-store" } },
+    );
     const currentUser = await getCurrentUser();
 
     if (!currentUser?.id || !currentUser.email) {

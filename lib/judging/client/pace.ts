@@ -21,6 +21,7 @@ export class Pace {
   /** While true, polling is only a safety net. */
   live = false;
   private every = 10_000;
+  private minimum = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running = 0;
   private stopped = true;
@@ -54,7 +55,7 @@ export class Pace {
     return this.every <= ACTIVE_MS;
   }
   get interval() {
-    return this.live ? (this.active ? 10_000 : 60_000) : this.every;
+    return Math.max(this.minimum, this.live ? (this.active ? 10_000 : 60_000) : this.every);
   }
 
   start() {
@@ -64,6 +65,11 @@ export class Pace {
   stop() {
     this.stopped = true;
     clearTimeout(this.timer);
+  }
+  /** Operational floor affects background polling, never a score/clock action. */
+  setMinimum(milliseconds: number) {
+    this.minimum = Number.isFinite(milliseconds) ? Math.min(60_000, Math.max(0, milliseconds)) : 0;
+    this.arm();
   }
   setEvery(every: number) {
     this.every = every;
@@ -113,7 +119,7 @@ export class Pace {
     if (this.stopped || this.running) return;
     const at = Math.max(
       this.notBefore,
-      Math.min(this.due, this.from + this.interval * this.jitter),
+      Math.min(this.due, this.from + Math.max(this.minimum,this.interval * this.jitter)),
     );
     this.timer = setTimeout(
       () => {

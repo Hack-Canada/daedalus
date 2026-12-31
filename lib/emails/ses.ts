@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import {
   SendEmailCommand,
   SendRawEmailCommand,
@@ -368,6 +369,7 @@ type ApplicationReminderEmailProps = {
 export const sendApplicationReminderEmail = async (
   data: ApplicationReminderEmailProps,
 ) => {
+  if (!(await optionalServiceEnabled("optionalEmail"))) return { success: false, error: "Application reminders are paused by operations." };
   const { name, email, hasDraft } = data;
 
   const subject = hasDraft

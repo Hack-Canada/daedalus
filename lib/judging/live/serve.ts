@@ -1,3 +1,4 @@
+import { controlState } from "@/lib/ops/runtime";
 import { snapshotResponse } from "../http";
 import type { JudgingEvent, Principal, Reader } from "../principal";
 import { livePass } from "./pass";
@@ -38,6 +39,9 @@ export async function serveView(
   },
 ) {
   const { name, params, who, topics } = view;
+  const operations = await controlState();
+  const liveEnabled = operations.effective.liveUpdates;
+  const pollMin = !liveEnabled ? 30_000 : operations.config.mode === "normal" && !operations.forced ? 0 : 15_000;
   const { now, versions } = await readVersions(reader, event, topics ?? []);
   const stamp =
     topics && stampOf({ name, params, who, event, now, topics, versions });
@@ -50,7 +54,8 @@ export async function serveView(
     ].join("|"),
     now,
     stamp,
-    pass: topics && livePass(event.id, topics, nextOpening(event, now)),
+    pass: topics && liveEnabled ? livePass(event.id, topics, nextOpening(event, now)) : null,
+    pollMin,
     build: () =>
       name === "display" && !who && stamp
         ? displayBody(stamp, () => view.build(now))

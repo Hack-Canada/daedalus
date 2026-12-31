@@ -216,15 +216,16 @@ test("control DSN cannot point at the primary database", async () => {
 });
 test("delivery aggregate follows the parent table contract without reading recipients or payloads", async () => {
   await primary.query(
-    'CREATE TABLE "deliveryJob" ("createdAt" timestamptz NOT NULL, "sentAt" timestamptz, attempts integer NOT NULL, "failedAt" timestamptz, kind text NOT NULL, payload jsonb)',
+    'CREATE TABLE "deliveryJob" ("createdAt" timestamptz NOT NULL, "sentAt" timestamptz, attempts integer NOT NULL, "failedAt" timestamptz, "cancelledAt" timestamptz, kind text NOT NULL, payload jsonb)',
   );
   await primary.query(
-    `INSERT INTO "deliveryJob" VALUES (now() - interval '5 minutes', NULL, 2, NULL, 'verification', '{"email":"must-not-leave-database@example.invalid"}'), (now(), now(), 1, NULL, 'reset', '{}'), (now(), NULL, 3, now(), 'submission', '{}')`,
+    `INSERT INTO "deliveryJob" VALUES (now() - interval '5 minutes', NULL, 2, NULL, NULL, 'verification', '{"email":"must-not-leave-database@example.invalid"}'), (now(), now(), 1, NULL, NULL, 'reset', '{}'), (now(), NULL, 3, now(), NULL, 'submission', '{}'), (now() - interval '1 day', NULL, 50, NULL, now(), 'verification', '{}')`,
   );
   const { rows } = await primary.query(aggregateQueries.queue!);
   assert.equal(rows[0]["queue.pending"], 1);
   assert.equal(rows[0]["queue.failed"], 1);
   assert.equal(rows[0]["queue.attempts"], 2);
   assert.ok(rows[0]["queue.oldest"] >= 299);
+  assert.ok(rows[0]["queue.oldest"] < 360, "Cancelled jobs cannot determine pending age");
   assert.ok(!JSON.stringify(rows).includes("example.invalid"));
 });

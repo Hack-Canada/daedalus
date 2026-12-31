@@ -23,6 +23,7 @@ try {
       "./scripts/judging/register.mjs",
       "--test",
       "tests/ops/model.test.ts",
+      "tests/ops/providers.test.ts",
       "tests/ops/integration.test.ts",
     ],
     {

@@ -12,10 +12,14 @@ import {
   type MetricId,
   type Provider,
 } from "./model";
+import { collectProviders } from "./providers";
+import type { Integration, UsageLine } from "./providers/common";
 import { readTelemetry } from "./telemetry";
 
 export type Observations = {
   metrics: Metric[];
+  integrations: Integration[];
+  usage: UsageLine[];
   capabilities: Capability[];
   collectedAt: string;
   telemetry: "unconfigured" | "available" | "unavailable";
@@ -48,12 +52,12 @@ export const aggregateQueries: Partial<Record<Provider, string>> = {
 };
 const baseDetail: Record<Provider, string> = {
   vercel:
-    "Connect the read-only telemetry adapter for requests, bandwidth, availability and billing.",
-  neon: "Enable OPS_METRICS_DATABASE_URL with a read-only role. Account compute quotas and cost need telemetry.",
+    "Configure the Vercel billing collector for provider-reported charges and metered usage.",
+  neon: "Enable OPS_METRICS_DATABASE_URL with a read-only role. Neon consumption uses the native project collector.",
   ses: "Opt in with OPS_SES_METRICS=1 and dedicated read-only AWS credentials.",
-  s3: "Opt in with OPS_S3_METRICS=1 and OPS_S3_BUCKET for an access check. Usage and cost need telemetry.",
+  s3: "Opt in with OPS_S3_METRICS=1 and OPS_S3_BUCKET for an access check. Storage/request metrics use CloudWatch; costs use Cost Explorer.",
   appsync:
-    "Connect telemetry for message usage, availability and cost. A configured endpoint alone is not a health check.",
+    "Configure the CloudWatch Event API collector and Cost Explorer. A live endpoint alone is not a health check.",
   judging:
     "Connect the read-only database adapter for active event aggregates.",
   applications:
@@ -234,8 +238,30 @@ async function collect(): Promise<Observations> {
         }
       })(),
     );
-  const telemetry = await readTelemetry();
+  const [telemetry, native] = await Promise.all([
+    readTelemetry(),
+    collectProviders(),
+  ]);
   await Promise.allSettled(tasks);
+  for (const metric of native.metrics)
+    if (!metrics.some((m) => m.id === metric.id)) metrics.push(metric);
+  for (const integration of native.integrations) {
+    const cap = capabilities.get(integration.provider)!;
+    if (cap.status === "unconfigured" && integration.status === "ready")
+      capabilities.set(integration.provider, {
+        provider: integration.provider,
+        status: "available",
+        detail:
+          "Provider observation APIs are reachable. See collection scopes and billing checks below; this is not an end-to-end runtime health check.",
+        checkedAt: integration.checkedAt,
+        maxAgeSeconds:
+          integration.key === "aws.costs"
+            ? 43200
+            : integration.key === "vercel.billing"
+              ? 7200
+              : 1800,
+      });
+  }
   // Native observations take precedence; telemetry fills missing metrics only.
   for (const metric of telemetry.metrics)
     if (!metrics.some((m) => m.id === metric.id)) metrics.push(metric);
@@ -260,6 +286,8 @@ async function collect(): Promise<Observations> {
   return {
     collectedAt: now,
     metrics,
+    integrations: native.integrations,
+    usage: native.usage,
     capabilities: providers.map((p) => capabilities.get(p)!),
     telemetry: !telemetry.configured
       ? "unconfigured"

@@ -39,7 +39,7 @@ export default async function ApplyPage({
       <div className="flex h-dvh items-center justify-center px-6 text-center">
         <ApplyMark />
         <div className="max-w-md space-y-3">
-          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
+          <h1 className="font-display text-textPrimary text-3xl leading-[1.1] md:text-4xl">
             Applications are not open yet
           </h1>
           <p className="text-textSecondary">
@@ -63,6 +63,19 @@ export default async function ApplyPage({
       <ApplySubmitted
         track={track && isApplyTrack(track) ? track : null}
         firstName={application?.firstName || null}
+        receipt={
+          application?.submittedAt
+            ? new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Toronto",
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                hour: "numeric",
+                minute: "2-digit",
+                timeZoneName: "short",
+              }).format(application.submittedAt)
+            : null
+        }
         celebrate={(await searchParams).submitted === "1"}
         team={team}
         requests={requests}

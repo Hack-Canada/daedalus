@@ -1,4 +1,4 @@
-import { CheckCircle2, Cookie, Plus, Utensils } from "lucide-react";
+import { CheckCircle2, Plus, Utensils } from "lucide-react";
 
 import { Event, EVENTS } from "@/config/qr-code";
 import { cn } from "@/lib/utils";
@@ -28,12 +28,6 @@ const eventCategories = {
     ],
     icon: Utensils,
     color: "emerald",
-  },
-  snacks: {
-    label: "Snacks",
-    events: ["snack-1", "snack-2", "snack-3", "snack-4", "snack-5"],
-    icon: Cookie,
-    color: "amber",
   },
   other: {
     label: "Other Events",
@@ -142,53 +136,6 @@ export function EventSelector({
                     "text-sm font-medium transition-colors",
                     selectedEvent === event
                       ? "text-emerald-600"
-                      : "text-textPrimary",
-                  )}
-                >
-                  {formatEventName(event)}
-                </span>
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Snacks Category */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Cookie className="h-5 w-5 text-amber-500" />
-          <h3 className="font-semibold text-textPrimary">
-            {eventCategories.snacks.label}
-          </h3>
-        </div>
-        <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-          {eventCategories.snacks.events.map((event) => (
-            <button
-              key={event}
-              onClick={() => onEventChange(event)}
-              className={cn(
-                "group relative overflow-hidden rounded-lg border p-3 text-left transition-all duration-200",
-                selectedEvent === event
-                  ? "border-amber-500 bg-amber-500/10 shadow-md"
-                  : "border-border bg-background hover:border-amber-400 hover:bg-amber-500/5",
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-all",
-                    selectedEvent === event
-                      ? "bg-amber-500 text-white"
-                      : "bg-amber-500/20 text-amber-600 group-hover:bg-amber-500/30",
-                  )}
-                >
-                  <Cookie className="h-4 w-4" />
-                </div>
-                <span
-                  className={cn(
-                    "text-sm font-medium transition-colors",
-                    selectedEvent === event
-                      ? "text-amber-600"
                       : "text-textPrimary",
                   )}
                 >

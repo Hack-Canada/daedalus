@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { takeSlot } from "@/lib/judging/admission";
 import { missing } from "@/lib/judging/errors";
 import { errorResponse } from "@/lib/judging/http";
 import { serveView } from "@/lib/judging/live/serve";
@@ -12,7 +13,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ room: string }> },
 ) {
+  let release: (() => void) | undefined;
   try {
+    release = takeSlot("read");
     const event = await getActiveEvent(db);
     const { room } = await params;
     const found = event && (await displayRoom(db, event.id, room));
@@ -27,5 +30,7 @@ export async function GET(
     });
   } catch (error) {
     return errorResponse(error);
+  } finally {
+    release?.();
   }
 }

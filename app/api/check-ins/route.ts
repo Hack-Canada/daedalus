@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { portalBody } from "@/lib/portal-body";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { and, eq } from "drizzle-orm";
@@ -23,9 +24,7 @@ const checkInSchema: z.ZodType<CheckInRequest> = z.object({
   eventName: z.enum(EVENTS),
 });
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse<CheckIn[]>>> {
+export async function POST(req: NextRequest): Promise<NextResponse<ApiResponse<CheckIn[]>>> {
   try {
     const currentUser = await getCurrentUser();
 
@@ -42,7 +41,8 @@ export async function POST(
     }
 
     // Parse and validate request body
-    const body = await req.json();
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
     const { userId, eventName } = checkInSchema.parse(body);
 
     const existingUser = await getUserById(userId);
@@ -88,23 +88,6 @@ export async function POST(
       orderBy: (checkIns, { desc }) => [desc(checkIns.createdAt)],
     });
 
-    // Check if user has already checked in for this event using the fetched data
-    const alreadyCheckedIn = userCheckIns.some(
-      (checkIn) => checkIn.eventName === eventName,
-    );
-
-    if (alreadyCheckedIn) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "User already checked in for this event",
-          error: "Duplicate check-in",
-          data: userCheckIns,
-        },
-        { status: 400 },
-      );
-    }
-
     // For non-hackathon events, check if user has completed hackathon check-in first
     if (eventName !== "hackathon-check-in") {
       const hasHackathonCheckIn = userCheckIns.some(
@@ -131,13 +114,26 @@ export async function POST(
         userId,
         eventName,
       })
+      .onConflictDoNothing()
       .returning();
+    if (!newCheckIn) {
+      const data = await db.query.checkIns.findMany({ where: eq(checkIns.userId, userId) });
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Dinner already recorded for this attendee.",
+          error: "Duplicate check-in",
+          data,
+        },
+        { status: 409 },
+      );
+    }
 
     // Get updated check-ins including the new one
     const updatedCheckIns = [...userCheckIns, newCheckIn];
 
     if (eventName === "hackathon-check-in") {
-      await syncWalletCheckIn(userId);
+      after(() => syncWalletCheckIn(userId));
     }
 
     return NextResponse.json({
@@ -160,8 +156,7 @@ export async function POST(
       );
     }
 
-    const errorMessage =
-      error instanceof Error ? error.message : "An unexpected error occurred";
+    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
 
     return NextResponse.json(
       {
@@ -187,9 +182,7 @@ const resetEventSchema: z.ZodType<ResetEventRequest> = z.object({
   eventName: z.enum(EVENTS),
 });
 
-export async function DELETE(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse<CheckIn>>> {
+export async function DELETE(req: NextRequest): Promise<NextResponse<ApiResponse<CheckIn>>> {
   try {
     const currentUser = await getCurrentUser();
 
@@ -206,7 +199,8 @@ export async function DELETE(
     }
 
     // Parse and validate request body
-    const body = await req.json();
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
     const { userId, eventName } = resetEventSchema.parse(body);
 
     const existingUser = await getUserById(userId);
@@ -248,10 +242,7 @@ export async function DELETE(
 
     // Check if user has already checked in for this event
     const existingCheckIn = await db.query.checkIns.findFirst({
-      where: and(
-        eq(checkIns.userId, userId),
-        eq(checkIns.eventName, eventName),
-      ),
+      where: and(eq(checkIns.userId, userId), eq(checkIns.eventName, eventName)),
     });
 
     if (!existingCheckIn) {
@@ -268,9 +259,7 @@ export async function DELETE(
     // Delete the check-in
     await db
       .delete(checkIns)
-      .where(
-        and(eq(checkIns.userId, userId), eq(checkIns.eventName, eventName)),
-      );
+      .where(and(eq(checkIns.userId, userId), eq(checkIns.eventName, eventName)));
 
     return NextResponse.json({
       success: true,
@@ -290,8 +279,7 @@ export async function DELETE(
       );
     }
 
-    const errorMessage =
-      error instanceof Error ? error.message : "An unexpected error occurred";
+    const errorMessage = error instanceof Error ? error.message : "An unexpected error occurred";
 
     return NextResponse.json(
       {

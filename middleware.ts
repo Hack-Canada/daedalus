@@ -45,6 +45,15 @@ function finish(res: NextResponse, stale: string[]) {
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   const session = await auth();
+  if (
+    session?.unavailable &&
+    !pathname.startsWith("/schedule") &&
+    !pathname.startsWith("/judging/display")
+  )
+    return new NextResponse("Reconnecting. Please retry shortly.", {
+      status: 503,
+      headers: { "Retry-After": "3" },
+    });
   const stale = session ? [] : staleSessionCookies(req);
 
   // If the user is authenticated and trying to access an auth page, redirect to dashboard

@@ -1,9 +1,20 @@
 /** Screens someone is acting on right now, such as a judge's or a door's. */
 const ACTIVE_MS = 4000;
 
+export function refreshSpread(url: string, interval: number) {
+  if (url.endsWith("/today")) return interval <= ACTIVE_MS ? 3000 : 10_000;
+  if (url.endsWith("/ops")) return 3000;
+  return interval <= ACTIVE_MS ? 1000 : 20_000;
+}
+
+export function retryDelay(failures: number, retryAfter = 0) {
+  const base = Math.min(30_000, 2000 * 2 ** Math.min(failures - 1, 4));
+  return Math.max(retryAfter, Math.min(30_000, base * (0.85 + Math.random() * 0.3)));
+}
+
 /**
- * Decides when a view refreshes. A change refreshes it at once. A burst of them
- * is gathered up: once a second on an active screen, and elsewhere no more
+ * Decides when a view refreshes. Changes follow screen urgency. Bursts
+ * are grouped together: once a second on an active screen, and elsewhere no more
  * often than that screen would have polled.
  */
 export class Pace {
@@ -18,6 +29,20 @@ export class Pace {
   private from = Date.now();
   private due = Infinity;
   private jitter = 1;
+  private failures = 0;
+  private notBefore = 0;
+
+  failed(retryAfter = 0) {
+    this.notBefore = Date.now() + retryDelay(++this.failures, retryAfter);
+    this.due = this.notBefore;
+    this.arm();
+  }
+  succeeded() {
+    this.notBefore = this.failures = 0;
+  }
+  changed(url: string) {
+    this.nudge(refreshSpread(url, this.every));
+  }
 
   private run: () => Promise<void>;
 
@@ -86,10 +111,16 @@ export class Pace {
     clearTimeout(this.timer);
     // The next one waits for this answer, so a slow network can't stack them up.
     if (this.stopped || this.running) return;
-    const at = Math.min(this.due, this.from + this.interval * this.jitter);
-    this.timer = setTimeout(() => {
-      this.next();
-      void this.run().finally(() => this.arm());
-    }, Math.max(0, at - Date.now()));
+    const at = Math.max(
+      this.notBefore,
+      Math.min(this.due, this.from + this.interval * this.jitter),
+    );
+    this.timer = setTimeout(
+      () => {
+        this.next();
+        void this.run().finally(() => this.arm());
+      },
+      Math.max(0, at - Date.now()),
+    );
   }
 }

@@ -175,6 +175,7 @@ async function writeCard(
           ...values,
         })
         .returning();
+  if (!current || submitted) ctx.touch("ops");
   ctx.touch(`staff:${staffId}`);
   return publicCard(saved);
 }
@@ -197,6 +198,7 @@ export function publicCard(row: typeof judgingScorecards.$inferSelect) {
 
 export const scoringCommands = {
   "score.save": command({
+    quiet: true,
     input: z.object({
       ...fields,
       baseRevision: z.number().int().min(0),
@@ -207,9 +209,7 @@ export const scoringCommands = {
     detail: ({ projectId, rubric, submit }) => ({ projectId, rubric, submit }),
     async run(ctx, input) {
       const staff =
-        input.rubric === "general"
-          ? requireJudge(ctx.who)
-          : reviewerRow(ctx.who, input.rubric);
+        input.rubric === "general" ? requireJudge(ctx.who) : reviewerRow(ctx.who, input.rubric);
       if (!staff) throw forbidden("You aren't reviewing that track.");
       return writeCard(ctx, staff.id, input, input);
     },
@@ -229,12 +229,7 @@ export const scoringCommands = {
       const [judge] = await ctx.tx
         .select()
         .from(judgingStaff)
-        .where(
-          and(
-            eq(judgingStaff.id, input.staffId),
-            eq(judgingStaff.eventId, ctx.event.id),
-          ),
-        );
+        .where(and(eq(judgingStaff.id, input.staffId), eq(judgingStaff.eventId, ctx.event.id)));
       if (!judge) throw missing();
       const { privateNote: _hidden, ...saved } = await writeCard(ctx, judge.id, input, {
         baseRevision: null,
@@ -257,21 +252,13 @@ export const scoringCommands = {
       const [visit] = await ctx.tx
         .select({ id: judgingVisits.id })
         .from(judgingVisits)
-        .where(
-          and(
-            eq(judgingVisits.id, input.visitId),
-            eq(judgingVisits.eventId, ctx.event.id),
-          ),
-        );
+        .where(and(eq(judgingVisits.id, input.visitId), eq(judgingVisits.eventId, ctx.event.id)));
       if (!visit) throw missing();
       await ctx.tx
         .update(judgingPanels)
         .set({ excusedReason: input.reason })
         .where(
-          and(
-            eq(judgingPanels.visitId, input.visitId),
-            eq(judgingPanels.staffId, input.staffId),
-          ),
+          and(eq(judgingPanels.visitId, input.visitId), eq(judgingPanels.staffId, input.staffId)),
         );
       ctx.touch(`staff:${input.staffId}`);
     },
@@ -282,9 +269,7 @@ export const scoringCommands = {
     allow: scorer,
     async run(ctx, input) {
       // Display only. The grant stays tied to the Google account.
-      const mine = ctx.who.staff.filter(
-        (s) => s.kind === "judge" || s.kind === "reviewer",
-      );
+      const mine = ctx.who.staff.filter((s) => s.kind === "judge" || s.kind === "reviewer");
       await ctx.tx
         .update(judgingStaff)
         .set({ name: input.name, nameConfirmedAt: ctx.now })

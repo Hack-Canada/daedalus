@@ -1,3 +1,4 @@
+import { retryDelay } from "./pace";
 import type { SavedCard } from "../commands/scoring";
 import { SendError } from "./send";
 
@@ -49,6 +50,9 @@ export class Outbox {
   blocked: "offline" | "signedOut" | null = null;
   /** Rows whose latest edit is only in this page's memory. */
   unstored = new Set<string>();
+  private failures = 0;
+  private retryAt = 0;
+  private draining?: Promise<void>;
   private pumping = new Map<string, Promise<void>>();
   private listeners = new Set<() => void>();
   private writes: Promise<unknown> = Promise.resolve();
@@ -159,7 +163,7 @@ export class Outbox {
       rubric,
       base: row?.base ?? serverRevision,
       // A definitive refusal can be replaced. A lost reply still needs the original id.
-      sending: row?.refused ? null : row?.sending ?? null,
+      sending: row?.refused ? null : (row?.sending ?? null),
       next: { ...edit, submit },
       conflict: row?.conflict ?? null,
       refused: null,
@@ -188,8 +192,22 @@ export class Outbox {
   }
 
   /** Sends whatever can go. Safe to call at any time, from any trigger. */
-  async pump() {
-    await Promise.all([...this.rows.keys()].map((key) => this.pumpRow(key)));
+  pump(automatic = false) {
+    if (this.draining) return this.draining;
+    if (automatic && Date.now() < this.retryAt) return Promise.resolve();
+    if (!automatic) this.retryAt = 0;
+    this.draining = this.drain().finally(() => {
+      this.draining = undefined;
+    });
+    return this.draining;
+  }
+
+  private async drain() {
+    const keys = [...this.rows.keys()];
+    for (let i = 0; i < keys.length; i += 2) {
+      await Promise.all(keys.slice(i, i + 2).map((key) => this.pumpRow(key)));
+      if (this.blocked) break;
+    }
   }
 
   /** One sender per card. A second caller waits for the first. */
@@ -226,7 +244,10 @@ export class Outbox {
         await this.failed(key, error);
         return;
       }
-      this.setBlocked(null);
+      if (this.retryAt <= Date.now()) {
+        this.retryAt = this.failures = 0;
+        this.setBlocked(null);
+      }
       this.onSaved(card);
       const latest = this.rows.get(key);
       if (!latest?.next) return void (await this.drop(key));
@@ -237,7 +258,14 @@ export class Outbox {
   private async failed(key: string, error: unknown) {
     const status = error instanceof SendError ? error.status : 0;
     // Nothing is lost: the row stays and the next pump repeats it.
-    if (status === 0 || status >= 500 || status === 429) return this.setBlocked("offline");
+    if (status === 0 || status >= 500 || status === 429) {
+      const delay = retryDelay(
+        ++this.failures,
+        error instanceof SendError ? error.body.retryAfter : 0,
+      );
+      this.retryAt = Math.max(this.retryAt, Date.now() + delay);
+      return this.setBlocked("offline");
+    }
     if (status === 401) return this.setBlocked("signedOut");
     const row = this.rows.get(key);
     if (!row) return;

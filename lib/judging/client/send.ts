@@ -21,7 +21,20 @@ export function newOpId() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export async function post(url: string, body: unknown, method = "POST"): Promise<any> {
+export function retryAfterMs(res: Response) {
+  const value = res.headers.get("retry-after");
+  if (!value) return 0;
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.max(0, ms) : 0;
+}
+
+export async function post(
+  url: string,
+  body: unknown,
+  method = "POST",
+): Promise<any> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12_000);
   let res: Response;
@@ -32,15 +45,22 @@ export async function post(url: string, body: unknown, method = "POST"): Promise
       body: JSON.stringify(body),
       signal: abort.signal,
     });
-  } catch {
+    const data = await res.json().catch(() => null);
+    if (!res.ok)
+      throw new SendError(
+        data?.message ?? "Something went wrong. Try again.",
+        res.status,
+        { ...data, retryAfter: retryAfterMs(res) },
+      );
+    if (data === null)
+      throw new SendError("The reply was interrupted. Please retry.", 0);
+    return data;
+  } catch (error) {
+    if (error instanceof SendError) throw error;
     throw new SendError("No connection. Check the network and try again.", 0);
   } finally {
     clearTimeout(timer);
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok)
-    throw new SendError(data.message ?? "Something went wrong. Try again.", res.status, data);
-  return data;
 }
 
 /**
@@ -50,16 +70,27 @@ export async function post(url: string, body: unknown, method = "POST"): Promise
 export async function sendCommand(
   name: CommandName,
   input: unknown,
-  { opId = newOpId(), as, tries = 3 }: { opId?: string; as?: string; tries?: number } = {},
+  {
+    opId = newOpId(),
+    as,
+    tries = 3,
+  }: { opId?: string; as?: string; tries?: number } = {},
 ): Promise<any> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await post(`/api/judging/command/${name}`, { opId, input, as });
     } catch (error) {
       const again =
-        error instanceof SendError && (error.status === 0 || error.status >= 500);
+        error instanceof SendError &&
+        (error.status === 429 || error.status === 0 || error.status >= 500);
       if (!again || attempt >= tries) throw error;
-      await new Promise((r) => setTimeout(r, 400 * 2 ** attempt));
+      await new Promise((r) =>
+        setTimeout(
+          r,
+          Math.max(error.body.retryAfter || 0, 400 * 2 ** attempt) +
+            Math.random() * 500,
+        ),
+      );
     }
   }
 }

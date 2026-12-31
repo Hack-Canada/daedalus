@@ -5,21 +5,27 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
-import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
 import {
   PointsTransaction,
   pointsTransactions,
   userBalance,
 } from "@/lib/db/schema";
+import { portalBody } from "@/lib/portal-body";
+import { withReceipt } from "@/lib/receipt";
 import { isOrganizer } from "@/lib/utils";
 import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const adjustSchema = z.object({
   userId: z.string().uuid(),
-  points: z.number().int().min(-500).max(500).refine((v) => v !== 0, {
-    message: "Points cannot be zero",
-  }),
+  points: z
+    .number()
+    .int()
+    .min(-500)
+    .max(500)
+    .refine((v) => v !== 0, {
+      message: "Points cannot be zero",
+    }),
   reason: z.string().max(200).optional(),
 });
 
@@ -40,7 +46,9 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
+    const id = z.string().uuid().parse(req.headers.get("Idempotency-Key"));
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
     const { userId, points, reason } = adjustSchema.parse(body);
 
     const targetUser = await getUserById(userId);
@@ -67,66 +75,71 @@ export async function POST(
       );
     }
 
-    return await db.transaction(async (tx) => {
-      // When removing points, check the user has enough
-      if (points < 0) {
-        const [balance] = await tx
-          .select()
-          .from(userBalance)
-          .where(eq(userBalance.userId, userId))
-          .for("update");
+    return await withReceipt(
+      currentUser.id,
+      id,
+      { userId, points, reason },
+      async (tx) => {
+        // When removing points, check the user has enough
+        if (points < 0) {
+          const [balance] = await tx
+            .select()
+            .from(userBalance)
+            .where(eq(userBalance.userId, userId))
+            .for("update");
 
-        const currentPoints = balance?.points ?? 0;
+          const currentPoints = balance?.points ?? 0;
 
-        if (currentPoints + points < 0) {
-          return NextResponse.json(
-            {
-              success: false,
-              message: `Cannot remove ${Math.abs(points)} points. User only has ${currentPoints}`,
-              error: "Insufficient balance",
-            },
-            { status: 400 },
-          );
+          if (currentPoints + points < 0) {
+            return NextResponse.json(
+              {
+                success: false,
+                message: `Cannot remove ${Math.abs(points)} points. User only has ${currentPoints}`,
+                error: "Insufficient balance",
+              },
+              { status: 400 },
+            );
+          }
         }
-      }
 
-      // Upsert balance
-      await tx
-        .insert(userBalance)
-        .values({ userId, points })
-        .onConflictDoUpdate({
-          target: userBalance.userId,
-          set: {
-            points: sql`${userBalance.points} + ${points}`,
-          },
+        // Upsert balance
+        await tx
+          .insert(userBalance)
+          .values({ userId, points })
+          .onConflictDoUpdate({
+            target: userBalance.userId,
+            set: {
+              points: sql`${userBalance.points} + ${points}`,
+            },
+          });
+
+        // Log the transaction
+        const [transaction] = await tx
+          .insert(pointsTransactions)
+          .values({
+            userId,
+            points,
+            referenceId: currentUser.id,
+            metadata: {
+              type: "front_desk_adjustment",
+              reason: reason || "Added via front desk",
+              adjustedBy: currentUser.name || currentUser.id,
+            },
+          })
+          .returning();
+
+        const action = points > 0 ? "Added" : "Removed";
+        const absPoints = Math.abs(points);
+
+        return NextResponse.json({
+          success: true,
+          message: `${action} ${absPoints} points ${points > 0 ? "to" : "from"} ${targetUser.name}`,
+          data: transaction,
+          userName: targetUser.name,
         });
-
-      // Log the transaction
-      const [transaction] = await tx
-        .insert(pointsTransactions)
-        .values({
-          userId,
-          points,
-          referenceId: currentUser.id,
-          metadata: {
-            type: "front_desk_adjustment",
-            reason: reason || "Added via front desk",
-            adjustedBy: currentUser.name || currentUser.id,
-          },
-        })
-        .returning();
-
-      const action = points > 0 ? "Added" : "Removed";
-      const absPoints = Math.abs(points);
-
-      after(() => syncWalletPoints([userId]));
-      return NextResponse.json({
-        success: true,
-        message: `${action} ${absPoints} points ${points > 0 ? "to" : "from"} ${targetUser.name}`,
-        data: transaction,
-        userName: targetUser.name,
-      });
-    });
+      },
+      () => after(() => syncWalletPoints([userId])),
+    );
   } catch (error) {
     console.error("Points adjustment error:", error);
 
@@ -141,14 +154,11 @@ export async function POST(
       );
     }
 
-    const errorMessage =
-      error instanceof Error ? error.message : "An unexpected error occurred";
-
     return NextResponse.json(
       {
         success: false,
         message: "Internal server error",
-        error: errorMessage,
+        error: "Please retry with the same operation ID.",
       },
       { status: 500 },
     );

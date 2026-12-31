@@ -1,87 +1,88 @@
-import { NextRequest, NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { and, eq, gt, isNotNull, isNull, lt, sql } from "drizzle-orm";
 
+import { allow, busy, source } from "@/lib/admission";
 import { db } from "@/lib/db";
-import {
-  deleteVerificationTokenById,
-  getVerificationTokenById,
-} from "@/lib/db/queries/email-verification-tokens";
-import { isUserEmailVerified } from "@/lib/db/queries/user";
-import { users } from "@/lib/db/schema";
+import { emailVerificationTokens as tokens, users } from "@/lib/db/schema";
+import { portalBody } from "@/lib/portal-body";
+import { withPortalCapacity } from "@/lib/portal-capacity";
 
-export async function GET(request: NextRequest) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const email = searchParams.get("email");
-
-    if (!email) {
-      return NextResponse.json(
-        { error: "Email is required" },
-        { status: 400 },
-      );
-    }
-
-    const verified = await isUserEmailVerified(email);
-
-    return NextResponse.json({ verified }, { status: 200 });
-  } catch (error) {
-    console.error("Error checking email verification status:", error);
-    return NextResponse.json(
-      { error: "Failed to check verification status" },
-      { status: 500 },
+async function status(req: Request) {
+  const token = req.headers.get("x-verification-token");
+  if (!token || token.length > 100)
+    return NextResponse.json({ verified: false });
+  const [row] = await db
+    .select({ id: tokens.id })
+    .from(tokens)
+    .where(
+      and(
+        eq(tokens.id, token),
+        gt(tokens.expires, new Date()),
+        isNotNull(tokens.consumedAt),
+      ),
     );
-  }
+  return NextResponse.json(
+    { verified: !!row },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
-
-class VerificationError extends Error {}
-
-export async function POST(request: Request) {
-  try {
-    const { code, token } = await request.json();
-
-    if (!code || !token) {
-      return NextResponse.json(
-        { error: "Code and token are required" },
-        { status: 400 },
-      );
-    }
-
-    // Use transaction for atomic operations
-    await db.transaction(async (tx) => {
-      // Find the email verification token
-      const verificationToken = await getVerificationTokenById(token, tx);
-
-      if (!verificationToken) {
-        throw new VerificationError("Invalid or expired token");
-      }
-
-      // Verify the code
-      if (verificationToken.code !== code) {
-        throw new VerificationError("Invalid verification code");
-      }
-
-      // Update user's email verification status
+async function handle(req: Request) {
+  const body = await portalBody(req);
+  if (body instanceof Response) return body;
+  const { token, code } = body ?? {};
+  const failure = () =>
+    NextResponse.json(
+      { error: "Invalid or expired verification code." },
+      { status: 400 },
+    );
+  if (
+    typeof token !== "string" ||
+    typeof code !== "string" ||
+    !/^\d{6}$/.test(code)
+  )
+    return failure();
+  if (!(await allow("verify-source", source(req), 600, 60))) return busy(60);
+  const success = await db.transaction(async (tx) => {
+    const filter = and(
+      eq(tokens.id, token),
+      gt(tokens.expires, new Date()),
+      isNull(tokens.consumedAt),
+      lt(tokens.attempts, 5),
+    );
+    const [challenge] = await tx.select().from(tokens).where(filter);
+    if (!challenge) return false;
+    const [account] = await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, challenge.email))
+      .for("update");
+    if (!account) return false;
+    if (challenge.code !== code) {
       await tx
-        .update(users)
-        .set({ emailVerified: new Date() })
-        .where(eq(users.email, verificationToken.email));
-
-      // Delete the email verification token
-      await deleteVerificationTokenById(token, tx);
-    });
-
-    return NextResponse.json(
-      { message: "Email verified successfully. Please sign in." },
-      { status: 200 },
-    );
-  } catch (error) {
-    if (error instanceof VerificationError) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+        .update(tokens)
+        .set({ attempts: sql`${tokens.attempts}+1` })
+        .where(filter);
+      return false;
     }
-    console.error("Error verifying email:", error);
-    return NextResponse.json(
-      { error: "Failed to verify email" },
-      { status: 500 },
-    );
-  }
+    const [used] = await tx
+      .update(tokens)
+      .set({ consumedAt: new Date(), code: "" })
+      .where(filter)
+      .returning({ id: tokens.id });
+    if (!used) return false;
+    await tx
+      .update(users)
+      .set({ emailVerified: new Date() })
+      .where(eq(users.id, account.id));
+    return true;
+  });
+  return success
+    ? NextResponse.json({
+        message: "Email verified successfully. Please sign in.",
+      })
+    : failure();
 }
+
+export const GET = withPortalCapacity(status);
+
+export const POST = withPortalCapacity(handle);

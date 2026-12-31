@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 
 import { db } from "@/lib/db";
 
+import { JudgingError } from "./errors";
 import {
   getActiveEvent,
   resolvePrincipal,
@@ -19,6 +20,8 @@ export const getJudging = cache(
     const event = await getActiveEvent(db);
     if (!event) return null;
     const [session, jar] = await Promise.all([auth(), cookies()]);
+    if (session?.unavailable)
+      throw new JudgingError("Reconnecting. Please retry.", 503);
     const who = await resolvePrincipal(db, event, {
       userId: session?.user?.id ?? null,
       googleSubject: session?.googleSubject ?? null,

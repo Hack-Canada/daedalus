@@ -1,7 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { NeonDatabase } from "drizzle-orm/neon-serverless";
 
-import { db, ensureAcceptanceGrantTable } from "@/lib/db";
+import { db } from "@/lib/db";
 import { acceptanceGrants, auditLogs, users } from "@/lib/db/schema";
 import type * as schema from "@/lib/db/schema";
 
@@ -17,7 +17,6 @@ export async function consumeAcceptanceGrant(
   email: string,
   database?: GrantDb,
 ) {
-  await ensureAcceptanceGrantTable();
   const run = (tx: GrantDb) => claimGrant(tx, userId, email);
   if (database) return run(database);
   return db.transaction(run);

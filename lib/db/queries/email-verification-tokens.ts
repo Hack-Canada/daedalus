@@ -1,105 +1,57 @@
-import { and, eq, gt, lt } from "drizzle-orm";
+import { and, eq, gt, isNull, lt } from "drizzle-orm";
+
+import { allow } from "@/lib/admission";
+import { enqueue } from "@/lib/emails/enqueue";
 
 import { db } from "..";
-import { generateRandomCode } from "../../utils";
-import { emailVerificationTokens } from "../schema";
+import { emailVerificationTokens as tokens, users } from "../schema";
 
-export async function createVerificationToken(email: string, tx?: any) {
-  const verificationCode = generateRandomCode(6);
-
-  const now = new Date();
-
-  let tokenId = "";
-
-  if (!tx) {
-    const [token] = await db
-      .insert(emailVerificationTokens)
-      .values({
-        email,
-        code: verificationCode,
-        createdAt: now,
-        expires: new Date(now.getTime() + 1000 * 60 * 60), // 60 minutes
-      })
-      .returning({ id: emailVerificationTokens.id });
-
-    tokenId = token.id;
-  } else {
-    const [token] = await tx
-      .insert(emailVerificationTokens)
-      .values({
-        email,
-        code: verificationCode,
-        createdAt: now,
-        expires: new Date(now.getTime() + 1000 * 60 * 60), // 60 minutes
-      })
-      .returning({ id: emailVerificationTokens.id });
-
-    tokenId = token.id;
-  }
-
-  return { tokenId, code: verificationCode };
+// Reject the incomplete final range so every six-digit code is equally likely.
+function verificationCode() {
+  const word = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(word);
+  } while (word[0] >= 4294000000);
+  return (word[0] % 1000000).toString().padStart(6, "0");
 }
 
-export async function getVerificationTokenByEmail(email: string) {
-  const tokens = await db
+export async function verification(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  email: string,
+  resend = false,
+) {
+  const [account] = await tx
+    .select({ id: users.id, verified: users.emailVerified })
+    .from(users)
+    .where(eq(users.email, email))
+    .for("update");
+  if (!account || account.verified) return;
+  const [current] = await tx
     .select()
-    .from(emailVerificationTokens)
+    .from(tokens)
     .where(
       and(
-        eq(emailVerificationTokens.email, email),
-        gt(emailVerificationTokens.expires, new Date()),
+        eq(tokens.email, email),
+        gt(tokens.expires, new Date()),
+        isNull(tokens.consumedAt),
+        lt(tokens.attempts, 5),
       ),
     );
-  return tokens;
-}
-
-export async function getVerificationTokenById(id: string, tx?: any) {
-  if (!tx) {
-    const token = await db
-      .select()
-      .from(emailVerificationTokens)
-      .where(
-        and(
-          eq(emailVerificationTokens.id, id),
-          gt(emailVerificationTokens.expires, new Date()),
-        ),
-      );
-
-    return token[0];
-  } else {
-    const token = await tx
-      .select()
-      .from(emailVerificationTokens)
-      .where(
-        and(
-          eq(emailVerificationTokens.id, id),
-          gt(emailVerificationTokens.expires, new Date()),
-        ),
-      );
-
-    return token[0];
-  }
-}
-
-export async function deleteExpiredTokens(email: string) {
-  return await db
-    .delete(emailVerificationTokens)
-    .where(
-      and(
-        eq(emailVerificationTokens.email, email),
-        lt(emailVerificationTokens.expires, new Date()),
-      ),
-    );
-}
-
-export async function deleteVerificationTokenById(id: string, tx?: any) {
-  if (!tx) {
-    return await db
-      .delete(emailVerificationTokens)
-      .where(eq(emailVerificationTokens.id, id));
-  } else {
-    return await tx
-      .delete(emailVerificationTokens)
-      .where(eq(emailVerificationTokens.id, id));
-  }
+  if (current && !resend) return { token: current.id };
+  if (
+    !(await allow("verify-mail", email, 1, 120, tx)) ||
+    !(await allow("verification-global", "all", 100, 60, tx))
+  )
+    return;
+  await tx.delete(tokens).where(eq(tokens.email, email));
+  const token = crypto.randomUUID();
+  await tx
+    .insert(tokens)
+    .values({
+      id: token,
+      email,
+      code: verificationCode(),
+      expires: new Date(Date.now() + 15 * 60_000),
+    });
+  return { token, job: await enqueue(tx, "verify", account.id, token) };
 }

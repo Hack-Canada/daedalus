@@ -55,13 +55,18 @@ const SignUpForm = ({}: Props) => {
   }) => {
     try {
       startTransition(async () => {
-        const res = await fetcher<{ verificationToken?: string }>(
-          "/api/auth/register",
-          {
-            method: "POST",
-            body: JSON.stringify(values),
-          },
-        );
+        let browser = crypto.randomUUID() as string;
+        try {
+          browser = sessionStorage.getItem("registration-browser") || browser;
+          sessionStorage.setItem("registration-browser", browser);
+        } catch {
+          /* Private browsing can disable session storage. */
+        }
+        const res = await fetcher<{ verificationToken?: string }>("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Registration-Browser": browser },
+          body: JSON.stringify(values),
+        });
 
         if (res.success) {
           if (res.data?.verificationToken) {

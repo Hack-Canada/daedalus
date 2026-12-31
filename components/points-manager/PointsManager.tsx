@@ -23,6 +23,7 @@ export function PointsManager() {
   const [selectedUser, setSelectedUser] = useState<UserSearchResult | null>(null);
   const [points, setPoints] = useState("");
   const [reason, setReason] = useState("Added via front desk");
+  const request = useRef({ key: "", id: "", running: false });
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState<AdjustmentResult | null>(null);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -96,11 +97,18 @@ export function PointsManager() {
 
     const adjustedPoints = mode === "give" ? numPoints : -numPoints;
 
+    if (request.current.running) return;
+    const key = JSON.stringify([selectedUser.id, adjustedPoints, reason]);
+    request.current = {
+      key,
+      id: request.current.key === key ? request.current.id : crypto.randomUUID(),
+      running: true,
+    };
     setSubmitting(true);
     try {
       const res = await fetch("/api/points/adjust", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": request.current.id },
         body: JSON.stringify({
           userId: selectedUser.id,
           points: adjustedPoints,
@@ -110,6 +118,7 @@ export function PointsManager() {
 
       const data = await res.json();
 
+      if (res.status < 500 && res.status !== 429) request.current.key = "";
       if (data.success) {
         toast.success(data.message);
         setSelectedUser((prev) =>
@@ -127,6 +136,7 @@ export function PointsManager() {
     } catch {
       toast.error("Something went wrong");
     } finally {
+      request.current.running = false;
       setSubmitting(false);
     }
   };

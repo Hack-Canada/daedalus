@@ -87,6 +87,10 @@ async function recordAppliedMigrations() {
 }
 
 async function verifySchema() {
+  await pool.query('SELECT "submittedAt" FROM "hackerApplication" LIMIT 0');
+  await pool.query('SELECT "attempts", "consumedAt" FROM "emailVerificationToken" LIMIT 0');
+  await pool.query('SELECT 1 FROM "deliveryJob", "portalAllowance", "portalReceipt" LIMIT 0');
+  await pool.query(`SELECT 'public."oneDinner"'::regclass`);
   // Exercise the columns used by the routes, even when migrate() did no work.
   await pool.query('SELECT "installEventAt", "installRewarded" FROM "walletPass" LIMIT 0');
   await pool.query('SELECT "userId", "action", "nextAt" FROM "applicationWriteLimit" LIMIT 0');

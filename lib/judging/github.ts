@@ -8,7 +8,17 @@ export type RepoCheck = "ok" | "missing" | "unverified";
  * api.github.com is contacted. An outage or rate limit returns "unverified",
  * which lets the team submit and flags the entry for an organizer.
  */
-export async function checkRepo(url: string): Promise<RepoCheck> {
+const checking = new Map<string, Promise<RepoCheck>>();
+export function checkRepo(url: string): Promise<RepoCheck> {
+  const pending = checking.get(url);
+  if (pending) return pending;
+  if (checking.size >= 64) return Promise.resolve("unverified");
+  const request = lookup(url).finally(() => checking.delete(url));
+  checking.set(url, request);
+  return request;
+}
+
+async function lookup(url: string): Promise<RepoCheck> {
   const parsed = parseRepo(url);
   if (!parsed) return "missing";
   // Rehearsals make no outside calls.

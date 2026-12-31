@@ -2,9 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { and, eq, gt } from "drizzle-orm";
 
-import { ApiResponse } from "@/types/api";
+import type { ApiResponse } from "@/types/api";
+import { allow, busy, source } from "@/lib/admission";
 import { db } from "@/lib/db";
 import { passwordResetTokens, users } from "@/lib/db/schema";
+import { portalBody } from "@/lib/portal-body";
+import { withPortalCapacity } from "@/lib/portal-capacity";
 import { ResetPasswordSchema } from "@/lib/validations/reset-password";
 
 const RESET_TOKEN_EXPIRY = 60 * 60 * 1000; // 60 minutes in milliseconds
@@ -36,26 +39,40 @@ async function updatePasswordAndDeleteToken(
   userId: string,
   token: string,
   hashedPassword: string,
-): Promise<void> {
-  await db.transaction(async (tx) => {
-    // Update user's password
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    await tx
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.id, userId))
+      .for("update");
+    const [claimed] = await tx
+      .delete(passwordResetTokens)
+      .where(
+        and(
+          eq(passwordResetTokens.userId, userId),
+          eq(passwordResetTokens.token, token),
+          gt(
+            passwordResetTokens.createdAt,
+            new Date(Date.now() - RESET_TOKEN_EXPIRY),
+          ),
+        ),
+      )
+      .returning({ id: passwordResetTokens.id });
+    if (!claimed) return false;
     await tx
       .update(users)
       .set({ password: hashedPassword })
       .where(eq(users.id, userId));
-
-    // Delete the used token
-    await tx
-      .delete(passwordResetTokens)
-      .where(eq(passwordResetTokens.token, token));
+    return true;
   });
 }
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse>> {
+async function handle(req: NextRequest): Promise<NextResponse<ApiResponse>> {
   try {
-    const body = await req.json();
+    if (!(await allow("reset-source", source(req), 180, 60))) return busy(60);
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
 
     const validatedFields = ResetPasswordSchema.safeParse(body);
     if (!validatedFields.success) {
@@ -88,7 +105,11 @@ export async function POST(
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Update the password and delete the used token
-    await updatePasswordAndDeleteToken(userId, token, hashedPassword);
+    if (!(await updatePasswordAndDeleteToken(userId, token, hashedPassword)))
+      return NextResponse.json({
+        success: false,
+        message: "Invalid or expired password reset token.",
+      });
 
     return NextResponse.json({
       success: true,
@@ -103,3 +124,5 @@ export async function POST(
     });
   }
 }
+
+export const POST = withPortalCapacity(handle);

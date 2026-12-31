@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
+import { boundedRequest } from "@/lib/bounded-request";
+
 import { JudgingError } from "./errors";
 import type { LivePass } from "./live/pass";
 
@@ -10,13 +12,20 @@ export function errorResponse(error: unknown) {
   if (error instanceof JudgingError)
     return NextResponse.json(
       { message: error.message, ...error.extra },
-      { status: error.status, headers: PRIVATE },
+      {
+        status: error.status,
+        headers: [429, 503].includes(error.status)
+          ? { ...PRIVATE, "Retry-After": "3" }
+          : PRIVATE,
+      },
     );
-  // The message only: query errors can carry submitted text.
-  console.error("[judging]", error instanceof Error ? error.message : error);
+  console.error(
+    "[judging] request failed",
+    error instanceof Error ? error.name : "unknown",
+  );
   return NextResponse.json(
     { message: "Something went wrong. Try again." },
-    { status: 500, headers: PRIVATE },
+    { status: 503, headers: { ...PRIVATE, "Retry-After": "3" } },
   );
 }
 
@@ -35,8 +44,10 @@ export function requireSameOrigin(req: Request) {
 }
 
 export async function readJson(req: Request, limit = 100_000) {
-  const text = await req.text();
-  if (text.length > limit) throw new JudgingError("That's too long to save.", 413);
+  const bodyRequest = await boundedRequest(req, limit, false);
+  if (bodyRequest instanceof NextResponse)
+    throw new JudgingError("Unable to read that request.", bodyRequest.status);
+  const text = await bodyRequest.text();
   try {
     const body = JSON.parse(text);
     if (body && typeof body === "object" && !Array.isArray(body)) return body;
@@ -46,7 +57,8 @@ export async function readJson(req: Request, limit = 100_000) {
   throw new JudgingError("That request couldn't be read.");
 }
 
-const hash = (text: string) => createHash("sha256").update(text).digest("base64url").slice(0, 22);
+const hash = (text: string) =>
+  createHash("sha256").update(text).digest("base64url").slice(0, 22);
 
 /**
  * Sends a snapshot with the server clock in a header, and 304 when nothing
@@ -57,7 +69,13 @@ const hash = (text: string) => createHash("sha256").update(text).digest("base64u
  */
 export async function snapshotResponse(
   req: Request,
-  { audience, now, stamp, pass, build }: {
+  {
+    audience,
+    now,
+    stamp,
+    pass,
+    build,
+  }: {
     audience: string;
     now: Date;
     stamp: string | null;
@@ -65,16 +83,28 @@ export async function snapshotResponse(
     build: () => Promise<unknown>;
   },
 ) {
-  const headers: Record<string, string> = { ...PRIVATE, "X-Server-Now": String(now.getTime()) };
+  const headers: Record<string, string> = {
+    ...PRIVATE,
+    "X-Server-Now": String(now.getTime()),
+  };
   if (pass) headers["X-Judging-Live"] = JSON.stringify(pass);
-  const seen = /^(?:W\/)?"([\w-]*)\.([\w-]+)"$/.exec(req.headers.get("if-none-match") ?? "");
+  const seen = /^(?:W\/)?"([\w-]*)\.([\w-]+)"$/.exec(
+    req.headers.get("if-none-match") ?? "",
+  );
   const same = (body: string) =>
-    new Response(null, { status: 304, headers: { ...headers, ETag: `"${stamp ?? ""}.${body}"` } });
+    new Response(null, {
+      status: 304,
+      headers: { ...headers, ETag: `"${stamp ?? ""}.${body}"` },
+    });
   if (stamp && seen?.[1] === stamp) return same(seen[2]);
   const text = JSON.stringify(await build());
   const body = hash(`${audience}\n${text}`);
   if (seen?.[2] === body) return same(body);
   return new Response(text, {
-    headers: { ...headers, ETag: `"${stamp ?? ""}.${body}"`, "Content-Type": "application/json" },
+    headers: {
+      ...headers,
+      ETag: `"${stamp ?? ""}.${body}"`,
+      "Content-Type": "application/json",
+    },
   });
 }

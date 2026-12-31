@@ -1,11 +1,9 @@
+import { enqueue } from "@/lib/emails/enqueue";
 import { and, eq, sql } from "drizzle-orm";
 
 import { MIN_TEAM_APPLY } from "@/config/apply";
 import { toApplicationRow } from "@/lib/apply/payload";
-import {
-  teamAnswerError,
-  THackerApplicationDraft,
-} from "@/lib/validations/application";
+import { teamAnswerError, type THackerApplicationDraft } from "@/lib/validations/application";
 
 import { passSchool } from "@/lib/wallet/artwork";
 import { db } from "..";
@@ -125,6 +123,7 @@ export async function writeApplication(
 
     const data = {
       ...toApplicationRow(values, userId, account.email, team.isTeam),
+      submittedAt: submissionStatus === "submitted" ? new Date() : null,
       submissionStatus,
     };
     const [written] = await tx
@@ -135,7 +134,7 @@ export async function writeApplication(
         set: { ...data, updatedAt: new Date() },
         setWhere: eq(hackerApplications.submissionStatus, "draft"),
       })
-      .returning({ id: hackerApplications.id });
+      .returning({ id: hackerApplications.id, submittedAt: hackerApplications.submittedAt });
     if (!written) return closed;
 
     if (submissionStatus === "submitted") {
@@ -144,6 +143,23 @@ export async function writeApplication(
         .set({ applicationStatus: "pending", updatedAt: new Date() })
         .where(eq(users.id, userId));
     }
-    return { success: true, email: account.email } as const;
+    const job =
+      submissionStatus === "submitted"
+        ? await enqueue(tx, "application", userId, written.id)
+        : undefined;
+    return { success: true, job, receipt: written.id, submittedAt: written.submittedAt } as const;
   });
+}
+
+export async function submittedReceipt(userId: string) {
+  const [receipt] = await db
+    .select({ id: hackerApplications.id, submittedAt: hackerApplications.submittedAt })
+    .from(hackerApplications)
+    .where(
+      and(
+        eq(hackerApplications.userId, userId),
+        eq(hackerApplications.submissionStatus, "submitted"),
+      ),
+    );
+  return receipt;
 }

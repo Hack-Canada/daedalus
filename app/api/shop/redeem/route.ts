@@ -5,7 +5,6 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
-import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
 import {
   pointsTransactions,
@@ -14,6 +13,8 @@ import {
   shopPurchases,
   userBalance,
 } from "@/lib/db/schema";
+import { portalBody } from "@/lib/portal-body";
+import { withReceipt } from "@/lib/receipt";
 import { isOrganizer } from "@/lib/utils";
 import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
@@ -44,7 +45,9 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
+    const id = z.string().uuid().parse(req.headers.get("Idempotency-Key"));
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
     const { userId, itemId } = redeemSchema.parse(body);
 
     const existingUser = await getUserById(userId);
@@ -71,123 +74,128 @@ export async function POST(
       );
     }
 
-    return await db.transaction(async (tx) => {
-      const [item] = await tx
-        .select()
-        .from(shopItems)
-        .where(eq(shopItems.id, itemId))
-        .for("update");
+    return await withReceipt(
+      currentUser.id,
+      id,
+      { userId, itemId },
+      async (tx) => {
+        const [item] = await tx
+          .select()
+          .from(shopItems)
+          .where(eq(shopItems.id, itemId))
+          .for("update");
 
-      if (!item) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Item not found",
-            error: "Invalid item ID",
-          },
-          { status: 404 },
-        );
-      }
-
-      if (item.stock !== null && item.stock <= 0) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Item is out of stock",
-            error: "No stock available",
-          },
-          { status: 400 },
-        );
-      }
-
-      if (item.maxPerUser !== null) {
-        const [{ bought }] = await tx
-          .select({ bought: count() })
-          .from(shopPurchases)
-          .where(
-            and(
-              eq(shopPurchases.userId, userId),
-              eq(shopPurchases.itemId, itemId),
-            ),
-          );
-
-        if (bought >= item.maxPerUser) {
+        if (!item) {
           return NextResponse.json(
             {
               success: false,
-              message: `Limit reached: ${item.maxPerUser} per hacker`,
-              error: "Purchase limit reached",
+              message: "Item not found",
+              error: "Invalid item ID",
+            },
+            { status: 404 },
+          );
+        }
+
+        if (item.stock !== null && item.stock <= 0) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: "Item is out of stock",
+              error: "No stock available",
             },
             { status: 400 },
           );
         }
-      }
 
-      const [balance] = await tx
-        .select()
-        .from(userBalance)
-        .where(eq(userBalance.userId, userId))
-        .for("update");
+        if (item.maxPerUser !== null) {
+          const [{ bought }] = await tx
+            .select({ bought: count() })
+            .from(shopPurchases)
+            .where(
+              and(
+                eq(shopPurchases.userId, userId),
+                eq(shopPurchases.itemId, itemId),
+              ),
+            );
 
-      const currentPoints = balance?.points ?? 0;
+          if (bought >= item.maxPerUser) {
+            return NextResponse.json(
+              {
+                success: false,
+                message: `Limit reached: ${item.maxPerUser} per hacker`,
+                error: "Purchase limit reached",
+              },
+              { status: 400 },
+            );
+          }
+        }
 
-      if (currentPoints < item.purchasePrice) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: `Insufficient points. User has ${currentPoints} points but needs ${item.purchasePrice}`,
-            error: "Insufficient balance",
-          },
-          { status: 400 },
-        );
-      }
+        const [balance] = await tx
+          .select()
+          .from(userBalance)
+          .where(eq(userBalance.userId, userId))
+          .for("update");
 
-      await tx
-        .insert(userBalance)
-        .values({
+        const currentPoints = balance?.points ?? 0;
+
+        if (currentPoints < item.purchasePrice) {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Insufficient points. User has ${currentPoints} points but needs ${item.purchasePrice}`,
+              error: "Insufficient balance",
+            },
+            { status: 400 },
+          );
+        }
+
+        await tx
+          .insert(userBalance)
+          .values({
+            userId,
+            points: -item.purchasePrice,
+          })
+          .onConflictDoUpdate({
+            target: userBalance.userId,
+            set: {
+              points: sql`${userBalance.points} - ${item.purchasePrice}`,
+            },
+          });
+
+        await tx.insert(pointsTransactions).values({
           userId,
           points: -item.purchasePrice,
-        })
-        .onConflictDoUpdate({
-          target: userBalance.userId,
-          set: {
-            points: sql`${userBalance.points} - ${item.purchasePrice}`,
-          },
+          referenceId: itemId,
+          metadata: { type: "shop_redemption", itemName: item.itemName },
         });
 
-      await tx.insert(pointsTransactions).values({
-        userId,
-        points: -item.purchasePrice,
-        referenceId: itemId,
-        metadata: { type: "shop_redemption", itemName: item.itemName },
-      });
+        if (item.stock !== null) {
+          await tx
+            .update(shopItems)
+            .set({
+              stock: sql`${shopItems.stock} - 1`,
+            })
+            .where(eq(shopItems.id, itemId));
+        }
 
-      if (item.stock !== null) {
-        await tx
-          .update(shopItems)
-          .set({
-            stock: sql`${shopItems.stock} - 1`,
+        const [purchase] = await tx
+          .insert(shopPurchases)
+          .values({
+            userId,
+            itemId,
+            pointsSpent: item.purchasePrice,
           })
-          .where(eq(shopItems.id, itemId));
-      }
+          .returning();
 
-      const [purchase] = await tx
-        .insert(shopPurchases)
-        .values({
-          userId,
-          itemId,
-          pointsSpent: item.purchasePrice,
-        })
-        .returning();
-
-      after(() => syncWalletPoints([userId]));
-      return NextResponse.json({
-        success: true,
-        message: `Successfully redeemed ${item.itemName} for ${item.purchasePrice} points`,
-        data: purchase,
-        userName: existingUser.name,
-      });
-    });
+        return NextResponse.json({
+          success: true,
+          message: `Successfully redeemed ${item.itemName} for ${item.purchasePrice} points`,
+          data: purchase,
+          userName: existingUser.name,
+        });
+      },
+      () => after(() => syncWalletPoints([userId])),
+    );
   } catch (error) {
     console.error("Shop redemption error:", error);
 
@@ -202,14 +210,11 @@ export async function POST(
       );
     }
 
-    const errorMessage =
-      error instanceof Error ? error.message : "An unexpected error occurred";
-
     return NextResponse.json(
       {
         success: false,
         message: "Internal server error",
-        error: errorMessage,
+        error: "Please retry with the same operation ID.",
       },
       { status: 500 },
     );

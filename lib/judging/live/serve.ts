@@ -4,6 +4,21 @@ import { livePass } from "./pass";
 import type { Topic } from "./topics";
 import { nextOpening, readVersions, stampOf } from "./version";
 
+// Only hallway display bodies are public. The pass, clock and headers
+// are always built for this request. Version changes bypass the cache.
+const displays = new Map<string, { until: number; body: Promise<unknown> }>();
+function displayBody(key: string, build: () => Promise<unknown>) {
+  const hit = displays.get(key);
+  if (hit && hit.until > Date.now()) return hit.body;
+  if (displays.size >= 64) displays.delete(displays.keys().next().value!);
+  const body = build().catch((error) => {
+    if (displays.get(key)?.body === body) displays.delete(key);
+    throw error;
+  });
+  displays.set(key, { until: Date.now() + 1000, body });
+  return body;
+}
+
 /**
  * Answers one poll. When nothing the screen depends on has changed it stops
  * after the version check, so the screen itself is never rebuilt. The caller
@@ -24,11 +39,21 @@ export async function serveView(
 ) {
   const { name, params, who, topics } = view;
   const { now, versions } = await readVersions(reader, event, topics ?? []);
+  const stamp =
+    topics && stampOf({ name, params, who, event, now, topics, versions });
   return snapshotResponse(req, {
-    audience: [name, params, who?.user?.id ?? "", who?.sponsor?.codeId ?? ""].join("|"),
+    audience: [
+      name,
+      params,
+      who?.user?.id ?? "",
+      who?.sponsor?.codeId ?? "",
+    ].join("|"),
     now,
-    stamp: topics && stampOf({ name, params, who, event, now, topics, versions }),
+    stamp,
     pass: topics && livePass(event.id, topics, nextOpening(event, now)),
-    build: () => view.build(now),
+    build: () =>
+      name === "display" && !who && stamp
+        ? displayBody(stamp, () => view.build(now))
+        : view.build(now),
   });
 }

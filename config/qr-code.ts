@@ -19,11 +19,6 @@ export const EVENTS = [
   "saturday-dinner",
   "sunday-breakfast",
   "sunday-lunch",
-  "snack-1",
-  "snack-2",
-  "snack-3",
-  "snack-4",
-  "snack-5",
   "extra-1",
   "extra-2",
   "challenge",
@@ -46,7 +41,8 @@ export const SCANNER_CONFIG: ScannerConfig = {
 };
 
 // Raw <img>/canvas loads skip next/image, so ask its optimizer for a 128px copy (the source PNG is ~1 MB).
-export const QR_LOGO_SRC = "/_next/image?url=%2Fhack-canada-logo.png&w=128&q=75";
+export const QR_LOGO_SRC =
+  "/_next/image?url=%2Fhack-canada-logo.png&w=128&q=75";
 
 export const CONTAINER_STYLES = {
   success: "rgba(76, 175, 80, 0.2)",

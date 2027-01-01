@@ -33,6 +33,18 @@ import {
   users,
 } from "../schema";
 
+// SET LOCAL must run on the same connection as the mutation. Bound even
+// single-statement team writes so a locked team cannot fill the pool.
+function teamWrite<T>(
+  run: (tx: Parameters<Parameters<typeof db.transaction>[0]>[0]) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SET LOCAL lock_timeout = '500ms'`);
+    await tx.execute(sql`SET LOCAL statement_timeout = '3s'`);
+    return run(tx);
+  });
+}
+
 export type TeamMail =
   | {
       kind: "request";
@@ -595,7 +607,7 @@ export async function createTeam(
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      await db.transaction(async (tx) => {
+      await teamWrite(async (tx) => {
         const [created] = await tx
           .insert(teams)
           .values({
@@ -674,11 +686,11 @@ export async function updateTeamSettings(
     return { success: false, message: "A team already has that name." };
   }
 
-  const [saved] = await db
+  const [saved] = await teamWrite((tx) => tx
     .update(teams)
     .set({ name: trimmed, isPublic, lookingFor: note.value || null })
     .where(and(eq(teams.id, team.id), eq(teams.createdBy, userId)))
-    .returning({ id: teams.id });
+    .returning({ id: teams.id }));
   if (!saved)
     return {
       success: false,
@@ -695,11 +707,11 @@ export async function resetInvite(userId: string): Promise<Result> {
       message: "Only the team owner can reset the link.",
     };
 
-  const [saved] = await db
+  const [saved] = await teamWrite((tx) => tx
     .update(teams)
     .set({ inviteToken: makeInviteToken() })
     .where(and(eq(teams.id, team.id), eq(teams.createdBy, userId)))
-    .returning({ id: teams.id });
+    .returning({ id: teams.id }));
   if (!saved)
     return {
       success: false,
@@ -732,7 +744,7 @@ export async function createTeamRequest(
   }
 
   try {
-    return await db.transaction(async (tx) => {
+    return await teamWrite(async (tx) => {
       await tx.execute(
         sql`select "id" from "user" where "id" = ${userId} for update`,
       );
@@ -860,7 +872,7 @@ export async function cancelTeamRequest(
   userId: string,
   requestId: string,
 ): Promise<Result> {
-  const [row] = await db
+  const [row] = await teamWrite((tx) => tx
     .update(teamRequests)
     .set({ status: "cancelled", decidedAt: new Date() })
     .where(
@@ -870,7 +882,7 @@ export async function cancelTeamRequest(
         eq(teamRequests.status, "pending"),
       ),
     )
-    .returning({ id: teamRequests.id });
+    .returning({ id: teamRequests.id }));
   if (!row)
     return { success: false, message: "That request is no longer open." };
   return { success: true, message: "Request cancelled." };
@@ -882,7 +894,7 @@ export async function decideTeamRequest(
   decision: "accept" | "decline",
 ): Promise<Result> {
   try {
-    return await db.transaction(async (tx) => {
+    return await teamWrite(async (tx) => {
       const [request] = await tx
         .select()
         .from(teamRequests)
@@ -1019,21 +1031,23 @@ export async function removeMember(
       message: "Only the team owner can remove someone.",
     };
 
-  const [removed] = await db
-    .delete(teamMembers)
-    .where(
-      and(
-        eq(teamMembers.teamId, team.id),
-        eq(teamMembers.userId, memberUserId),
-        sql`exists (select 1 from "team" where "id" = ${team.id} and "createdBy" = ${ownerId})`,
-      ),
-    )
-    .returning({ userId: teamMembers.userId });
-  if (!removed)
-    return { success: false, message: "That person is not on your team." };
+  return teamWrite<Result>(async (tx) => {
+    const [removed] = await tx
+      .delete(teamMembers)
+      .where(
+        and(
+          eq(teamMembers.teamId, team.id),
+          eq(teamMembers.userId, memberUserId),
+          sql`exists (select 1 from "team" where "id" = ${team.id} and "createdBy" = ${ownerId})`,
+        ),
+      )
+      .returning({ userId: teamMembers.userId });
+    if (!removed)
+      return { success: false, message: "That person is not on your team." };
 
-  await setIsTeam(db, memberUserId, false);
-  return { success: true, message: "Removed from the team." };
+    await setIsTeam(tx, memberUserId, false);
+    return { success: true, message: "Removed from the team." };
+  });
 }
 
 export async function transferOwnership(
@@ -1065,11 +1079,11 @@ export async function transferOwnership(
   if (!member)
     return { success: false, message: "That person is not on your team." };
 
-  const [saved] = await db
+  const [saved] = await teamWrite((tx) => tx
     .update(teams)
     .set({ createdBy: memberUserId })
     .where(and(eq(teams.id, team.id), eq(teams.createdBy, ownerId)))
-    .returning({ id: teams.id });
+    .returning({ id: teams.id }));
   if (!saved)
     return {
       success: false,
@@ -1079,7 +1093,7 @@ export async function transferOwnership(
 }
 
 export async function leaveTeam(userId: string): Promise<Result> {
-  return db.transaction(async (tx) => {
+  return teamWrite(async (tx) => {
     const [membership] = await tx
       .select()
       .from(teamMembers)
@@ -1139,11 +1153,11 @@ export async function setAnswersLocked(
       success: false,
       message: "Only the team owner can lock the answers.",
     };
-  const [saved] = await db
+  const [saved] = await teamWrite((tx) => tx
     .update(teams)
     .set({ answersLocked: locked })
     .where(and(eq(teams.id, team.id), eq(teams.createdBy, userId)))
-    .returning({ id: teams.id });
+    .returning({ id: teams.id }));
   if (!saved)
     return {
       success: false,
@@ -1172,11 +1186,11 @@ export async function saveMarsAnswer(
   if (membership.answersLocked) {
     return { success: false, message: "The owner locked the team answers." };
   }
-  const [row] = await db
+  const [row] = await teamWrite((tx) => tx
     .update(teamMembers)
     .set({ marsAnswer: answer })
     .where(eq(teamMembers.userId, userId))
-    .returning();
+    .returning());
   if (!row) return { success: false, message: "Join a team before answering." };
   return { success: true, message: "Mars answer saved." };
 }
@@ -1201,10 +1215,10 @@ export async function saveTeamEssay(
 
   // ponytail: last write wins. Two people saving at once overwrite each other.
   // Upgrade path: compare a version column before update.
-  await db
+  await teamWrite((tx) => tx
     .update(teams)
     .set({ essay: answer, essayUpdatedBy: userId, essayUpdatedAt: new Date() })
-    .where(eq(teams.id, membership.teamId));
+    .where(eq(teams.id, membership.teamId)));
   return { success: true, message: "Team answer saved." };
 }
 
@@ -1212,23 +1226,30 @@ export async function setApplicationTrack(
   userId: string,
   track: "quick" | "normal" | "team",
 ) {
-  const [existing] = await db
-    .select({ submissionStatus: hackerApplications.submissionStatus })
-    .from(hackerApplications)
-    .where(eq(hackerApplications.userId, userId));
-  if (!existing || existing.submissionStatus === "submitted") {
-    return {
-      success: false as const,
-      message: "This application can no longer change tracks.",
-    };
-  }
-  await db
+  const [updated] = await teamWrite((tx) => tx
     .update(hackerApplications)
     .set({
       applicationType: track,
       ...(track === "normal" ? {} : { shortAnswer1: null, shortAnswer2: null }),
       updatedAt: new Date(),
     })
-    .where(eq(hackerApplications.userId, userId));
+    .where(
+      and(
+        eq(hackerApplications.userId, userId),
+        eq(hackerApplications.submissionStatus, "draft"),
+        sql`exists (
+          select 1 from "user" where id = ${userId}
+          and role = 'unassigned' and "applicationStatus" = 'not_applied'
+          for share skip locked
+        )`,
+      ),
+    )
+    .returning({ id: hackerApplications.id }));
+  if (!updated) {
+    return {
+      success: false as const,
+      message: "This application can no longer change tracks.",
+    };
+  }
   return { success: true as const, message: "Track updated." };
 }

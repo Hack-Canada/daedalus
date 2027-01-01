@@ -13,7 +13,9 @@ import {
   Dialog,
   DialogTrigger,
 } from "@/components/beaver/BeaverDialog";
-import { btn, card, field, fieldLabel } from "@/components/beaver/styles";
+import { btn, card, fieldLabel } from "@/components/beaver/styles";
+
+import { MarketFields, readMarketFields } from "./MarketFields";
 
 type Outcome = BetSide | "refund";
 const OUTCOMES: Record<Outcome, { label: string; note: string }> = {
@@ -130,15 +132,10 @@ export function OpenMarketButton() {
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const closesAt = String(form.get("closesAt") || "");
+    const fields = readMarketFields(e.currentTarget);
     setBusy(true);
     try {
-      const { message } = await postJson("/api/bets/markets", {
-        question: form.get("question"),
-        description: form.get("description") || undefined,
-        closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
-      });
+      const { message } = await postJson("/api/bets/markets", fields);
       toast.success(message);
       setOpen(false);
       refreshPage();
@@ -157,32 +154,7 @@ export function OpenMarketButton() {
         description="Ask a yes or no question hackers can bet on."
       >
         <form onSubmit={submit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className={fieldLabel}>Question</span>
-            <input
-              name="question"
-              placeholder="Will the closing demo run over time?"
-              minLength={8}
-              maxLength={140}
-              required
-              className={field}
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className={fieldLabel}>
-              How you&apos;ll decide (optional)
-            </span>
-            <textarea
-              name="description"
-              maxLength={500}
-              rows={3}
-              className={cn(field, "h-auto py-3")}
-            />
-          </label>
-          <label className="block space-y-1.5">
-            <span className={fieldLabel}>Betting closes (optional)</span>
-            <input name="closesAt" type="datetime-local" className={field} />
-          </label>
+          <MarketFields withClose />
           <button disabled={busy} className={btn("primary", "md", "w-full")}>
             {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
             Open market

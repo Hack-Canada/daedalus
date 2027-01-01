@@ -1,5 +1,7 @@
 export const BET_MIN = 5;
 export const BET_MAX = 100;
+/** How many suggestions a hacker can have waiting at once. */
+export const SUGGESTION_MAX = 3;
 
 export type BetSide = "yes" | "no";
 

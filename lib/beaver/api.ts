@@ -19,7 +19,7 @@ export const isUncertain = (error: unknown) =>
 export async function postJson<T = unknown>(
   url: string,
   body: unknown,
-  method: "POST" | "PATCH" = "POST",
+  method: "POST" | "PATCH" | "DELETE" = "POST",
   headers: Record<string, string> = {},
 ) {
   const res = await fetch(url, {

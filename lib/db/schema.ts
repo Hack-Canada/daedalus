@@ -956,3 +956,50 @@ export const challengeEvidence = pgTable(
 );
 
 export type ChallengeEvidence = typeof challengeEvidence.$inferSelect;
+
+/*
+ * Tables from drizzle/0023_market-suggestions.sql. Check suggestionsReady()
+ * before querying them.
+ */
+
+/** A question a hacker wants to bet on. Approving it opens a market. */
+export const marketSuggestions = pgTable("marketSuggestion", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  userId: text("userId")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  question: text("question").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default("pending"), // "pending" | "approved" | "declined"
+  // The market this became, once approved
+  marketId: text("marketId").references(() => betMarkets.id, {
+    onDelete: "set null",
+  }),
+  createdAt: timestamp("createdAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  reviewedAt: timestamp("reviewedAt"),
+  reviewedBy: text("reviewedBy").references(() => users.id, {
+    onDelete: "set null",
+  }),
+});
+
+export type MarketSuggestion = typeof marketSuggestions.$inferSelect;
+
+export const marketSuggestionVotes = pgTable(
+  "marketSuggestionVote",
+  {
+    suggestionId: text("suggestionId")
+      .notNull()
+      .references(() => marketSuggestions.id, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (t) => [primaryKey({ columns: [t.suggestionId, t.userId] })],
+);

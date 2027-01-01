@@ -17,13 +17,17 @@ import {
 import { projectedReturn, type BetSide } from "@/config/betting";
 import { isTakingBets, marketStatus, yesShare } from "@/lib/betting/market";
 import type { getUserBets, MarketSummary } from "@/lib/db/queries/betting";
+import type { SuggestionView } from "@/lib/db/queries/suggestions";
 import { cn, formatDate } from "@/lib/utils";
 import { EmptyNote } from "@/components/beaver/BeaverPage";
 import { btn, card, chip } from "@/components/beaver/styles";
 
 import { PlaceBetDialog } from "./PlaceBetDialog";
+import { Suggestions } from "./Suggestions";
 
 type Position = Awaited<ReturnType<typeof getUserBets>>[number];
+
+type Tab = "open" | "mine" | "suggestions" | "settled";
 
 const icons: [RegExp, LucideIcon][] = [
   [/food|pizza|coffee|snack|drink|boba|lunch|dinner|breakfast/i, Coffee],
@@ -40,24 +44,31 @@ export function MarketBoard({
   markets,
   positions,
   points,
+  suggestions,
+  canReview,
 }: {
   markets: MarketSummary[];
   positions: Position[];
   points: number;
+  /** Null hides the board until its tables exist. */
+  suggestions: SuggestionView[] | null;
+  canReview: boolean;
 }) {
   const live = markets.filter((m) => m.status !== "resolved");
   const settled = markets.filter((m) => m.status === "resolved");
-  const [tab, setTab] = useState<"open" | "mine" | "settled">("open");
+  const [tab, setTab] = useState<Tab>("open");
   const [betting, setBetting] = useState<{
     market: MarketSummary;
     side: BetSide;
   } | null>(null);
 
-  const tabs = [
+  const tabs: [id: Tab, label: string, count: number][] = [
     ["open", "Open markets", live.length],
     ["mine", "My positions", positions.length],
     ["settled", "Settled", settled.length],
-  ] as const;
+  ];
+  if (suggestions)
+    tabs.splice(2, 0, ["suggestions", "Suggestions", suggestions.length]);
   const list = tab === "settled" ? settled : live;
 
   return (
@@ -87,6 +98,8 @@ export function MarketBoard({
 
       {tab === "mine" ? (
         <Positions positions={positions} markets={markets} />
+      ) : tab === "suggestions" && suggestions ? (
+        <Suggestions suggestions={suggestions} canReview={canReview} />
       ) : list.length === 0 ? (
         tab === "open" ? (
           <EmptyNote title="No markets are open">

@@ -8,12 +8,7 @@ import { fail, handleError } from "@/lib/betting/respond";
 import { db } from "@/lib/db";
 import { betMarkets } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
-
-const createSchema = z.object({
-  question: z.string().trim().min(8).max(140),
-  description: z.string().trim().max(500).optional(),
-  closesAt: z.string().datetime().optional(),
-});
+import { marketInput } from "@/lib/validations/market";
 
 const updateSchema = z.object({
   marketId: z.string().min(1),
@@ -25,14 +20,14 @@ export async function POST(req: NextRequest) {
     const user = await getCurrentUser();
     if (!user?.id || !isOrganizer(user.role))
       return fail("Only organizers can open markets", 401);
-    const { question, description, closesAt } = createSchema.parse(
+    const { question, description, closesAt } = marketInput.parse(
       await req.json(),
     );
     const [market] = await db
       .insert(betMarkets)
       .values({
         question,
-        description,
+        description: description || null,
         closesAt: closesAt ? new Date(closesAt) : null,
         createdBy: user.id,
       })

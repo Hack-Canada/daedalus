@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { suggestionsReady } from "@/lib/beaver/ready";
 import { isTakingBets } from "@/lib/betting/market";
 import { loadBettor } from "@/lib/betting/page-guard";
 import {
@@ -7,6 +8,7 @@ import {
   getUserBets,
   listMarkets,
 } from "@/lib/db/queries/betting";
+import { listSuggestions } from "@/lib/db/queries/suggestions";
 import { isOrganizer } from "@/lib/utils";
 import { BeaverPage } from "@/components/beaver/BeaverPage";
 import { HowItWorks } from "@/components/beaver/HowItWorks";
@@ -27,9 +29,12 @@ export default async function BetsPage() {
       />
     );
 
-  const [markets, mine] = await Promise.all([
+  const [markets, mine, suggestions] = await Promise.all([
     listMarkets(),
     getUserBets(userId),
+    suggestionsReady().then((ready) =>
+      ready ? listSuggestions(userId) : null,
+    ),
   ]);
   const pool = (m: (typeof markets)[number]) => m.yesPool + m.noPool;
   const busiest = markets
@@ -63,6 +68,14 @@ export default async function BetsPage() {
                 "Get paid when it settles",
                 "An organizer calls the result and the winners split the pool.",
               ],
+              ...(suggestions
+                ? [
+                    [
+                      "Suggest the next one",
+                      "Post a question under Suggestions and upvote the ones you'd bet on.",
+                    ] as [string, string],
+                  ]
+                : []),
             ]}
             example="“Will the wifi break down?” is at 81% YES. Bet 50 pts on YES and you get about 62 back if it does."
           />
@@ -87,7 +100,13 @@ export default async function BetsPage() {
           empty="Shows up once a market has bets."
         />
       </div>
-      <MarketBoard markets={markets} positions={mine} points={points} />
+      <MarketBoard
+        markets={markets}
+        positions={mine}
+        points={points}
+        suggestions={suggestions}
+        canReview={isOrganizer(user.role)}
+      />
     </BeaverPage>
   );
 }

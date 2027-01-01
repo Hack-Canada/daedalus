@@ -5,42 +5,21 @@ import { ArrowLeft } from "lucide-react";
 
 import { isTakingBets, marketStatus, yesShare } from "@/lib/betting/market";
 import { loadBettor } from "@/lib/betting/page-guard";
-import { getMarket, getUserBets } from "@/lib/db/queries/betting";
-import { cn, isOrganizer } from "@/lib/utils";
-import { Panel } from "@/components/bets/Leaderboard";
-import { BetSlip } from "@/components/bets/PlaceBetDialog";
+import {
+  getMarket,
+  getMarketActivity,
+  getUserBets,
+} from "@/lib/db/queries/betting";
+import { cn, formatDate, isOrganizer } from "@/lib/utils";
+import { BeaverPage } from "@/components/beaver/BeaverPage";
+import { card, chip, sectionLabel } from "@/components/beaver/styles";
+import { HourlyBars } from "@/components/bets/HourlyBars";
 import { MarketAdmin } from "@/components/bets/MarketAdmin";
+import { OddsBar } from "@/components/bets/MarketBoard";
+import { BetSlip } from "@/components/bets/PlaceBetDialog";
 import { EmptyPage } from "@/components/EmptyPage";
-import PageWrapper from "@/components/PageWrapper";
 
 export const metadata: Metadata = { title: "Market" };
-
-function Holders({
-  rows,
-}: {
-  rows: { name: string | null; amount: number }[];
-}) {
-  if (rows.length === 0)
-    return (
-      <p className="text-textMuted px-5 py-5 text-sm">
-        No bets on this side yet.
-      </p>
-    );
-  return (
-    <ol className="divide-border divide-y">
-      {rows.map((r, i) => (
-        <li key={i} className="flex justify-between px-5 py-2.5 text-sm">
-          <span className="text-textPrimary truncate">
-            {i + 1}. {r.name ?? "Hacker"}
-          </span>
-          <span className="text-textPrimary font-bold tabular-nums">
-            {r.amount} pts
-          </span>
-        </li>
-      ))}
-    </ol>
-  );
-}
 
 export default async function MarketPage({
   params,
@@ -49,132 +28,168 @@ export default async function MarketPage({
 }) {
   const { id } = await params;
   const { user, userId, points, allowed } = await loadBettor();
-  if (!allowed) return <EmptyPage title="Bet Points" message="Betting is only open to event participants." />;
+  if (!allowed)
+    return (
+      <EmptyPage
+        title="Prediction Market"
+        message="Betting is only open to event participants."
+      />
+    );
   const data = await getMarket(id);
   if (!data) notFound();
   const { market, yesHolders, noHolders } = data;
-  const mine = (await getUserBets(userId)).filter((b) => b.marketId === id);
+  const [bets, activity] = await Promise.all([
+    getUserBets(userId),
+    getMarketActivity(id),
+  ]);
+  const mine = bets.filter((b) => b.marketId === id);
   const yes = yesShare(market);
+  const pool = market.yesPool + market.noPool;
   const status = marketStatus(market);
 
   return (
-    <PageWrapper>
-      <div className="flex flex-col gap-6">
-        <Link
-          href="/bets"
-          className="text-textMuted hover:text-textPrimary inline-flex w-fit items-center gap-1.5 text-sm"
-        >
-          <ArrowLeft className="size-4" /> All markets
-        </Link>
-        <div className="space-y-2">
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-xs font-medium",
-              status.tone,
-            )}
-          >
-            {status.label}
-          </span>
-          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
-            {market.question}
-          </h1>
-          {market.description && (
-            <p className="text-textSecondary max-w-2xl text-[15px]">
-              {market.description}
+    <BeaverPage
+      crumb="CHAOS MARKET / LIVE"
+      title={market.question}
+      lede={market.description ?? undefined}
+      points={points}
+    >
+      <Link
+        href="/bets"
+        className="font-data text-bv-link -my-2 inline-flex h-11 w-fit items-center gap-2 text-[13px] font-bold hover:underline"
+      >
+        <ArrowLeft className="size-4" aria-hidden />
+        All markets
+      </Link>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="space-y-5 max-lg:order-2">
+          <section className={cn(card, "p-5")}>
+            <div className="font-data text-bv-muted flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <span className={chip(status.tone)}>{status.label}</span>
+              <span>{pool} pts in the pool</span>
+              <span>
+                {market.betCount} {market.betCount === 1 ? "bet" : "bets"}
+              </span>
+              {market.status !== "resolved" && market.closesAt && (
+                <span>Closes {formatDate(market.closesAt)}</span>
+              )}
+            </div>
+            <div className="mt-5 flex items-end justify-between">
+              {(
+                [
+                  ["YES", yes, market.yesPool],
+                  ["NO", 100 - yes, market.noPool],
+                ] as const
+              ).map(([label, share, points]) => (
+                <div
+                  key={label}
+                  className={label === "NO" ? "text-right" : undefined}
+                >
+                  <p className="text-bv-text text-3xl leading-none font-bold tabular-nums">
+                    {pool ? `${share}%` : "–"}
+                  </p>
+                  <p className="font-data text-bv-muted mt-1.5 text-xs">
+                    {label}, {points} pts
+                  </p>
+                </div>
+              ))}
+            </div>
+            <OddsBar yes={yes} empty={!pool} className="mt-3 h-3" />
+          </section>
+
+          <HourlyBars
+            title="Odds shift, 24h"
+            caption="Share of the pool on YES"
+            points={activity.yesShare}
+            unit="% YES"
+            max={100}
+            midline
+            empty="Shows up after the first bet."
+          />
+
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <Holders side="YES" rows={yesHolders} />
+            <Holders side="NO" rows={noHolders} />
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          {isTakingBets(market) ? (
+            <section className={cn(card, "p-5")}>
+              <h2 className="text-bv-text mb-4 text-lg font-semibold">
+                What&apos;s your call?
+              </h2>
+              <BetSlip market={market} points={points} />
+            </section>
+          ) : (
+            <p className={cn(card, "text-bv-muted p-5")}>
+              {market.status !== "resolved"
+                ? "Betting is closed. An organizer will settle this soon."
+                : market.outcome === "refund"
+                  ? "Everyone got their points back on this one."
+                  : `This settled as ${market.outcome?.toUpperCase()}. Winners have been paid.`}
             </p>
           )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {[
-            [
-              "Total pool",
-              `${market.yesPool + market.noPool} pts`,
-              "text-textPrimary",
-            ],
-            ["Bets", `${market.betCount}`, "text-textPrimary"],
-            ["Yes", `${yes}%`, "text-primary"],
-            ["No", `${100 - yes}%`, "text-textPrimary"],
-          ].map(([label, value, tone]) => (
-            <div
-              key={label}
-              className="border-border bg-surface shadow-card rounded-2xl border p-4"
-            >
-              <p className="text-textMuted text-xs">{label}</p>
-              <p className={cn("mt-1 text-2xl font-bold tabular-nums", tone)}>
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-4">
-            <div className="border-border bg-surface shadow-card rounded-2xl border p-5">
-              <div className="bg-backgroundMuted flex h-3 overflow-hidden rounded-full">
-                <div className="bg-primary" style={{ width: `${yes}%` }} />
-                <div
-                  className="bg-ink dark:bg-textMuted"
-                  style={{ width: `${100 - yes}%` }}
-                />
-              </div>
-              <div className="text-textMuted mt-2 flex justify-between text-xs">
-                <span>YES {market.yesPool} pts</span>
-                <span>NO {market.noPool} pts</span>
-              </div>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              <Panel title="Top YES holders">
-                <Holders rows={yesHolders} />
-              </Panel>
-              <Panel title="Top NO holders">
-                <Holders rows={noHolders} />
-              </Panel>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {isTakingBets(market) ? (
-              <div className="border-border bg-surface shadow-card rounded-2xl border p-5">
-                <h2 className="text-textPrimary mb-4 text-base font-bold">
-                  How would you like to bet?
-                </h2>
-                <BetSlip market={market} points={points} />
-              </div>
-            ) : (
-              <p className="border-border bg-surface text-textMuted rounded-2xl border border-dashed p-5 text-sm">
-                {market.status === "resolved"
-                  ? "This market is settled."
-                  : "Betting on this market is closed."}
-              </p>
-            )}
-            {isOrganizer(user.role) && <MarketAdmin marketId={market.id} status={market.status} />}
-            {mine.length > 0 && (
-              <Panel title="Your bets here">
-                <ul className="divide-border divide-y">
-                  {mine.map((b) => (
-                    <li
-                      key={b.id}
-                      className="flex justify-between px-5 py-2.5 text-sm"
-                    >
-                      <span className="text-textPrimary">
-                        {b.amount} pts on {b.side.toUpperCase()}
-                      </span>
-                      <span className="text-textMuted">
-                        {b.payout == null
-                          ? "Waiting"
-                          : b.payout > 0
-                            ? `+${b.payout} back`
-                            : "Lost"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </Panel>
-            )}
-          </div>
+          {mine.length > 0 && (
+            <section className={cn(card, "p-5")}>
+              <h2 className={sectionLabel}>Your bets here</h2>
+              <ul className="divide-bv-line mt-2 divide-y">
+                {mine.map((b) => (
+                  <li
+                    key={b.id}
+                    className="flex justify-between py-2.5 text-sm"
+                  >
+                    <span className="text-bv-text">
+                      {b.amount} pts on {b.side.toUpperCase()}
+                    </span>
+                    <span className="font-data text-bv-muted text-xs">
+                      {b.payout === null
+                        ? "In play"
+                        : b.payout > 0
+                          ? `${b.payout} pts back`
+                          : "Lost"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {isOrganizer(user.role) && (
+            <MarketAdmin marketId={market.id} status={market.status} />
+          )}
         </div>
       </div>
-    </PageWrapper>
+    </BeaverPage>
+  );
+}
+
+function Holders({
+  side,
+  rows,
+}: {
+  side: string;
+  rows: { name: string | null; amount: number }[];
+}) {
+  return (
+    <section className={cn(card, "p-5")}>
+      <h2 className={sectionLabel}>Biggest on {side}</h2>
+      {rows.length === 0 ? (
+        <p className="text-bv-muted mt-2 text-sm">No bets on this side yet.</p>
+      ) : (
+        <ol className="divide-bv-line mt-2 divide-y">
+          {rows.map((r, i) => (
+            <li key={i} className="flex justify-between gap-3 py-2 text-sm">
+              <span className="text-bv-text truncate">
+                {r.name ?? "Hacker"}
+              </span>
+              <span className="font-data text-bv-text shrink-0 font-bold">
+                {r.amount} pts
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

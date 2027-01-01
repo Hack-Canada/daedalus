@@ -1,97 +1,89 @@
+import type { Metadata } from "next";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
-import { eq, sql } from "drizzle-orm";
-import { Gift } from "lucide-react";
 
-import { db } from "@/lib/db";
-import { shopItems, shopPurchases, userBalance } from "@/lib/db/schema";
-import { BackButton } from "@/components/ui/back-button";
+import { hackathonYear } from "@/config/site";
+import { beaverTablesReady } from "@/lib/beaver/ready";
+import { getPointsTransactions, getUserPoints } from "@/lib/db/queries/points";
+import { getStore } from "@/lib/db/queries/shop";
 import { requireDuringEvent } from "@/lib/phase";
+import { summarizePoints } from "@/lib/points/activity";
+import { isOrganizer } from "@/lib/utils";
 import { EmptyPage } from "@/components/EmptyPage";
-import PageWrapper from "@/components/PageWrapper";
-import { ShopItemCard } from "@/components/shop/ShopItemCard";
+import { StorePill } from "@/components/shop/CartPill";
+import { PointsPanel } from "@/components/shop/PointsPanel";
+import { Storefront } from "@/components/shop/Storefront";
+
+export const metadata: Metadata = { title: "Store" };
 
 export default async function ShopsPage() {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser?.id) {
-    redirect("/sign-in");
-  }
-
+  const user = await getCurrentUser();
+  if (!user?.id) redirect("/sign-in");
   await requireDuringEvent();
-
-  if (currentUser.role === "unassigned") {
+  if (user.role === "unassigned")
     return (
       <EmptyPage
-        title="Shop"
+        title="Store"
         message="Sorry, this feature is only available to participants."
       />
     );
-  }
 
-  const [items, balanceResult, purchaseCounts] = await Promise.all([
-    db.select().from(shopItems).where(eq(shopItems.enabled, true)).orderBy(shopItems.purchasePrice),
-    db
-      .select()
-      .from(userBalance)
-      .where(eq(userBalance.userId, currentUser.id)),
-    db
-      .select({
-        itemId: shopPurchases.itemId,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(shopPurchases)
-      .where(eq(shopPurchases.userId, currentUser.id))
-      .groupBy(shopPurchases.itemId),
+  const [items, points, transactions, ready] = await Promise.all([
+    getStore(user.id),
+    getUserPoints(user.id),
+    getPointsTransactions(user.id),
+    beaverTablesReady(),
   ]);
 
-  const points = balanceResult.length > 0 ? balanceResult[0].points : 0;
-
-  const purchaseCountMap = new Map(
-    purchaseCounts.map((p) => [p.itemId, p.count]),
-  );
-
   return (
-    <PageWrapper>
-      <div className="flex flex-col gap-6 md:gap-8">
-        <div className="space-y-1">
-          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
-            General Shop
-          </h1>
-          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
-            Browse everything on the shelf and redeem prizes with your points.
-          </p>
+    <div className="beaver bg-bv-tint min-h-dvh">
+      {/* Stays in reach while you scroll the shelves */}
+      <div className="pointer-events-none sticky top-20 z-20 flex h-0 justify-end px-5 lg:top-8 lg:px-12">
+        <div className="pointer-events-auto h-fit">
+          <StorePill userId={user.id} points={points} />
         </div>
-
-        {/* Items Grid */}
-        {items.length === 0 ? (
-          <div className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface p-16 text-center">
-            <div className="mb-4 rounded-full bg-brandSoft p-4">
-              <Gift className="h-8 w-8 text-brand" />
-            </div>
-            <p className="text-lg font-semibold text-textPrimary">
-              The shelf is empty for now
-            </p>
-            <p className="mt-1 text-sm text-textMuted">
-              New prizes show up during the event, so check back soon.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {items.map((item) => (
-              <ShopItemCard
-                key={item.id}
-                item={item}
-                userId={currentUser.id!}
-                points={points}
-                purchaseCount={purchaseCountMap.get(item.id) ?? 0}
-              />
-            ))}
-          </div>
-        )}
-
-        <BackButton />
       </div>
-    </PageWrapper>
+      <header className="overflow-hidden bg-linear-to-r from-transparent from-55% to-[#97cdff] dark:to-[#0f3a63]">
+        <div className="mx-auto max-w-[1060px] px-4 pt-20 pb-10 sm:px-6 lg:pt-24">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h1 className="text-bv-blue text-[44px] leading-[1.15] font-semibold tracking-tight lg:text-[64px]">
+                HC {String(hackathonYear).slice(-2)}
+                <br />
+                Store
+              </h1>
+              <p className="text-bv-muted mt-3 max-w-[34ch] text-base sm:text-lg lg:mt-5 lg:text-xl">
+                Spend your points on prizes, then pick them up in person.
+              </p>
+            </div>
+            <Image
+              src="/shop/hero-basket.webp"
+              alt="A beaver in sunglasses sitting in a basket full of prizes"
+              width={712}
+              height={693}
+              priority
+              className="w-[140px] shrink-0 sm:w-[220px] lg:w-[300px]"
+            />
+          </div>
+          <div className="mt-6">
+            <PointsPanel
+              points={points}
+              {...summarizePoints(transactions)}
+              tip={
+                user.role === "hacker"
+                  ? "Scanning another hacker's profile gives 1 point. Adding your pass to your phone gives 5."
+                  : undefined
+              }
+            />
+          </div>
+        </div>
+      </header>
+      <Storefront
+        items={items}
+        userId={user.id}
+        canArrange={ready && isOrganizer(user.role)}
+      />
+    </div>
   );
 }

@@ -52,6 +52,7 @@ async function recordAppliedMigrations() {
     "0012_wallet-pass": `select 1 from information_schema.tables where table_schema = 'public' and table_name = 'walletPass'`,
     "0013_banner-audience": `select 1 from information_schema.columns where table_name = 'banner' and column_name = 'audience'`,
     "0014_wallet-install-reward": `select 1 from information_schema.columns where table_name = 'walletPass' and column_name = 'installEventAt'`,
+    "0015_beaver-games": `select 1 from information_schema.tables where table_schema = 'public' and table_name = 'challengeEvidence'`,
   };
 
   const journal = JSON.parse(

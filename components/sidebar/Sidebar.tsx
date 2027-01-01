@@ -4,9 +4,9 @@ import SidebarUser from "./SidebarUser";
 
 const Sidebar = ({ showTravel = false }: { showTravel?: boolean }) => {
   return (
-    <aside className="fixed inset-y-0 z-30 flex w-60 flex-col bg-background px-4 pt-6 pb-5 max-lg:hidden">
+    <aside className="beaver-shell fixed inset-y-0 z-30 flex w-[220px] flex-col px-4 pt-7 pb-5 max-lg:hidden">
       <SidebarLogo className="px-1" />
-      <div className="mt-8 flex-1 overflow-y-auto">
+      <div className="mt-6 flex-1 overflow-y-auto [scrollbar-width:thin]">
         <SidebarNav showTravel={showTravel} />
       </div>
       <SidebarUser />

@@ -833,3 +833,53 @@ export const walletPasses = pgTable("walletPass", {
 });
 
 export type WalletPass = typeof walletPasses.$inferSelect;
+
+/*
+ * Beaver Games tables from drizzle/0015_beaver-games.sql. Check
+ * beaverTablesReady() before querying any of them: the features that need them
+ * stay off until that migration has run on the shared database.
+ */
+
+/** Shelf and featured flag for a store item. Kept apart from shopItem, which Admin also reads. */
+export const shopItemMeta = pgTable("shopItemMeta", {
+  itemId: text("itemId")
+    .primaryKey()
+    .references(() => shopItems.id, { onDelete: "cascade" }),
+  category: text("category").notNull(), // "tech" | "tools" | "food" | "merch" | "toys"
+  featured: boolean("featured").notNull().default(false),
+});
+
+export type EvidenceFile = {
+  key: string;
+  name: string;
+  size: number;
+  type: string;
+};
+
+export const challengeEvidence = pgTable(
+  "challengeEvidence",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    challengeId: text("challengeId")
+      .notNull()
+      .references(() => challenges.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("pending"), // "pending" | "approved" | "rejected"
+    files: jsonb("files").$type<EvidenceFile[]>().notNull(),
+    note: text("note"), // Why a volunteer sent it back
+    submittedAt: timestamp("submittedAt")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    reviewedAt: timestamp("reviewedAt"),
+    reviewedBy: text("reviewedBy").references(() => users.id, {
+      onDelete: "set null",
+    }),
+  },
+  (t) => [unique().on(t.userId, t.challengeId)],
+);
+
+export type ChallengeEvidence = typeof challengeEvidence.$inferSelect;

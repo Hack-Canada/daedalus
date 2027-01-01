@@ -7,7 +7,8 @@ import { getTravelSummary } from "@/lib/db/queries/travel";
 import { getPhaseState } from "@/lib/phase";
 import Navbar from "@/components/Navbar";
 import { PageTransition } from "@/components/PageTransition";
-import { PointsPill } from "@/components/PointsPill";
+import { DesktopPoints } from "@/components/PointsPill";
+import { Refresher } from "@/components/Refresher";
 import Sidebar from "@/components/sidebar/Sidebar";
 
 type Props = {
@@ -57,13 +58,12 @@ const DashboardLayout = async ({ children }: Props) => {
 
   return (
     <div className="relative min-h-screen flex-1 bg-background">
+      <Refresher />
       <Sidebar showTravel={travel != null} />
-      <main data-dashboard-main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
+      <main data-dashboard-main className="relative z-10 h-full max-lg:pt-16 lg:ml-[220px]">
         <Navbar points={points} showTravel={travel != null} />
         {points != null && (
-          <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">
-            <PointsPill points={points} />
-          </div>
+          <DesktopPoints points={points} />
         )}
         <PageTransition>{children}</PageTransition>
       </main>

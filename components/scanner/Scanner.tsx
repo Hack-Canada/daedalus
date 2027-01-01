@@ -1,15 +1,16 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2, Trash2, SwitchCamera } from "lucide-react";
+import { Camera, Check, Loader2, SwitchCamera, Trash2, X } from "lucide-react";
 
 import { Event } from "@/config/qr-code";
 import { cn, formatDate } from "@/lib/utils";
 import { useQRScanner } from "@/hooks/useQRScanner";
 import { Checkbox } from "@/components/ui/checkbox";
+import { field } from "@/components/beaver/styles";
 import { CameraPermissionPrompt } from "./CameraPermissionPrompt";
 import { HackathonConfirmDialog } from "./HackathonConfirmDialog";
-import { ShopRedeemConfirmDialog } from "./ShopRedeemConfirmDialog";
+import { OrderHandoverDialog } from "./OrderHandoverDialog";
 
 const STORAGE_KEY_KEEP_CAMERA = "scanner-keep-camera-on";
 
@@ -36,7 +37,6 @@ export function Scanner({ selectedEvent }: ScannerProps) {
     startingCamera,
     handleResetEvent,
     scanData,
-    scannedUserName,
     availableCameras,
     selectedCameraId,
     switchCamera,
@@ -45,11 +45,11 @@ export function Scanner({ selectedEvent }: ScannerProps) {
     isConfirming,
     confirmHackathonCheckIn,
     cancelHackathonCheckIn,
-    showShopRedeemDialog,
-    pendingShopRedeem,
+    outcome,
+    pendingOrder,
     isRedeemingShop,
-    confirmShopRedeem,
-    cancelShopRedeem,
+    confirmOrder,
+    cancelOrder,
   } = useQRScanner({
     selectedEvent,
     keepCameraOn,
@@ -71,91 +71,135 @@ export function Scanner({ selectedEvent }: ScannerProps) {
         />
       )}
 
-      {/* Settings */}
-      <div className="border-border bg-surface shadow-card flex flex-col gap-4 rounded-2xl border p-4 md:px-5">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="keep-camera-on"
-            checked={keepCameraOn}
-            onCheckedChange={(value: boolean | "indeterminate") => {
-              setKeepCameraOn(!!value);
-            }}
-          />
-          <label htmlFor="keep-camera-on" className="text-textPrimary text-sm">
-            Keep the camera on after each scan
-          </label>
-        </div>
-      </div>
-
-      {/* Show camera permission prompt if not granted */}
       {permissionState !== "granted" ? (
         <CameraPermissionPrompt
           permissionState={permissionState}
           onRequestPermission={requestPermission}
         />
       ) : (
-        <div className="relative flex flex-col items-center gap-4">
-          {/* Camera container */}
-          <div className="group relative mx-auto w-full max-w-96 rounded-2xl border border-border bg-surface p-2 shadow-card">
-            <div className="relative mx-auto aspect-square w-full overflow-hidden rounded-xl">
-              <video
-                ref={videoRef}
-                style={{
-                  aspectRatio: "1 / 1",
-                  objectFit: "cover",
-                  width: "100%",
-                  height: "100%",
-                }}
-                className={cn(
-                  "absolute inset-0 scale-x-0 scale-y-0 rounded-[50px] bg-black transition-all duration-500",
-                  {
-                    "scale-x-100 scale-y-100 rounded-none": isCameraOn,
-                  },
-                )}
-              />
-              <button
-                onClick={handleToggleCamera}
-                className={cn(
-                  "flex h-full w-full items-center justify-center bg-backgroundMuted text-lg font-semibold text-textPrimary/70 transition hover:text-textPrimary",
-                  {
-                    "opacity-0": isCameraOn,
-                  },
-                )}
-              >
-                {startingCamera ? (
-                  <Loader2 className="size-8 animate-spin" />
-                ) : !isCameraOn ? (
-                  "Turn on camera"
-                ) : null}
-              </button>
-
-              {/* Camera switch button - only show when camera is on and multiple cameras available */}
-              {isCameraOn && availableCameras.length > 1 && (
-                <button
-                  onClick={() => {
-                    const currentIndex = availableCameras.findIndex(
-                      (c) => c.deviceId === selectedCameraId
-                    );
-                    const nextIndex = (currentIndex + 1) % availableCameras.length;
-                    switchCamera(availableCameras[nextIndex].deviceId);
-                  }}
-                  className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-sm transition hover:bg-black/80"
-                  title="Switch Camera"
-                >
-                  <SwitchCamera className="h-5 w-5" />
-                </button>
+        <div className="mx-auto flex w-full max-w-[420px] flex-col gap-4">
+          <div className="relative aspect-square w-full overflow-hidden rounded-[28px] bg-[#1f2937]">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className={cn(
+                "absolute inset-0 size-full object-cover transition-opacity duration-300",
+                isCameraOn ? "opacity-100" : "opacity-0",
               )}
+            />
+            {/* Corner brackets show where to hold the code */}
+            <div aria-hidden className="pointer-events-none absolute inset-[13%]">
+              {[
+                "top-0 left-0 border-t-[5px] border-l-[5px] rounded-tl-3xl",
+                "top-0 right-0 border-t-[5px] border-r-[5px] rounded-tr-3xl",
+                "bottom-0 left-0 border-b-[5px] border-l-[5px] rounded-bl-3xl",
+                "right-0 bottom-0 border-r-[5px] border-b-[5px] rounded-br-3xl",
+              ].map((corner) => (
+                <span
+                  key={corner}
+                  className={cn(
+                    "absolute size-14 transition-colors duration-150",
+                    scanResult === "success"
+                      ? "border-[#5fe09a]"
+                      : scanResult === "error"
+                        ? "border-bv-red"
+                        : "border-bv-blue",
+                    corner,
+                  )}
+                />
+              ))}
             </div>
+            {!isCameraOn && (
+              <button
+                type="button"
+                onClick={handleToggleCamera}
+                disabled={startingCamera}
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 font-data text-sm font-bold text-white focus-visible:outline-2 focus-visible:-outline-offset-8 focus-visible:outline-white"
+              >
+                <span className="grid size-16 place-items-center rounded-full bg-bv-blue">
+                  {startingCamera ? (
+                    <Loader2 className="size-7 animate-spin" aria-hidden />
+                  ) : (
+                    <Camera className="size-7" aria-hidden />
+                  )}
+                </span>
+                {startingCamera ? "Starting camera" : "Start scanning"}
+              </button>
+            )}
+            {isCameraOn && (
+              <div className="absolute inset-x-3 bottom-3 flex justify-between">
+                <button
+                  type="button"
+                  onClick={handleToggleCamera}
+                  className="h-11 rounded-full bg-black/70 px-4 font-data text-xs font-bold text-white hover:bg-black/85"
+                >
+                  Stop camera
+                </button>
+                {availableCameras.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const at = availableCameras.findIndex(
+                        (c) => c.deviceId === selectedCameraId,
+                      );
+                      switchCamera(
+                        availableCameras[(at + 1) % availableCameras.length]
+                          .deviceId,
+                      );
+                    }}
+                    aria-label="Use the other camera"
+                    className="grid size-11 place-items-center rounded-full bg-black/70 text-white hover:bg-black/85"
+                  >
+                    <SwitchCamera className="size-5" aria-hidden />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Camera selector dropdown - show when multiple cameras available */}
+          {outcome && (
+            <div
+              role="status"
+              className={cn(
+                "flex items-start gap-3 rounded-2xl p-4",
+                outcome.ok
+                  ? "bg-bv-ok text-bv-ok-ink"
+                  : "bg-bv-bad text-bv-bad-ink",
+              )}
+            >
+              {outcome.ok ? (
+                <Check className="mt-0.5 size-6 shrink-0" strokeWidth={3} aria-hidden />
+              ) : (
+                <X className="mt-0.5 size-6 shrink-0" strokeWidth={3} aria-hidden />
+              )}
+              <div className="min-w-0">
+                <p className="text-lg leading-tight font-bold">{outcome.title}</p>
+                <p className="mt-0.5 text-[15px]">{outcome.detail}</p>
+              </div>
+            </div>
+          )}
+
+          <label
+            htmlFor="keep-camera-on"
+            className="flex min-h-11 items-center gap-3 text-[15px] text-bv-text"
+          >
+            <Checkbox
+              id="keep-camera-on"
+              checked={keepCameraOn}
+              onCheckedChange={(value: boolean | "indeterminate") =>
+                setKeepCameraOn(!!value)
+              }
+            />
+            Keep the camera on after each scan
+          </label>
           {availableCameras.length > 1 && (
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-textSecondary">Camera:</span>
+            <label className="flex items-center gap-3 text-sm text-bv-muted">
+              Camera
               <select
                 value={selectedCameraId || ""}
                 onChange={(e) => switchCamera(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2 py-1 text-textPrimary focus:border-primary focus:outline-none"
+                className={cn(field, "h-10")}
               >
                 {availableCameras.map((camera) => (
                   <option key={camera.deviceId} value={camera.deviceId}>
@@ -163,22 +207,13 @@ export function Scanner({ selectedEvent }: ScannerProps) {
                   </option>
                 ))}
               </select>
-            </div>
+            </label>
           )}
         </div>
       )}
 
-      {scannedUserName && (
-        <div className="bg-mint mt-4 rounded-2xl p-4 text-center">
-          <p className="text-success text-base font-bold">
-            Scanned{" "}
-            <span className="text-textPrimary">{scannedUserName}</span>
-          </p>
-        </div>
-      )}
-
       {scanData.length > 0 && (
-        <div className="mt-4 md:mt-6">
+        <div className="mx-auto w-full max-w-[420px]">
           <h3 className="text-textPrimary mb-3 text-base font-bold">
             Check-in history
           </h3>
@@ -223,15 +258,12 @@ export function Scanner({ selectedEvent }: ScannerProps) {
         />
       )}
 
-      {/* Shop Redeem Confirmation Dialog */}
-      {pendingShopRedeem && pendingUserData && (
-        <ShopRedeemConfirmDialog
-          shopData={pendingShopRedeem}
-          userData={pendingUserData}
-          isOpen={showShopRedeemDialog}
-          isLoading={isRedeemingShop}
-          onConfirm={confirmShopRedeem}
-          onCancel={cancelShopRedeem}
+      {pendingOrder && (
+        <OrderHandoverDialog
+          order={pendingOrder.preview}
+          busy={isRedeemingShop}
+          onConfirm={confirmOrder}
+          onCancel={cancelOrder}
         />
       )}
     </>

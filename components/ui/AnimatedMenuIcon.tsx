@@ -16,7 +16,7 @@ const AnimatedMenuIcon = ({ isOpen }: { isOpen: boolean }) => {
       {[0, 1].map((index) => (
         <motion.div
           key={index}
-          className="absolute h-0.5 w-6 rounded-full bg-foreground"
+          className="absolute h-0.5 w-6 rounded-full bg-current"
           style={{
             originX: 0.5,
             originY: 0.5,

@@ -24,6 +24,32 @@
   --hc-border: #e5eaf0;
   --hc-shadow-card: 0 1px 2px rgba(16, 43, 61, 0.04), 0 2px 8px rgba(16, 43, 61, 0.05);
   --hc-shadow-float: 0 4px 12px rgba(16, 43, 61, 0.06), 0 12px 32px rgba(16, 43, 61, 0.08);
+  /* Beaver Games, from the Figma design system. */
+  --bv-page: #ffffff;
+  --bv-tint: #f0f7ff;
+  --bv-surface: #ffffff;
+  --bv-tile: #f4f4f6;
+  --bv-gray: #f4f4f6;
+  --bv-line: #e0e3eb;
+  --bv-blue: #0092ff;
+  --bv-blue-press: #0459a1;
+  --bv-link: #0077d4;
+  --bv-deep: #0459a1;
+  --bv-soft: #d7ecff;
+  --bv-wash: #edf7ff;
+  --bv-text: #1f2937;
+  --bv-muted: #6b7280;
+  --bv-solid: #1f2937;
+  --bv-on-solid: #ffffff;
+  --bv-ok: #d4fde7;
+  --bv-ok-ink: #0d7347;
+  --bv-warn: #fff9bc;
+  --bv-warn-ink: #8c660d;
+  --bv-bad: #ffe5e5;
+  --bv-bad-ink: #c22f3a;
+  --bv-out: #ffbebe;
+  --bv-info: #f5e9ff;
+  --bv-info-ink: #73338c;
   color-scheme: light;
 }
 
@@ -46,6 +72,31 @@
   --hc-border: #1c2e40;
   --hc-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
   --hc-shadow-float: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --bv-page: #0b1520;
+  --bv-tint: #0d1a28;
+  --bv-surface: #122130;
+  --bv-tile: #c9d6e3;
+  --bv-gray: #1a2b3c;
+  --bv-line: #26394c;
+  --bv-blue: #0092ff;
+  --bv-blue-press: #0077d4;
+  --bv-link: #5cb9ff;
+  --bv-deep: #9ad2ff;
+  --bv-soft: #153553;
+  --bv-wash: #10263a;
+  --bv-text: #eef3f8;
+  --bv-muted: #93a4b7;
+  --bv-solid: #eef3f8;
+  --bv-on-solid: #1f2937;
+  --bv-ok: #12382a;
+  --bv-ok-ink: #74e2ae;
+  --bv-warn: #3a3212;
+  --bv-warn-ink: #f3d774;
+  --bv-bad: #43202a;
+  --bv-bad-ink: #ff9298;
+  --bv-out: #5b2a30;
+  --bv-info: #322043;
+  --bv-info-ink: #d9adf0;
   color-scheme: dark;
 }
 
@@ -65,6 +116,77 @@
   --font-sans: var(--font-rubik-family), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-londrina), sans-serif;
   --font-rubik: var(--font-rubik-family), sans-serif;
+}
+
+/* Beaver Games utilities: bg-bv-blue, text-bv-muted, font-data and so on. */
+@theme inline {
+  --font-data: var(--font-azeret), ui-monospace, monospace;
+  --font-fun: var(--font-fredoka), ui-rounded, sans-serif;
+  --color-bv-page: var(--bv-page);
+  --color-bv-tint: var(--bv-tint);
+  --color-bv-surface: var(--bv-surface);
+  --color-bv-tile: var(--bv-tile);
+  --color-bv-gray: var(--bv-gray);
+  --color-bv-line: var(--bv-line);
+  --color-bv-blue: var(--bv-blue);
+  --color-bv-blue-press: var(--bv-blue-press);
+  --color-bv-link: var(--bv-link);
+  --color-bv-deep: var(--bv-deep);
+  --color-bv-soft: var(--bv-soft);
+  --color-bv-wash: var(--bv-wash);
+  --color-bv-text: var(--bv-text);
+  --color-bv-muted: var(--bv-muted);
+  --color-bv-solid: var(--bv-solid);
+  --color-bv-on-solid: var(--bv-on-solid);
+  --color-bv-ok: var(--bv-ok);
+  --color-bv-ok-ink: var(--bv-ok-ink);
+  --color-bv-warn: var(--bv-warn);
+  --color-bv-warn-ink: var(--bv-warn-ink);
+  --color-bv-bad: var(--bv-bad);
+  --color-bv-bad-ink: var(--bv-bad-ink);
+  --color-bv-out: var(--bv-out);
+  --color-bv-info: var(--bv-info);
+  --color-bv-info-ink: var(--bv-info-ink);
+  --color-bv-red: #e54752;
+  --color-bv-card: #97cdff;
+}
+
+/*
+  Beaver Games screens and their dialogs. Points the shared tokens at the Figma
+  palette so Button, Input and friends match without separate copies.
+*/
+.beaver {
+  --font-londrina: var(--font-fredoka);
+  --hc-primary: var(--bv-blue);
+  --hc-primary-dark: var(--bv-blue-press);
+  --hc-brand-soft: var(--bv-soft);
+  --hc-ink: var(--bv-solid);
+  --hc-bg: var(--bv-page);
+  --hc-bg-muted: var(--bv-gray);
+  --hc-surface: var(--bv-surface);
+  --hc-text: var(--bv-text);
+  --hc-text-2: var(--bv-text);
+  --hc-text-3: var(--bv-muted);
+  --hc-border: var(--bv-line);
+  font-family: var(--font-fredoka), ui-rounded, sans-serif;
+  color: var(--bv-text);
+}
+
+/* The ink sidebar from Figma. Dark in both themes, so it carries its own tokens. */
+.beaver-shell {
+  --hc-primary: var(--bv-blue);
+  --hc-gold: #f0b86c;
+  --hc-bg: #1f2937;
+  --hc-bg-muted: rgba(255, 255, 255, 0.08);
+  --hc-surface: #2a3646;
+  --hc-text: #ffffff;
+  --hc-text-2: #c3cad4;
+  --hc-text-3: #a8b0bc;
+  --hc-wash: rgba(255, 255, 255, 0.08);
+  --hc-border: rgba(255, 255, 255, 0.12);
+  background: var(--hc-bg);
+  color: var(--hc-text-2);
+  font-family: var(--font-azeret), ui-monospace, monospace;
 }
 
 @theme inline {

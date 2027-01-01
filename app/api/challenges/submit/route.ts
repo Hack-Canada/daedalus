@@ -5,10 +5,12 @@ import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
+import { evidenceReady, needsEvidence } from "@/lib/challenges/evidence";
 import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
 import {
   auditLogs,
+  challengeEvidence,
   challenges,
   challengesSubmitted,
   ChallengeSubmission,
@@ -105,6 +107,7 @@ export async function POST(
       );
     }
 
+    const uploads = await evidenceReady();
     return await db.transaction(async (tx) => {
       // 1. Fetch challenge details with a lock to ensure atomicity for maxCompletions check
       // Note: 'for update' locks the row so other transactions waiting to submit for this challenge will wait
@@ -144,6 +147,30 @@ export async function POST(
           },
           { status: 400 },
         );
+      }
+
+      // Challenges proven by upload only pay out after a volunteer approved the
+      // evidence. Otherwise a made-up code would skip the review.
+      if (uploads && needsEvidence(challenge)) {
+        const [evidence] = await tx
+          .select({ status: challengeEvidence.status })
+          .from(challengeEvidence)
+          .where(
+            and(
+              eq(challengeEvidence.userId, userId),
+              eq(challengeEvidence.challengeId, challengeId),
+            ),
+          );
+        if (evidence?.status !== "approved") {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `The evidence for ${challenge.name} hasn't been approved yet`,
+              error: "Evidence not approved",
+            },
+            { status: 400 },
+          );
+        }
       }
 
       // 3. Check max completions
@@ -195,13 +222,16 @@ export async function POST(
         userId,
         points: pointsToAward,
         referenceId: challengeId,
-        metadata: { type: "challenge_completion", challengeName: challenge.name },
+        metadata: {
+          type: "challenge_completion",
+          challengeName: challenge.name,
+        },
       });
 
       after(() => syncWalletPoints([userId]));
       return NextResponse.json({
         success: true,
-        message: `Challenge completed! +${pointsToAward} points`,
+        message: `+${pointsToAward} points for ${challenge.name}`,
         data: newChallengeSubmission,
         userName: existingUser.name,
       });

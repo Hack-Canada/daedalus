@@ -1,8 +1,9 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 
-import { navSections, type NavItem } from "@/config/navigation";
+import { activeHref, navSections, type NavItem } from "@/config/navigation";
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 import { isOrganizer, isVolunteer } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ type SidebarNavProps = {
 const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
   const { data, status: sessionStatus } = useSession();
   const { isEventActive } = useHackathonPhase();
+  const active = activeHref(usePathname());
   const role = data?.user?.role;
   const status = data?.user?.status;
 
@@ -29,6 +31,7 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
       (status === "not_applied" || status === "accepted")
     )
       return false;
+    if (item.requiresEvent && !isEventActive) return false;
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
     if (item.requiresTravel) return showTravel;
@@ -47,14 +50,16 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
         return (
           <div key={section.label ?? i} className="flex flex-col gap-0.5">
             {section.label && (
-              <span className="mb-1 px-3 text-[11px] font-bold tracking-[0.06em] text-textPrimary uppercase">
+              <span className="mb-1 px-3 text-[10px] font-medium text-textMuted">
                 {section.label}
               </span>
             )}
             {items.map((item) => (
               <SidebarNavLink
                 key={item.href}
-                {...item}
+                name={item.name}
+                icon={item.icon}
+                isActive={item.href === active}
                 href={
                   item.href === "/profile" && data?.user?.id
                     ? `/profile/${data.user.id}`

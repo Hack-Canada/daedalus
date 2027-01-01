@@ -1,106 +1,121 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import type { BetSide } from "@/config/betting";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-
-async function send(url: string, method: string, body: unknown) {
-  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.success) throw new Error(data.message || "Something went wrong");
-  return data.message as string;
-}
+import { messageOf, postJson } from "@/lib/beaver/api";
+import { refreshPage } from "@/lib/beaver/refresh";
+import { cn } from "@/lib/utils";
+import {
+  BeaverDialogContent,
+  Dialog,
+  DialogTrigger,
+} from "@/components/beaver/BeaverDialog";
+import { btn, card, field, fieldLabel } from "@/components/beaver/styles";
 
 type Outcome = BetSide | "refund";
-const OUTCOME_LABEL: Record<Outcome, string> = { yes: "YES won", no: "NO won", refund: "Refund everyone" };
+const OUTCOMES: Record<Outcome, { label: string; note: string }> = {
+  yes: {
+    label: "YES",
+    note: "YES bets split the whole pool. This can't be undone.",
+  },
+  no: {
+    label: "NO",
+    note: "NO bets split the whole pool. This can't be undone.",
+  },
+  refund: {
+    label: "Refund",
+    note: "Every bet goes back to the hacker who placed it.",
+  },
+};
 
 /** Organizer controls on a market: pause or reopen betting, then settle it. */
-export function MarketAdmin({ marketId, status }: { marketId: string; status: string }) {
-  const router = useRouter();
+export function MarketAdmin({
+  marketId,
+  status,
+}: {
+  marketId: string;
+  status: string;
+}) {
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<Outcome | null>(null);
 
-  const run = async (fn: () => Promise<string>) => {
+  async function run(url: string, body: unknown, method?: "PATCH") {
     setBusy(true);
     try {
-      toast.success(await fn());
+      toast.success((await postJson(url, body, method)).message);
       setPick(null);
-      router.refresh();
-    } catch (e) {
-      toast.error((e as Error).message);
+      refreshPage();
+    } catch (error) {
+      toast.error(messageOf(error));
     } finally {
       setBusy(false);
     }
-  };
+  }
 
   if (status === "resolved") return null;
 
   return (
-    <section className="border-border bg-surface shadow-card space-y-4 rounded-2xl border p-5">
+    <section className={cn(card, "space-y-4 p-5")}>
       <div>
-        <h2 className="text-textPrimary text-base font-bold">Organizer controls</h2>
-        <p className="text-textMuted mt-1 text-sm">
-          Pause betting when the answer is close, then settle it to pay the winners.
+        <h2 className="text-bv-text text-lg font-semibold">
+          Organizer controls
+        </h2>
+        <p className="text-bv-muted mt-0.5 text-sm">
+          Pause betting when the answer gets close, then settle to pay the
+          winners.
         </p>
       </div>
-
-      <Button
-        variant="outline"
-        className="w-full"
+      <button
+        type="button"
         disabled={busy}
         onClick={() =>
-          run(() => send("/api/bets/markets", "PATCH", { marketId, status: status === "open" ? "closed" : "open" }))
+          run(
+            "/api/bets/markets",
+            { marketId, status: status === "open" ? "closed" : "open" },
+            "PATCH",
+          )
         }
+        className={btn("soft", "md", "w-full")}
       >
         {status === "open" ? "Pause betting" : "Reopen betting"}
-      </Button>
-
+      </button>
       <div className="space-y-2">
-        <p className="text-textSecondary text-sm font-medium">Settle the market</p>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Outcome">
+        <p className={fieldLabel}>What happened?</p>
+        <div className="grid grid-cols-3 gap-2">
           {(["yes", "no", "refund"] as const).map((o) => (
             <button
               key={o}
               type="button"
-              role="radio"
-              aria-checked={pick === o}
+              aria-pressed={pick === o}
               onClick={() => setPick(o)}
-              className={
-                pick === o
-                  ? "border-primary bg-primaryLight text-primary h-10 rounded-lg border text-sm font-bold"
-                  : "border-border text-textPrimary hover:bg-backgroundMuted h-10 rounded-lg border text-sm font-medium"
-              }
+              className={cn(
+                btn("ghost", "md", "px-2"),
+                pick === o && "border-bv-blue bg-bv-wash text-bv-text",
+              )}
             >
-              {o === "refund" ? "Refund" : o.toUpperCase()}
+              {OUTCOMES[o].label}
             </button>
           ))}
         </div>
         {pick && (
-          <div className="bg-backgroundMuted space-y-3 rounded-xl p-4">
-            <p className="text-textPrimary text-sm">
-              <span className="font-bold">{OUTCOME_LABEL[pick]}.</span>{" "}
+          <div className="space-y-3 pt-2">
+            <p className="text-bv-text text-sm">{OUTCOMES[pick].note}</p>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                run("/api/bets/resolve", { marketId, outcome: pick })
+              }
+              className={btn("ink", "md", "w-full")}
+            >
+              {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {pick === "refund"
-                ? "Every bet goes back to the hacker who placed it."
-                : "Winners split the whole pool. This can't be undone."}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button
-                className="flex-1"
-                loading={busy}
-                disabled={busy}
-                onClick={() => run(() => send("/api/bets/resolve", "POST", { marketId, outcome: pick }))}
-              >
-                Settle market
-              </Button>
-              <Button variant="outline" className="flex-1" disabled={busy} onClick={() => setPick(null)}>
-                Cancel
-              </Button>
-            </div>
+                ? "Refund everyone"
+                : `Settle as ${OUTCOMES[pick].label}`}
+            </button>
           </div>
         )}
       </div>
@@ -108,70 +123,72 @@ export function MarketAdmin({ marketId, status }: { marketId: string; status: st
   );
 }
 
-/** Organizer form on the markets page to open a new yes/no question. */
-export function OpenMarketForm() {
-  const router = useRouter();
-  const [question, setQuestion] = useState("");
-  const [description, setDescription] = useState("");
-  const [closesAt, setClosesAt] = useState("");
+/** Organizer button on the markets page to open a new yes or no question. */
+export function OpenMarketButton() {
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: React.FormEvent) => {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const closesAt = String(form.get("closesAt") || "");
     setBusy(true);
     try {
-      toast.success(
-        await send("/api/bets/markets", "POST", {
-          question,
-          description: description || undefined,
-          closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
-        }),
-      );
-      setQuestion("");
-      setDescription("");
-      setClosesAt("");
-      router.refresh();
-    } catch (err) {
-      toast.error((err as Error).message);
+      const { message } = await postJson("/api/bets/markets", {
+        question: form.get("question"),
+        description: form.get("description") || undefined,
+        closesAt: closesAt ? new Date(closesAt).toISOString() : undefined,
+      });
+      toast.success(message);
+      setOpen(false);
+      refreshPage();
+    } catch (error) {
+      toast.error(messageOf(error));
     } finally {
       setBusy(false);
     }
-  };
+  }
 
   return (
-    <form onSubmit={submit} className="border-border bg-surface shadow-card space-y-4 rounded-2xl border p-5">
-      <div>
-        <h2 className="text-textPrimary text-base font-bold">Open a market</h2>
-        <p className="text-textMuted mt-1 text-sm">Ask a yes or no question hackers can bet on.</p>
-      </div>
-      <label className="block space-y-2">
-        <span className="text-textSecondary text-sm font-medium">Question</span>
-        <Input
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Will the closing demo run over time?"
-          minLength={8}
-          maxLength={140}
-          required
-        />
-      </label>
-      <label className="block space-y-2">
-        <span className="text-textSecondary text-sm font-medium">Details (optional)</span>
-        <Textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="How you'll decide the answer"
-          maxLength={500}
-          rows={3}
-        />
-      </label>
-      <label className="block space-y-2">
-        <span className="text-textSecondary text-sm font-medium">Betting closes (optional)</span>
-        <Input type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
-      </label>
-      <Button type="submit" className="w-full" loading={busy} disabled={busy || question.trim().length < 8}>
-        Open market
-      </Button>
-    </form>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger className={btn("ink", "sm")}>Open a market</DialogTrigger>
+      <BeaverDialogContent
+        title="Open a market"
+        description="Ask a yes or no question hackers can bet on."
+      >
+        <form onSubmit={submit} className="space-y-4">
+          <label className="block space-y-1.5">
+            <span className={fieldLabel}>Question</span>
+            <input
+              name="question"
+              placeholder="Will the closing demo run over time?"
+              minLength={8}
+              maxLength={140}
+              required
+              className={field}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className={fieldLabel}>
+              How you&apos;ll decide (optional)
+            </span>
+            <textarea
+              name="description"
+              maxLength={500}
+              rows={3}
+              className={cn(field, "h-auto py-3")}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className={fieldLabel}>Betting closes (optional)</span>
+            <input name="closesAt" type="datetime-local" className={field} />
+          </label>
+          <button disabled={busy} className={btn("primary", "md", "w-full")}>
+            {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+            Open market
+          </button>
+        </form>
+      </BeaverDialogContent>
+    </Dialog>
   );
 }

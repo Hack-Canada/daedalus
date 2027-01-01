@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { pointsBannedUsers, pointsTransactions, userBalance } from "@/lib/db/schema";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export class LedgerError extends Error {
   constructor(
@@ -14,14 +14,18 @@ export class LedgerError extends Error {
   }
 }
 
-/** Locks the player's balance row and returns it, creating it at 0 if missing. */
+/** lockBalanceRow, but blocks players whose points an organizer paused. */
 export async function lockBalance(tx: Tx, userId: string) {
   const [banned] = await tx
     .select({ userId: pointsBannedUsers.userId })
     .from(pointsBannedUsers)
     .where(eq(pointsBannedUsers.userId, userId));
   if (banned) throw new LedgerError("Your points are paused. Talk to an organizer.", 403);
+  return lockBalanceRow(tx, userId);
+}
 
+/** Locks the player's balance row and returns it, creating it at 0 if missing. */
+export async function lockBalanceRow(tx: Tx, userId: string) {
   await tx.insert(userBalance).values({ userId, points: 0 }).onConflictDoNothing();
   const [row] = await tx
     .select({ points: userBalance.points })

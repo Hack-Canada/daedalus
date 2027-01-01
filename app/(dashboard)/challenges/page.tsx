@@ -1,123 +1,56 @@
-// app/challenges/page.tsx
+import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
-import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
 
-import { db } from "@/lib/db";
-import {
-  Challenge,
-  challenges,
-  challengesInProgress,
-  challengesSubmitted,
-} from "@/lib/db/schema";
-import { BackButton } from "@/components/ui/back-button";
-import { ChallengeGrid } from "@/components/challenges/ChallengeGrid";
+import { getChallengesFor } from "@/lib/db/queries/challenges";
+import { getUserPoints } from "@/lib/db/queries/points";
 import { requireDuringEvent } from "@/lib/phase";
+import { BeaverPage } from "@/components/beaver/BeaverPage";
+import { ChallengeList } from "@/components/challenges/ChallengeList";
 import { EmptyPage } from "@/components/EmptyPage";
-import PageWrapper from "@/components/PageWrapper";
+import { CartLink } from "@/components/shop/CartPill";
 
-export type ChallengeStatus =
-  | "completed"
-  | "in_progress"
-  | "not_started"
-  | "deadline_passed"
-  | "not_yet_available";
-
-export type ChallengeWithStatus = Challenge & {
-  status: ChallengeStatus;
-};
+export const metadata: Metadata = { title: "Challenges" };
 
 export default async function ChallengesPage() {
-  const currentUser = await getCurrentUser();
-
-  if (!currentUser?.id) {
-    redirect("/sign-in");
-  }
-
+  const user = await getCurrentUser();
+  if (!user?.id) redirect("/sign-in");
   await requireDuringEvent();
-
-  // Determine user's application status to block if needed
-  if (currentUser.role === "unassigned") {
+  if (user.role === "unassigned")
     return (
       <EmptyPage
         title="Challenges"
         message="Sorry, this feature is only available to participants."
       />
     );
-  }
 
-  // Fetch all challenges which are enabled
-  // And fetch this user's submissions to determine status
-
-  const [challengesData, submissions, inProgress] = await Promise.all([
-    db
-      .select()
-      .from(challenges)
-      .where(
-        and(
-          eq(challenges.enabled, true),
-          or(
-            gte(sql`CURRENT_TIMESTAMP`, challenges.showTime),
-            isNull(challenges.showTime),
-          ),
-        ),
-      ),
-    db
-      .select()
-      .from(challengesSubmitted)
-      .where(eq(challengesSubmitted.userId, currentUser.id)),
-    db
-      .select()
-      .from(challengesInProgress)
-      .where(eq(challengesInProgress.userId, currentUser.id)),
+  const [challenges, points] = await Promise.all([
+    getChallengesFor(user.id),
+    getUserPoints(user.id),
   ]);
-
-  const completedSet = new Set(submissions.map((s) => s.challengeId));
-  const progressSet = new Set(inProgress.map((s) => s.challengeId));
-
-  // Augment challenges with status
-  const now = new Date();
-  const challengesWithStatus: ChallengeWithStatus[] = challengesData.map(
-    (c) => {
-      let status: ChallengeStatus;
-      if (completedSet.has(c.id)) {
-        status = "completed";
-      } else if (c.deadlineEnd && now > c.deadlineEnd) {
-        status = "deadline_passed";
-      } else if (c.deadlineStart && now < c.deadlineStart) {
-        status = "not_yet_available";
-      } else if (progressSet.has(c.id)) {
-        status = "in_progress";
-      } else {
-        status = "not_started";
-      }
-
-      return {
-        ...c,
-        status,
-      };
-    },
-  );
+  const ready = challenges.filter((c) => c.status === "approved");
 
   return (
-    <PageWrapper>
-      <div className="flex flex-col gap-6 md:gap-8">
-        <div className="space-y-1">
-          <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">
-            Challenges
-          </h1>
-          <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
-            Finish missions around the venue to earn points for the shop.
-          </p>
-        </div>
-        {/* Challenge Grid */}
-        <ChallengeGrid
-          challenges={challengesWithStatus}
-          currentUser={currentUser}
-        />
-
-        <BackButton />
-      </div>
-    </PageWrapper>
+    <BeaverPage
+      crumb="MISSIONS / ACTIVE"
+      title="Challenges"
+      points={points}
+      actions={<CartLink userId={user.id} />}
+      notice={
+        ready.length > 0 && (
+          <Link
+            href={`/challenges/${ready[0].id}`}
+            className="bg-bv-ok font-data text-bv-ok-ink block px-4 py-3 text-center text-[13px] font-bold hover:underline"
+          >
+            {ready.length === 1
+              ? `${ready[0].name} is approved. Show your code to a volunteer to claim ${ready[0].points} pts.`
+              : `${ready.length} challenges are approved. Show each code to a volunteer to claim ${ready.reduce((n, c) => n + c.points, 0)} pts.`}
+          </Link>
+        )
+      }
+    >
+      <ChallengeList challenges={challenges} userId={user.id} />
+    </BeaverPage>
   );
 }

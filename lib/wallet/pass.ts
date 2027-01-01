@@ -178,7 +178,7 @@ export function walletPass({
       ? { label: "Full name", value: name }
       : {
           label: "Points history",
-          value: "https://app.hackcanada.org/points-history",
+          value: "https://app.hackcanada.org/shops",
         },
     ...(email ? [{ label: "Registration email", value: email }] : []),
     ...(school ? [{ label: "School", value: school }] : []),

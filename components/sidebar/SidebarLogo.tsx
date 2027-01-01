@@ -19,15 +19,15 @@ const SidebarLogo = ({ className }: Props) => {
       <Image
         src="/hack-canada-logo.png"
         alt="Hack Canada"
-        width={40}
-        height={40}
-        className="size-10 rounded-full ring-2 ring-[#f3c25a]"
+        width={44}
+        height={44}
+        className="size-11 rounded-full ring-2 ring-[#f3c25a]"
       />
       <span className="flex flex-col leading-tight">
-        <span className="text-[15px] font-medium text-textPrimary">
-          Hacker Dashboard
+        <span className="font-fun text-sm font-bold text-textPrimary">
+          Hack Canada
         </span>
-        <span className="text-[11px] font-medium text-brand">
+        <span className="font-data text-[10px] text-brand">
           HC{String(hackathonYear).slice(-2)}
         </span>
       </span>

@@ -28,12 +28,16 @@ type PassBody = Record<string, unknown> & {
 export function walletClient(
   apiKey = process.env.WALLETWALLET_API_KEY,
   request: typeof fetch = fetch,
+  deadline?: AbortSignal,
 ) {
   if (!apiKey) throw new Error("Missing WALLETWALLET_API_KEY");
 
   async function call(method: string, path = "", body?: unknown) {
     const response = await request(apiBase + path, {
       method,
+      signal: deadline
+        ? AbortSignal.any([deadline, AbortSignal.timeout(6000)])
+        : AbortSignal.timeout(6000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
@@ -42,7 +46,10 @@ export function walletClient(
     });
     if (!response.ok) {
       if (method === "GET" && response.status === 404) {
-        const detail = await response.clone().json().catch(() => null);
+        const detail = await response
+          .clone()
+          .json()
+          .catch(() => null);
         if (detail?.error === "Pass not found") throw new MissingWalletPass();
       }
       const detail = await response.text().catch(() => "");
@@ -68,10 +75,7 @@ export function walletClient(
     return `/${encodeURIComponent(serialNumber)}`;
   }
 
-  async function update(
-    serialNumber: string,
-    mutate: (body: PassBody) => PassBody,
-  ) {
+  async function update(serialNumber: string, mutate: (body: PassBody) => PassBody) {
     const url = passPath(serialNumber);
     const current = (await call("GET", `${url}/body`)) as PassBody;
     if (current.template) throw new Error("Template pass: update its values instead");
@@ -94,11 +98,11 @@ export function walletClient(
     }) {
       const payload =
         isHackerDesign(attendee.design) && attendee.qrValue.length <= templateQrLimit
-        ? {
-            template: HACKER_TEMPLATES[attendee.design].id,
-            values: hackerTemplateValues(attendee.design, attendee),
-          }
-        : walletPass(attendee);
+          ? {
+              template: HACKER_TEMPLATES[attendee.design].id,
+              values: hackerTemplateValues(attendee.design, attendee),
+            }
+          : walletPass(attendee);
       const { serialNumber, shareUrl } = (await call("POST", "", payload)) as {
         serialNumber?: string;
         shareUrl?: string;
@@ -124,18 +128,13 @@ export function walletClient(
     ) {
       const url = passPath(serialNumber);
       const current = (await call("GET", `${url}/body`)) as PassBody;
-      if (
-        isHackerDesign(attendee.design) &&
-        attendee.qrValue.length <= templateQrLimit
-      ) {
+      if (isHackerDesign(attendee.design) && attendee.qrValue.length <= templateQrLimit) {
         const template = HACKER_TEMPLATES[attendee.design].id;
         const values = hackerTemplateValues(attendee.design, attendee);
         const same =
           current.template === template &&
           current.values &&
-          Object.entries(values).every(
-            ([key, value]) => current.values?.[key] === value,
-          ) &&
+          Object.entries(values).every(([key, value]) => current.values?.[key] === value) &&
           Object.keys(current.values).every((key) => key in values);
         if (same) return current;
         try {
@@ -146,7 +145,7 @@ export function walletClient(
           );
         } catch (error) {
           if (current.template) throw error;
-          return call("PUT", url, await renderHackerPass(attendee));
+          return call("PUT", url, await renderHackerPass(attendee, deadline));
         }
       }
       if (current.template) {
@@ -159,32 +158,24 @@ export function walletClient(
         throw new Error("Missing pass body");
       }
       const body = current.body as PassBody;
-      const status = body.backFields?.find(
-        (field) => field.label === "Check-in status",
-      )?.value;
+      const status = body.backFields?.find((field) => field.label === "Check-in status")?.value;
       const next = walletPass({
         ...attendee,
         status: status && status !== "Demo only" ? status : "Ready for check-in",
       });
-      const field = (
-        fields: PassField[] | undefined,
-        label: string,
-      ) => fields?.find((entry) => entry.label === label)?.value;
+      const field = (fields: PassField[] | undefined, label: string) =>
+        fields?.find((entry) => entry.label === label)?.value;
       if (
         body.barcodeValue === next.barcodeValue &&
         body.primaryFields?.[0]?.value === attendee.name &&
-        field(body.headerFields, next.headerFields[0].label) ===
-          next.headerFields[0].value &&
-        field(body.secondaryFields, "ROLE / ID") ===
-          next.secondaryFields[0]?.value &&
+        field(body.headerFields, next.headerFields[0].label) === next.headerFields[0].value &&
+        field(body.secondaryFields, "ROLE / ID") === next.secondaryFields[0]?.value &&
         field(body.secondaryFields, "VENUE") === next.secondaryFields[1]?.value &&
         body.footerFields?.[0]?.value === next.footerFields[0]?.value &&
         body.backFields?.length === next.backFields.length &&
-        next.backFields.every(
-          (entry) => field(body.backFields, entry.label) === entry.value,
-        ) &&
-        body.featuredActions?.find((action) => action.identifier === "schedule")
-          ?.url === next.featuredActions[0]?.url &&
+        next.backFields.every((entry) => field(body.backFields, entry.label) === entry.value) &&
+        body.featuredActions?.find((action) => action.identifier === "schedule")?.url ===
+          next.featuredActions[0]?.url &&
         body.color === next.color
       ) {
         return body;
@@ -200,10 +191,7 @@ export function walletClient(
       if (typeof status !== "string" || !status.trim() || status.length > 100) {
         throw new Error("Invalid status");
       }
-      const current = (await call(
-        "GET",
-        `${passPath(serialNumber)}/body`,
-      )) as PassBody;
+      const current = (await call("GET", `${passPath(serialNumber)}/body`)) as PassBody;
       // A full-body write would detach a template pass, and hacker templates
       // have no check-in field.
       if (current.template) return current;
@@ -247,25 +235,26 @@ export function fillTemplate(value: unknown, values: Record<string, string>): un
   return value;
 }
 
-async function renderHackerPass(attendee: {
-  design: WalletDesign;
-  name: string;
-  email?: string;
-  qrValue: string;
-  school?: string;
-  team?: string;
-  points?: number;
-}) {
+async function renderHackerPass(
+  attendee: {
+    design: WalletDesign;
+    name: string;
+    email?: string;
+    qrValue: string;
+    school?: string;
+    team?: string;
+    points?: number;
+  },
+  deadline?: AbortSignal,
+) {
   if (!isHackerDesign(attendee.design)) throw new Error("Unknown design");
   const template = HACKER_TEMPLATES[attendee.design];
-  const response = await fetch(
-    `https://api.walletwallet.dev/api/templates/${template.id}`,
-    {
-      headers: {
-        Authorization: `Bearer ${process.env.WALLETWALLET_API_KEY}`,
-      },
+  const response = await fetch(`https://api.walletwallet.dev/api/templates/${template.id}`, {
+    signal: deadline ?? AbortSignal.timeout(6000),
+    headers: {
+      Authorization: `Bearer ${process.env.WALLETWALLET_API_KEY}`,
     },
-  );
+  });
   if (!response.ok) throw new Error(`WalletWallet HTTP ${response.status}`);
   const saved = (await response.json()) as { body?: unknown };
   if (!saved.body || typeof saved.body !== "object") {

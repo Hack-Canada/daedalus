@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
 
 import type { ApiResponse } from "@/types/api";
+import { allow, busy } from "@/lib/admission";
 import { getUserById } from "@/lib/db/queries/user";
+import { withPortalCapacity } from "@/lib/portal-capacity";
 import { ensureWalletShareUrl } from "@/lib/wallet/ensure-share";
 
 type WalletPassResponse = {
   shareUrl: string;
 };
 
-export async function POST(): Promise<NextResponse<ApiResponse<WalletPassResponse>>> {
+async function handle(): Promise<
+  NextResponse<ApiResponse<WalletPassResponse>>
+> {
   try {
     const currentUser = await getCurrentUser();
     if (!currentUser?.id) {
@@ -47,6 +51,7 @@ export async function POST(): Promise<NextResponse<ApiResponse<WalletPassRespons
       );
     }
 
+    if (!(await allow("wallet-open", user.id, 10, 60))) return busy(60);
     const result = await ensureWalletShareUrl(user);
     if (!result.ok) {
       return NextResponse.json(
@@ -76,3 +81,5 @@ export async function POST(): Promise<NextResponse<ApiResponse<WalletPassRespons
     );
   }
 }
+
+export const POST = withPortalCapacity(handle);

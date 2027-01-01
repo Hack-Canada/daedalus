@@ -3,7 +3,7 @@ import { BrowserQRCodeReader } from "@zxing/library";
 import { toast } from "sonner";
 
 import { Event } from "@/config/qr-code";
-import { messageOf, postJson } from "@/lib/beaver/api";
+import { isUncertain, messageOf, postJson } from "@/lib/beaver/api";
 import { clarityEvent } from "@/lib/clarity";
 import { CheckIn } from "@/lib/db/schema";
 import type { UserVerifyData } from "@/app/api/check-ins/verify/route";
@@ -61,12 +61,13 @@ export const useQRScanner = ({
 
   // Shop redeem confirmation dialog state
   const [outcome, setOutcome] = useState<ScanOutcome | null>(null);
-  const [pendingOrder, setPendingOrder] = useState<{ code: string; preview: OrderPreview } | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<{ code: string; requestId: string; preview: OrderPreview } | null>(null);
   const [isRedeemingShop, setIsRedeemingShop] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const codeReader = useRef(new BrowserQRCodeReader());
   const isProcessing = useRef(false);
+  const redeeming = useRef(false);
   const lastOrder = useRef({ code: "", at: 0 });
   const { permissionState, requestPermission } = useCameraPermission();
 
@@ -299,7 +300,7 @@ export const useQRScanner = ({
   const handleOrderScan = async (code: string) => {
     try {
       const { data } = await postJson<OrderPreview>("/api/shop/orders/lookup", { code });
-      setPendingOrder({ code, preview: data });
+      setPendingOrder({ code, requestId: crypto.randomUUID(), preview: data });
       codeReader.current.reset();
     } catch (error) {
       await finishScan({ ok: false, title: "Don't hand this over", detail: messageOf(error) });
@@ -307,18 +308,31 @@ export const useQRScanner = ({
   };
 
   const confirmOrder = async () => {
-    if (!pendingOrder) return;
+    if (!pendingOrder || redeeming.current) return;
+    redeeming.current = true;
     setIsRedeemingShop(true);
+    let settled = true;
     try {
-      const { message } = await postJson("/api/shop/redeem", { code: pendingOrder.code });
+      const { message } = await postJson("/api/shop/redeem", { code: pendingOrder.code }, "POST", {
+        "Idempotency-Key": pendingOrder.requestId,
+      });
       await finishScan({ ok: true, title: pendingOrder.preview.hacker.name, detail: message });
     } catch (error) {
-      await finishScan({ ok: false, title: "Don't hand this over", detail: messageOf(error) });
+      if (isUncertain(error)) {
+        // The points may already be gone. Retrying sends the same id, so it can't charge twice.
+        settled = false;
+        toast.error("No clear answer from the server. Press Hand over again to check.");
+      } else {
+        await finishScan({ ok: false, title: "Don't hand this over", detail: messageOf(error) });
+      }
     } finally {
-      lastOrder.current.at = Date.now();
-      setPendingOrder(null);
+      redeeming.current = false;
       setIsRedeemingShop(false);
-      if (keepCameraOn) startCamera();
+      if (settled) {
+        lastOrder.current.at = Date.now();
+        setPendingOrder(null);
+        if (keepCameraOn) startCamera();
+      }
     }
   };
 

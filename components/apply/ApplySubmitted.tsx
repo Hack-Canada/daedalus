@@ -52,6 +52,7 @@ function burst() {
 export function ApplySubmitted({
   track,
   firstName,
+  receipt,
   celebrate,
   team,
   requests,
@@ -59,16 +60,14 @@ export function ApplySubmitted({
 }: {
   track: ApplyTrack | null;
   firstName: string | null;
+  receipt: string | null;
   celebrate: boolean;
   team: MyTeamView | null;
   requests: MyRequestView[];
   open: boolean;
 }) {
-  const [stage, setStage] = useState<"thanks" | "teams">(
-    celebrate ? "thanks" : "teams",
-  );
-  const title =
-    TRACKS.find((item) => item.id === track)?.title ?? "Hack Canada";
+  const [stage, setStage] = useState<"thanks" | "teams">(celebrate ? "thanks" : "teams");
+  const title = TRACKS.find((item) => item.id === track)?.title ?? "Hack Canada";
 
   useEffect(() => {
     if (!celebrate) return;
@@ -127,9 +126,7 @@ export function ApplySubmitted({
             >
               Thank you{firstName ? `, ${firstName}` : ""}!
             </motion.h1>
-            <p className="mt-3 text-base text-textMuted md:text-lg">
-              You applied with {title}.
-            </p>
+            <p className="mt-3 text-base text-textMuted md:text-lg">You applied with {title}.</p>
           </motion.main>
         ) : (
           <motion.div
@@ -148,7 +145,7 @@ export function ApplySubmitted({
               meta={
                 <p className="inline-flex items-center gap-2 text-textMuted">
                   <Check className="size-4 text-emerald-300" aria-hidden />
-                  Application submitted
+                  Application submitted{receipt && " · " + receipt}
                 </p>
               }
             >

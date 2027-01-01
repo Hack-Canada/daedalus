@@ -60,7 +60,6 @@ export function UploadResume({ control, watch }: UploadResumeProps) {
                     handleFileUpload(
                       e.dataTransfer.files[0],
                       field.onChange,
-                      resumeUrl,
                     );
                   }
                 }}
@@ -124,7 +123,7 @@ export function UploadResume({ control, watch }: UploadResumeProps) {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = "";
-                if (file) handleFileUpload(file, field.onChange, resumeUrl);
+                if (file) handleFileUpload(file, field.onChange);
               }}
               id="resume-upload"
               className="hidden"

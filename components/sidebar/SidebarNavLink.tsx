@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LucideIcon } from "lucide-react";
 
+import { isJudgingPath, isPrivateOperationsPath } from "@/lib/clarity";
 import { cn } from "@/lib/utils";
 
 interface SidebarNavLinkProps {
@@ -20,8 +21,11 @@ const SidebarNavLink = ({
 }: SidebarNavLinkProps) => {
   const external = href.startsWith("http");
 
+  // Judging loads as a fresh page, so portal analytics never run there.
+  const Tag = isJudgingPath(href) || isPrivateOperationsPath(href) ? "a" : Link;
+
   return (
-    <Link
+    <Tag
       href={href}
       target={external ? "_blank" : undefined}
       aria-current={isActive ? "page" : undefined}
@@ -41,7 +45,7 @@ const SidebarNavLink = ({
         )}
       />
       <span className="truncate">{name}</span>
-    </Link>
+    </Tag>
   );
 };
 

@@ -1,0 +1,13 @@
+{
+  "workloads": [
+    { "maxProcesses": 4, "poolMax": 10 },
+    { "maxProcesses": 4, "poolMax": 10 }
+  ],
+  "otherPooledClients": 5,
+  "poolerClientLimit": 200,
+  "maxConnections": 100,
+  "poolerBackendBudget": 80,
+  "directConnectionBudget": 10,
+  "reservedConnections": 10,
+  "headroomPercent": 20
+}

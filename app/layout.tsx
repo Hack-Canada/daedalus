@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 
+import { headers } from "next/headers";
 import Script from "next/script";
 import { auth } from "@/auth";
 import { SessionProvider } from "next-auth/react";
@@ -10,7 +11,8 @@ import { SessionProvider } from "next-auth/react";
 import { ogImagePath, phaseShareCopy } from "@/config/phase-copy";
 import { eventVenue, hackathonYear, siteConfig } from "@/config/site";
 import { getActiveBanners } from "@/lib/db/queries/banner";
-import { azeret, fredoka, londrina, rubik } from "@/lib/fonts";
+import { isJudgingPath } from "@/lib/clarity";
+import { azeret, fredoka, londrina, radioCanada, rubik } from "@/lib/fonts";
 import { getPhaseState } from "@/lib/phase";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
@@ -20,6 +22,9 @@ import { PhaseSwitcher } from "@/components/phase/PhaseSwitcher";
 import { SiteBanner } from "@/components/SiteBanner";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const path = (await headers()).get("x-pathname") ?? "";
+  if (path === "/operations" || path.startsWith("/operations/"))
+    return { title: "Operations | Hack Canada", robots: { index: false, follow: false } };
   const { phase } = await getPhaseState();
   const copy = phaseShareCopy[phase];
   const image = {
@@ -61,8 +66,25 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const path = (await headers()).get("x-pathname") ?? "";
+  if (path === "/operations" || path.startsWith("/operations/")) {
+    // Independent shell: no primary DB, session refresh, analytics or public metadata.
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <body className={cn(rubik.variable, londrina.variable)}>
+          <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+            {children}
+          </ThemeProvider>
+        </body>
+      </html>
+    );
+  }
   const session = await auth();
-  const banners = await getActiveBanners(session?.user?.id);
+  // Scores and private notes must never reach session replay.
+  const judging = isJudgingPath((await headers()).get("x-pathname") ?? "");
+  // Nothing leaves this machine in a rehearsal, analytics included.
+  const analytics = !judging && process.env.JUDGING_REHEARSAL !== "1";
+  const banners = judging ? [] : await getActiveBanners(session?.user?.id);
   const phase = await getPhaseState();
   const copy = phaseShareCopy[phase.phase];
   const site = siteConfig.metadataBase.origin;
@@ -163,11 +185,13 @@ export default async function RootLayout({
           londrina.variable,
           fredoka.variable,
           azeret.variable,
+          radioCanada.variable,
         )}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
         <PhaseProvider value={phase}>
           <SiteBanner banners={banners} />
-          <Toaster richColors position="bottom-center" />
+          {/* Judging screens keep their main button at the bottom. */}
+          <Toaster richColors position={judging ? "top-center" : "bottom-center"} />
           <SessionProvider session={session}>
             <ClarityTracker />
             <div className="flex h-full min-h-svh flex-col">{children}</div>
@@ -176,14 +200,16 @@ export default async function RootLayout({
         </PhaseProvider>
         </ThemeProvider>
       </body>
-      <Script id="clarity-script" strategy="afterInteractive">
-        {`
+      {analytics ? (
+        <Script id="clarity-script" strategy="afterInteractive">
+          {`
     (function(c,l,a,r,i,t,y){
         c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
         t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "vcg0101ac4");`}
-      </Script>
+        </Script>
+      ) : null}
     </html>
   );
 }

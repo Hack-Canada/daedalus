@@ -1,6 +1,6 @@
 import { desc, eq, sql } from "drizzle-orm";
 
-import { db, ensureBettingTables } from "@/lib/db";
+import { db } from "@/lib/db";
 import { betMarkets, bets, users } from "@/lib/db/schema";
 
 const pools = {
@@ -12,7 +12,6 @@ const pools = {
 export type MarketSummary = Awaited<ReturnType<typeof listMarkets>>[number];
 
 export async function listMarkets() {
-  await ensureBettingTables();
   return db
     .select({
       id: betMarkets.id,
@@ -58,7 +57,6 @@ const HOUR = 3600;
  * market, both over the last 24 hours.
  */
 export async function getMarketActivity(marketId?: string) {
-  await ensureBettingTables();
   const hour = sql<number>`extract(epoch from date_trunc('hour', ${bets.createdAt}))::int`;
   const rows = await db
     .select({
@@ -88,7 +86,6 @@ export async function getMarketActivity(marketId?: string) {
 }
 
 export async function getUserBets(userId: string) {
-  await ensureBettingTables();
   return db
     .select({
       id: bets.id,

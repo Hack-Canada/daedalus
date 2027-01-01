@@ -1,18 +1,36 @@
+import { migrationDatabaseConfig } from "../lib/db/connection-config";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { Pool } from "@neondatabase/serverless";
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 
-loadEnvConfig(process.cwd());
+import { configureLocalProxy } from "../lib/db/local-proxy";
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not set");
+nextEnv.loadEnvConfig(process.cwd());
+
+const { connectionString } = migrationDatabaseConfig(process.env);
+
+// Drizzle compares timestamps against the newest recorded migration. A lower
+// timestamp on a merged branch would silently skip that migration on upgrade.
+const journal = JSON.parse(
+  readFileSync("./drizzle/meta/_journal.json", "utf8"),
+) as { entries: { idx: number; tag: string; when: number }[] };
+for (const [i, entry] of journal.entries.entries()) {
+  if (
+    entry.idx !== i ||
+    !entry.tag.startsWith(String(i).padStart(4, "0") + "_") ||
+    !Number.isSafeInteger(entry.when) ||
+    (i > 0 && entry.when <= journal.entries[i - 1].when)
+  ) {
+    throw new Error(`Invalid migration order at ${entry.tag}`);
+  }
 }
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+configureLocalProxy(connectionString);
+const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
 
 // Existing databases were built before this journal was recorded. An empty
 // journal would replay 0001 and fail on the account primary key.
@@ -52,12 +70,7 @@ async function recordAppliedMigrations() {
     "0012_wallet-pass": `select 1 from information_schema.tables where table_schema = 'public' and table_name = 'walletPass'`,
     "0013_banner-audience": `select 1 from information_schema.columns where table_name = 'banner' and column_name = 'audience'`,
     "0014_wallet-install-reward": `select 1 from information_schema.columns where table_name = 'walletPass' and column_name = 'installEventAt'`,
-    "0015_beaver-games": `select 1 from information_schema.tables where table_schema = 'public' and table_name = 'challengeEvidence'`,
   };
-
-  const journal = JSON.parse(
-    readFileSync("./drizzle/meta/_journal.json", "utf8"),
-  ) as { entries: { tag: string; when: number }[] };
 
   for (const entry of journal.entries) {
     const check = applied[entry.tag];
@@ -72,8 +85,45 @@ async function recordAppliedMigrations() {
   }
 }
 
-await recordAppliedMigrations();
+async function verifySchema() {
+  await pool.query('SELECT "submittedAt" FROM "hackerApplication" LIMIT 0');
+  await pool.query('SELECT "attempts", "consumedAt" FROM "emailVerificationToken" LIMIT 0');
+  await pool.query('SELECT 1 FROM "deliveryJob", "portalAllowance", "portalReceipt" LIMIT 0');
+  await pool.query(`SELECT 'public."oneDinner"'::regclass`);
+  await pool.query('SELECT 1 FROM "challengeEvidence", "shopItemMeta" LIMIT 0');
+  // Exercise the columns used by the routes, even when migrate() did no work.
+  await pool.query('SELECT "installEventAt", "installRewarded" FROM "walletPass" LIMIT 0');
+  await pool.query('SELECT "userId", "action", "nextAt" FROM "applicationWriteLimit" LIMIT 0');
+  const limits = await pool.query(`
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."applicationWriteLimit"'::regclass AND convalidated
+      AND conname IN ('applicationWriteLimit_userId_action_pk', 'applicationWriteLimit_userId_user_id_fk')
+  `);
+  if (limits.rowCount !== 2) {
+    throw new Error("Missing application write limit primary or foreign key");
+  }
 
-const db = drizzle({ client: pool });
-await migrate(db, { migrationsFolder: "./drizzle" });
-await pool.end();
+  await pool.query('SELECT "draftRevision" FROM "judgingProject" LIMIT 0');
+  await pool.query('SELECT "approvals" FROM "judgingRoomSelection" LIMIT 0');
+  await pool.query('SELECT "version" FROM "judgingVersion" LIMIT 0');
+  const guards = await pool.query(`
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."judgingVisit"'::regclass AND contype = 'x' AND convalidated
+      AND conname IN ('judgingVisit_station_overlap', 'judgingVisit_team_overlap')
+      AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'btree_gist')
+      AND EXISTS (SELECT 1 FROM pg_index
+                  WHERE indexrelid = 'public."judgingSubmission_revision"'::regclass
+                    AND indisvalid AND indisunique)
+  `);
+  if (guards.rowCount !== 2) {
+    throw new Error("Missing judging overlap guards, btree_gist or submission revision index");
+  }
+}
+
+try {
+  await recordAppliedMigrations();
+  await migrate(drizzle({ client: pool }), { migrationsFolder: "./drizzle" });
+  await verifySchema();
+} finally {
+  await pool.end();
+}

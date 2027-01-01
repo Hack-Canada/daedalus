@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   ChevronRight,
   Coins,
-  Cookie,
   ImageUp,
   Plus,
   ScanQrCode,
@@ -29,7 +28,7 @@ const tools: Tool[] = [
   {
     href: "/scanner/hackathon-check-in",
     title: "Hackathon check-in",
-    body: "Check hackers in at the door. Do this before any meal or snack scan.",
+    body: "Check hackers in at the door. Do this before any meal scan.",
     icon: ScanQrCode,
   },
   {
@@ -73,11 +72,6 @@ const groups: { label: string; icon: LucideIcon; events: string[] }[] = [
       "sunday-breakfast",
       "sunday-lunch",
     ],
-  },
-  {
-    label: "Snacks",
-    icon: Cookie,
-    events: ["snack-1", "snack-2", "snack-3", "snack-4", "snack-5"],
   },
   { label: "Other events", icon: Plus, events: ["extra-1", "extra-2"] },
 ];

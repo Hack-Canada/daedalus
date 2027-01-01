@@ -8,6 +8,8 @@ import {
   clarityEvent,
   clarityIdentify,
   claritySet,
+  isJudgingPath,
+  isPrivateOperationsPath,
   pageEventsForPath,
 } from "@/lib/clarity";
 
@@ -16,7 +18,7 @@ export function ClarityTracker() {
   const pathname = usePathname();
 
   useEffect(() => {
-    if (status === "loading") return;
+    if (status === "loading" || isJudgingPath(pathname) || isPrivateOperationsPath(pathname)) return;
 
     const user = data?.user;
     if (user?.id) {

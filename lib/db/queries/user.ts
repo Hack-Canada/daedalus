@@ -1,32 +1,19 @@
 import { eq } from "drizzle-orm";
 
-import { db, ensureDecisionEmailColumn } from "..";
+import { db } from "..";
 import { users } from "../schema";
 
 export const getUserById = async (userId: string) => {
-  try {
-    await ensureDecisionEmailColumn();
-    const [user] = await db.select().from(users).where(eq(users.id, userId));
-    return user;
-  } catch (error) {
-    console.error("Error fetching user in getUserByID function: ", error);
-    return null;
-  }
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  return user;
 };
-
 export const getUserByEmail = async (email: string) => {
-  try {
-    await ensureDecisionEmailColumn();
-    const user = await db
-      .select()
-      .from(users)
-      .where(eq(users.email, email))
-      .limit(1);
-    return user[0];
-  } catch (error) {
-    console.error("Error fetching user in getUserByEmail function: ", error);
-    return null;
-  }
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, email))
+    .limit(1);
+  return user;
 };
 
 export const getUserAcceptedTime = async (userId: string) => {

@@ -1,12 +1,13 @@
+import { enqueue } from "@/lib/emails/enqueue";
+import { wakeDelivery } from "@/lib/emails/delivery";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { getTravelSummary } from "@/lib/db/queries/travel";
 import { getUserById } from "@/lib/db/queries/user";
 import { rsvp, users } from "@/lib/db/schema";
-import { sendRsvpConfirmEmail } from "@/lib/emails/ses";
 import { getPhaseState } from "@/lib/phase";
 import { rsvpFormSchema } from "@/lib/validations/rsvp-form";
 import { rsvpDaysLeft } from "@/lib/rsvp-window";
@@ -60,8 +61,9 @@ export async function POST(req: Request) {
     }
 
     // Accepted people are still unassigned. Submitting this form sets role to hacker.
+    // Judges, organizers and other staff keep the role they already have.
     const canRsvp =
-      existingUser.applicationStatus === "accepted" && existingUser.role !== "hacker";
+      existingUser.applicationStatus === "accepted" && existingUser.role === "unassigned";
 
     if (!canRsvp) {
       return NextResponse.json<RsvpResponse>({
@@ -76,15 +78,23 @@ export async function POST(req: Request) {
     }
 
     // Start a db transaction
-    const result = await db.transaction(async (tx) => {
+    const job = await db.transaction(async (tx) => {
       // Update user's role to hacker
-      await tx
+      const [changed] = await tx
         .update(users)
         .set({
           role: "hacker",
           rsvpAt: new Date(),
         })
-        .where(eq(users.id, userId));
+        .where(
+          and(
+            eq(users.id, userId),
+            eq(users.applicationStatus, "accepted"),
+            eq(users.role, "unassigned"),
+          ),
+        )
+        .returning({ id: users.id });
+      if (!changed) return;
 
       const rsvpInsertData = {
         userId,
@@ -106,21 +116,15 @@ export async function POST(req: Request) {
 
       await tx.insert(rsvp).values(rsvpInsertData);
 
-      const emailResult = await sendRsvpConfirmEmail({
-        name: existingUser.name,
-        email: existingUser.email,
-        userId,
-      });
-
-      // If email fails, throw error to rollback transaction
-      if (!emailResult.success) {
-        throw new Error("Failed to send confirmation email");
-      }
-
-      return { success: true } as RsvpResponse;
+      return enqueue(tx, "rsvp", userId, crypto.randomUUID());
     });
-
-    return NextResponse.json<RsvpResponse>(result);
+    if (!job)
+      return NextResponse.json(
+        { success: false, error: "This RSVP has already changed." },
+        { status: 409 },
+      );
+    wakeDelivery(job);
+    return NextResponse.json({ success: true });
   } catch (error) {
     console.error("ERROR FROM RSVP API - INTERNAL SERVER ERROR", error);
     return NextResponse.json<RsvpResponse>({

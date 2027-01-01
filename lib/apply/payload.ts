@@ -1,6 +1,6 @@
-import { ApplyTrack, DEFAULT_APPLY_VALUES } from "@/config/apply";
-import { HackerApplicationsSelectData } from "@/lib/db/schema";
-import { THackerApplicationSubmission } from "@/lib/validations/application";
+import { DEFAULT_APPLY_VALUES, type ApplyTrack } from "@/config/apply";
+import type { HackerApplicationsSelectData } from "@/lib/db/schema";
+import type { THackerApplicationSubmission } from "@/lib/validations/application";
 
 export function schoolName(school: { value: string; customValue?: string }) {
   if (school.value === "Other (please specify)") {
@@ -70,13 +70,16 @@ export function toApplicationRow(
     levelOfStudy: data.levelOfStudy || null,
     country: data.country || null,
     hackathonsAttended: data.hackathonsAttended || null,
-    shortAnswer1: data.applicationType === "normal" ? data.normalAnswer1 || null : null,
-    shortAnswer2: data.applicationType === "normal" ? data.normalAnswer2 || null : null,
+    shortAnswer1:
+      data.applicationType === "normal" ? data.normalAnswer1 || null : null,
+    shortAnswer2:
+      data.applicationType === "normal" ? data.normalAnswer2 || null : null,
     mlhCheckbox1: data.mlhCheckbox1,
     mlhCheckbox2: data.mlhCheckbox2,
     mlhCheckbox3: data.mlhCheckbox3,
     needsTravelReimbursement: travel,
-    travelAmount: travel && data.travelAmount ? Number(data.travelAmount) : null,
+    travelAmount:
+      travel && data.travelAmount ? Number(data.travelAmount) : null,
     travelFrom: travel ? data.travelFrom || null : null,
     isTeam,
   };

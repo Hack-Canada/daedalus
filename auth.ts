@@ -6,21 +6,23 @@ import NextAuth, { DefaultSession } from "next-auth";
 import authConfig from "./auth.config";
 import { consumeAcceptanceGrant } from "./lib/acceptance-grant";
 import { db } from "./lib/db";
-import { users } from "./lib/db/schema";
-import {
-  createVerificationToken,
-  getVerificationTokenByEmail,
-} from "./lib/db/queries/email-verification-tokens";
+import { verification } from "./lib/db/queries/email-verification-tokens";
 import { getUserByEmail, getUserById } from "./lib/db/queries/user";
-import { sendWelcomeEmail } from "./lib/emails/ses";
+import { users } from "./lib/db/schema";
+import { wakeDelivery } from "./lib/emails/delivery";
+import { hasJudgingInvite } from "./lib/judging/invites";
 import { getPhaseState } from "./lib/phase";
 
 declare module "next-auth" {
   interface Session {
+    unavailable?: boolean;
     user: {
       role: UserRole;
       status: ApplicationStatus;
     } & DefaultSession["user"];
+    /** Set only when this session began with a verified Google sign-in. */
+    googleSubject?: string;
+    googleEmail?: string;
   }
 }
 
@@ -65,13 +67,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         ) {
           return false;
         }
-        if (!features.oauthSignIn) return false;
-
         const email = user.email;
         if (!email) return false;
 
+        // An invited judge can sign in with Google whatever the portal phase.
+        const invited =
+          account?.provider === "google" &&
+          profile?.email_verified === true &&
+          (!features.oauthSignIn || !features.userRegistration) &&
+          (await hasJudgingInvite(email));
+        if (!features.oauthSignIn && !invited) return false;
+
         const existingUser = await getUserByEmail(email);
-        if (!existingUser && !features.userRegistration) return false;
+        if (!existingUser && !features.userRegistration && !invited)
+          return false;
         if (existingUser && !existingUser.emailVerified) {
           await markOauthEmailVerified(existingUser.id);
           // Unverified password accounts were never proven. Google just proved the email.
@@ -96,37 +105,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       if (!existingUser.emailVerified) {
-        const [existingToken] = await getVerificationTokenByEmail(
-          existingUser.email,
+        const result = await db.transaction((tx) =>
+          verification(tx, existingUser.email),
         );
-
-        if (existingToken) {
-          return `/email-verification?token=${existingToken.id}&email=${existingUser.email}`;
-        }
-
-        const { tokenId, code } = await createVerificationToken(
-          existingUser.email,
+        if (!result) return false;
+        if (result.job) wakeDelivery(result.job);
+        return (
+          "/email-verification?" +
+          new URLSearchParams({
+            token: result.token,
+            email: existingUser.email,
+          })
         );
-
-        const result = await sendWelcomeEmail({
-          name: existingUser.name,
-          email: existingUser.email,
-          token: tokenId,
-          verificationCode: code,
-        });
-
-        if (!result.success) {
-          console.error("Error sending verification email:", result.error);
-          return false;
-        }
-
-        return `/email-verification?token=${tokenId}&email=${existingUser.email}`;
       }
 
       return true;
     },
 
     async session({ token, session }) {
+      if (token.unavailable)
+        return {
+          ...session,
+          user: undefined,
+          unavailable: true,
+        } as unknown as typeof session;
+      if (typeof token.googleSubject === "string")
+        session.googleSubject = token.googleSubject;
+      if (typeof token.googleEmail === "string")
+        session.googleEmail = token.googleEmail;
+
       if (session.user) {
         if (token.sub) {
           session.user.id = token.sub;
@@ -151,21 +158,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       return session;
     },
-    async jwt({ token }) {
+    async jwt({ token, account, profile }) {
+      // Present only at sign-in. Every new sign-in replaces what was here.
+      if (account) {
+        const verified =
+          account.provider === "google" && profile?.email_verified === true;
+        token.googleSubject = verified ? account.providerAccountId : undefined;
+        token.googleEmail = verified ? profile?.email : undefined;
+      }
+
       if (!token.sub) {
         return token;
       }
 
-      let existingUser = await getUserById(token.sub);
-      // A dev database swap keeps the old session id. Follow the email so the
-      // session lands on the account in the database this server is using.
-      if (!existingUser && token.email) {
-        existingUser = await getUserByEmail(token.email);
-        if (existingUser) token.sub = existingUser.id;
+      // Do not let a database outage clear the original Google credentials.
+      let existingUser;
+      try {
+        existingUser = await getUserById(token.sub);
+        if (
+          !existingUser &&
+          token.email &&
+          process.env.NODE_ENV === "development"
+        ) {
+          existingUser = await getUserByEmail(token.email);
+          if (existingUser) token.sub = existingUser.id;
+          delete token.googleSubject;
+          delete token.googleEmail;
+        }
+      } catch {
+        token.unavailable = true;
+        return token;
       }
-
-      if (!existingUser) return token;
-
+      if (!existingUser) return null;
+      delete token.unavailable;
       token.name = existingUser.name;
       token.email = existingUser.email;
       token.picture = existingUser.image ?? token.picture;

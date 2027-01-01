@@ -22,6 +22,17 @@ export function useResumeUploading() {
   );
 }
 
+function rateLimited(response: Response) {
+  if (response.status !== 429 && response.status !== 503) return false;
+  const seconds = Number(response.headers.get("Retry-After"));
+  toast.error(
+    seconds > 0
+      ? `Please try again in ${seconds} seconds.`
+      : "Please try again shortly.",
+  );
+  return true;
+}
+
 export function useUploadResume() {
   const [isPending, setIsPending] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -49,6 +60,7 @@ export function useUploadResume() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
       });
+      if (rateLimited(response)) return false;
       if (!response.ok) throw new Error("Failed to delete resume");
       setPreviewUrl(null);
       if (previewRef.current) URL.revokeObjectURL(previewRef.current);
@@ -68,7 +80,6 @@ export function useUploadResume() {
   const handleFileUpload = async (
     file: File,
     onChange: (url: string) => void,
-    replaceKey?: string,
   ) => {
     if (file.size > 5 * 1024 * 1024) {
       toast.error("File size must be less than 5MB");
@@ -84,12 +95,12 @@ export function useUploadResume() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      if (replaceKey) formData.append("replaceKey", replaceKey);
 
       const response = await fetch("/api/upload/resume", {
         method: "POST",
         body: formData,
       });
+      if (rateLimited(response)) return;
       if (!response.ok) throw new Error("Failed to upload file");
 
       const { data } = await response.json();

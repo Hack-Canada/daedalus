@@ -1,32 +1,44 @@
 import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { pointsBannedUsers, pointsTransactions, userBalance } from "@/lib/db/schema";
+import {
+  pointsBannedUsers,
+  pointsTransactions,
+  userBalance,
+} from "@/lib/db/schema";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export class LedgerError extends Error {
-  constructor(
-    message: string,
-    public status = 400,
-  ) {
+  status: number;
+  constructor(message: string, status = 400) {
     super(message);
+    this.status = status;
   }
 }
 
 /** lockBalanceRow, but blocks players whose points an organizer paused. */
-export async function lockBalance(tx: Tx, userId: string) {
+export async function lockBalance(
+  tx: Tx,
+  userId: string,
+  options?: { settlement: true },
+) {
   const [banned] = await tx
     .select({ userId: pointsBannedUsers.userId })
     .from(pointsBannedUsers)
     .where(eq(pointsBannedUsers.userId, userId));
-  if (banned) throw new LedgerError("Your points are paused. Talk to an organizer.", 403);
+  // A pause blocks new plays. It must not swallow a pending refund.
+  if (banned && !options?.settlement)
+    throw new LedgerError("Your points are paused. Talk to an organizer.", 403);
   return lockBalanceRow(tx, userId);
 }
 
 /** Locks the player's balance row and returns it, creating it at 0 if missing. */
 export async function lockBalanceRow(tx: Tx, userId: string) {
-  await tx.insert(userBalance).values({ userId, points: 0 }).onConflictDoNothing();
+  await tx
+    .insert(userBalance)
+    .values({ userId, points: 0 })
+    .onConflictDoNothing();
   const [row] = await tx
     .select({ points: userBalance.points })
     .from(userBalance)
@@ -47,5 +59,7 @@ export async function movePoints(
     .update(userBalance)
     .set({ points: sql`${userBalance.points} + ${delta}` })
     .where(eq(userBalance.userId, userId));
-  await tx.insert(pointsTransactions).values({ userId, points: delta, referenceId, metadata });
+  await tx
+    .insert(pointsTransactions)
+    .values({ userId, points: delta, referenceId, metadata });
 }

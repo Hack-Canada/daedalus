@@ -8,9 +8,9 @@ export const SEA_GRADIENT = "linear-gradient(180deg, #4A8FDB 0%, #255FAE 100%)";
 
 let logo: Promise<string> | null = null;
 export function loadLogo() {
-  logo ??= readFile(path.join(process.cwd(), "public", "hack-canada-logo.png")).then(
-    (file) => `data:image/png;base64,${file.toString("base64")}`,
-  );
+  logo ??= readFile(
+    path.join(process.cwd(), "public", "hack-canada-logo.png"),
+  ).then((file) => `data:image/png;base64,${file.toString("base64")}`);
   return logo;
 }
 
@@ -24,6 +24,7 @@ export function loadFont(family: string, weight: number) {
   if (!font) {
     font = fetch(
       `https://fonts.googleapis.com/css2?family=${family.replaceAll(" ", "+")}:wght@${weight}`,
+      { signal: AbortSignal.timeout(4000) },
     )
       .then((res) => res.text())
       .then((css) => {
@@ -31,7 +32,7 @@ export function loadFont(family: string, weight: number) {
           /src: url\((.+?)\) format\('(?:opentype|truetype)'\)/,
         )?.[1];
         if (!url) throw new Error(`No ttf for ${key}`);
-        return fetch(url);
+        return fetch(url, { signal: AbortSignal.timeout(4000) });
       })
       .then((res) => res.arrayBuffer())
       .catch((error) => {

@@ -1,11 +1,12 @@
 import bcrypt from "bcryptjs";
 import type { NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 
+import { allow, source } from "./lib/admission";
 import { getUserByEmail } from "./lib/db/queries/user";
 import { LoginSchema } from "./lib/validations/login";
-import GitHub from "next-auth/providers/github"
 
 export default {
   providers: [
@@ -21,19 +22,22 @@ export default {
       // GitHub appends iss=https://github.com/login/oauth. This Auth.js
       // version otherwise checks that value against https://authjs.dev.
       issuer: "https://github.com/login/oauth",
-    }), 
+    }),
     Credentials({
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const validatedCredentials = LoginSchema.safeParse(credentials);
 
         if (!validatedCredentials.success) {
           return null;
         }
 
-        const { email } = validatedCredentials.data;
+        const email = validatedCredentials.data.email.toLowerCase();
+        if (
+          !(await allow("credentials-source", source(request), 600, 60)) ||
+          !(await allow("credentials", email, 10, 300))
+        )
+          return null;
         const user = await getUserByEmail(email);
-
-        if (!user) return null;
 
         if (!user || !user.password) return null;
 
@@ -50,5 +54,4 @@ export default {
       },
     }),
   ],
-  
 } satisfies NextAuthConfig;

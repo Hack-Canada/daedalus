@@ -12,10 +12,11 @@ import SidebarNavLink from "./SidebarNavLink";
 type SidebarNavProps = {
   setIsOpen?: (open: boolean) => void;
   showTravel?: boolean;
+  showJudging?: boolean;
   dark?: boolean;
 };
 
-const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
+const SidebarNav = ({ setIsOpen, showTravel = false, showJudging = false }: SidebarNavProps) => {
   const { data, status: sessionStatus } = useSession();
   const { isEventActive } = useHackathonPhase();
   const active = activeHref(usePathname());
@@ -35,6 +36,7 @@ const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
     if (item.requiresTravel) return showTravel;
+    if (item.requiresJudging) return showJudging;
     if (item.href === "/profile" || item.href === "/qr-code") {
       return !!role && role !== "unassigned";
     }

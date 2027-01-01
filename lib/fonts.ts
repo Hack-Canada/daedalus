@@ -1,4 +1,10 @@
-import { Azeret_Mono, Fredoka, Londrina_Solid, Rubik } from "next/font/google";
+import {
+  Azeret_Mono,
+  Fredoka,
+  Londrina_Solid,
+  Radio_Canada,
+  Rubik,
+} from "next/font/google";
 
 export const rubik = Rubik({
   subsets: ["latin"],
@@ -20,4 +26,12 @@ export const fredoka = Fredoka({
 export const azeret = Azeret_Mono({
   subsets: ["latin"],
   variable: "--font-azeret",
+});
+
+/** Judges and timekeepers only, so other pages never preload it. */
+export const radioCanada = Radio_Canada({
+  subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
+  variable: "--font-radio-canada",
+  preload: false,
 });

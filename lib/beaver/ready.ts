@@ -8,7 +8,7 @@ let check: Promise<boolean> | null = null;
 let staleAt = 0;
 
 /**
- * True once drizzle/0015_beaver-games.sql has run. It never creates the tables
+ * True once drizzle/0022_beaver-games.sql has run. It never creates the tables
  * itself, because Admin shares this database. A "no" is kept for 30 seconds so
  * pages don't ask on every request.
  */

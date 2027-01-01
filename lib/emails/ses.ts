@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import {
   SendEmailCommand,
   SendRawEmailCommand,
@@ -23,6 +24,8 @@ import { db } from "@/lib/db";
 import { emailTemplateRevisions } from "@/lib/db/schema";
 
 const ses = new SESClient({
+  maxAttempts: 2,
+  requestHandler: { connectionTimeout: 2000, requestTimeout: 7000, throwOnRequestTimeout: true },
   region: process.env.AWS_REGION,
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
@@ -90,7 +93,7 @@ export const sendEmailWithInlineImages = async (
   });
 
   try {
-    await ses.send(command);
+    await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     return { success: true };
   } catch (error) {
     console.error("Error sending raw email with SES:", error);
@@ -132,7 +135,7 @@ export const sendEmail = async (
   });
 
   try {
-    const response = await ses.send(command);
+    const response = await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     console.log("Email sent", { to, messageId: response.MessageId });
     return { success: true, messageId: response.MessageId };
   } catch (error) {
@@ -366,6 +369,7 @@ type ApplicationReminderEmailProps = {
 export const sendApplicationReminderEmail = async (
   data: ApplicationReminderEmailProps,
 ) => {
+  if (!(await optionalServiceEnabled("optionalEmail"))) return { success: false, error: "Application reminders are paused by operations." };
   const { name, email, hasDraft } = data;
 
   const subject = hasDraft
@@ -403,7 +407,7 @@ export const sendApplicationReminderEmail = async (
   });
 
   try {
-    await ses.send(command);
+    await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     return { success: true };
   } catch (error) {
     console.error("Error sending email with SES:", error);

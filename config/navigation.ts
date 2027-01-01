@@ -1,4 +1,6 @@
 import {
+  Activity,
+  Gavel,
   Globe,
   CalendarDays,
   Compass,
@@ -25,6 +27,7 @@ export type NavItem = {
   requiresOrganizer?: boolean;
   requiresTravel?: boolean;
   requiresEvent?: boolean;
+  requiresJudging?: boolean;
   /** Only shown for these application statuses. */
   forStatuses?: ApplicationStatus[];
   external?: boolean;
@@ -49,6 +52,7 @@ export const navSections: NavSection[] = [
       },
       { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
+      { name: "Judging", href: "/judging", icon: Gavel, requiresJudging: true },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },
       { name: "Pass", href: "/qr-code", icon: QrCode },
     ],
@@ -72,6 +76,7 @@ export const navSections: NavSection[] = [
         requiresVolunteer: true,
         requiresEvent: true,
       },
+      { name: "Operations", href: "/operations", icon: Activity, requiresOrganizer: true },
       { name: "Points Manager", href: "/points-manager", icon: ListChecks, requiresOrganizer: true },
     ],
   },

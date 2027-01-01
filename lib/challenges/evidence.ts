@@ -12,7 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { evidenceStorageReady } from "@/lib/storage/evidence";
 
-/** Evidence upload needs both the 0015 tables and S3 settings. */
+/** Evidence upload needs both the 0022 tables and S3 settings. */
 export async function evidenceReady() {
   return evidenceStorageReady() && (await beaverTablesReady());
 }

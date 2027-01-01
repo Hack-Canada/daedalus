@@ -66,6 +66,23 @@ export async function middleware(req: NextRequest) {
     return finish(nextWithPath(req), stale);
   }
 
+  // Room screens are public. Sponsors use a code, and judges get their own
+  // sign-in page. Each of these checks access for itself.
+  if (
+    pathname.startsWith("/judging/display") ||
+    pathname === "/judging/sponsor" ||
+    pathname === "/judging/enter" ||
+    pathname === "/judging/rehearsal"
+  ) {
+    return finish(nextWithPath(req), stale);
+  }
+  if (!session && pathname.startsWith("/judging/judge")) {
+    return finish(
+      NextResponse.redirect(new URL("/judging/enter", req.url)),
+      stale,
+    );
+  }
+
   // If the user is not authenticated and trying to access a protected route, redirect to login
   if (
     !session &&

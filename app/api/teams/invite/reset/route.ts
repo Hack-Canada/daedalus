@@ -1,9 +1,6 @@
-import { guardSignedIn } from "@/lib/apply/guard";
+import { withApplicationWrite } from "@/lib/apply/write";
 import { teamResponse } from "@/lib/apply/team-http";
 import { resetInvite } from "@/lib/db/queries/team";
 
-export async function POST() {
-  const guard = await guardSignedIn();
-  if (!guard.ok) return guard.response;
-  return teamResponse(await resetInvite(guard.userId));
-}
+export const POST = withApplicationWrite("edit", async (user) => {  return teamResponse(await resetInvite(user.id));
+});

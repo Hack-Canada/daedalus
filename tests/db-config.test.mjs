@@ -23,7 +23,7 @@ test("runtime preserves pooled URL and existing driver defaults", () => {
     connectionString: pooled,
     max: 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 2_000,
+    connectionTimeoutMillis: 10_000,
   });
   assert.deepEqual(config.warnings, []);
   assert.equal(

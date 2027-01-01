@@ -41,6 +41,10 @@ Daedalus is packed with features to streamline hackathon management for both org
 - **Deployment:** [Vercel](https://vercel.com/)
 - **Package Manager:** [Bun](https://bun.sh/)
 
+## ⚖️ Judging
+
+See [docs/judging.md](docs/judging.md) to rehearse judging locally with 300 made-up teams.
+
 ## 🚀 Getting Started
 
 Follow these instructions to get a local copy of Daedalus up and running.

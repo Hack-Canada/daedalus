@@ -60,8 +60,10 @@ export async function POST(req: Request) {
     }
 
     // Accepted people are still unassigned. Submitting this form sets role to hacker.
+    // Judges, organizers and other staff keep the role they already have.
     const canRsvp =
-      existingUser.applicationStatus === "accepted" && existingUser.role !== "hacker";
+      existingUser.applicationStatus === "accepted" &&
+      existingUser.role === "unassigned";
 
     if (!canRsvp) {
       return NextResponse.json<RsvpResponse>({

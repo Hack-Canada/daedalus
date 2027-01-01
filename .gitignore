@@ -46,3 +46,6 @@ next-env.d.ts
 *.db
 
 certificates
+
+# judging rehearsal database and binaries
+/.rehearsal/

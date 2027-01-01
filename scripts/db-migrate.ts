@@ -2,11 +2,13 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { Pool } from "@neondatabase/serverless";
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 
-loadEnvConfig(process.cwd());
+import { configureLocalProxy } from "../lib/db/local-proxy";
+
+nextEnv.loadEnvConfig(process.cwd());
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL is not set");
@@ -28,6 +30,7 @@ for (const [i, entry] of journal.entries.entries()) {
   }
 }
 
+configureLocalProxy(process.env.DATABASE_URL);
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
 
 // Existing databases were built before this journal was recorded. An empty
@@ -94,6 +97,22 @@ async function verifySchema() {
   `);
   if (limits.rowCount !== 2) {
     throw new Error("Missing application write limit primary or foreign key");
+  }
+
+  await pool.query('SELECT "draftRevision" FROM "judgingProject" LIMIT 0');
+  await pool.query('SELECT "approvals" FROM "judgingRoomSelection" LIMIT 0');
+  await pool.query('SELECT "version" FROM "judgingVersion" LIMIT 0');
+  const guards = await pool.query(`
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public."judgingVisit"'::regclass AND contype = 'x' AND convalidated
+      AND conname IN ('judgingVisit_station_overlap', 'judgingVisit_team_overlap')
+      AND EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'btree_gist')
+      AND EXISTS (SELECT 1 FROM pg_index
+                  WHERE indexrelid = 'public."judgingSubmission_revision"'::regclass
+                    AND indisvalid AND indisunique)
+  `);
+  if (guards.rowCount !== 2) {
+    throw new Error("Missing judging overlap guards, btree_gist or submission revision index");
   }
 }
 

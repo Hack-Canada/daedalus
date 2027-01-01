@@ -12,9 +12,10 @@ type MobileMenuProps = {
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
   showTravel?: boolean;
+  showJudging?: boolean;
 };
 
-const MobileMenu = ({ isOpen, setIsOpen, showTravel = false }: MobileMenuProps) => {
+const MobileMenu = ({ isOpen, setIsOpen, showTravel = false, showJudging = false }: MobileMenuProps) => {
   const pathname = usePathname();
 
   useEffect(() => {
@@ -42,7 +43,7 @@ const MobileMenu = ({ isOpen, setIsOpen, showTravel = false }: MobileMenuProps) 
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex-1 overflow-y-auto">
-          <SidebarNav setIsOpen={setIsOpen} showTravel={showTravel} />
+          <SidebarNav setIsOpen={setIsOpen} showTravel={showTravel} showJudging={showJudging} />
         </div>
         <SidebarUser />
       </div>

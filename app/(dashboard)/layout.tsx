@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/auth";
 
 import { getUserPoints } from "@/lib/db/queries/points";
 import { getTravelSummary } from "@/lib/db/queries/travel";
+import { portalJudging } from "@/lib/judging/home";
 import { getPhaseState } from "@/lib/phase";
 import Navbar from "@/components/Navbar";
 import { PageTransition } from "@/components/PageTransition";
@@ -50,16 +51,17 @@ const DashboardLayout = async ({ children }: Props) => {
     );
   }
 
-  const [points, travel] = await Promise.all([
+  const [points, travel, judging] = await Promise.all([
     user?.id ? getUserPoints(user.id) : null,
     user?.id ? getTravelSummary(user.id) : null,
+    user?.id ? portalJudging() : null,
   ]);
 
   return (
     <div className="relative min-h-screen flex-1 bg-background">
-      <Sidebar showTravel={travel != null} />
+      <Sidebar showTravel={travel != null} showJudging={judging != null} />
       <main data-dashboard-main className="relative z-10 h-full max-lg:pt-16 lg:ml-60">
-        <Navbar points={points} showTravel={travel != null} />
+        <Navbar points={points} showTravel={travel != null} showJudging={judging != null} />
         {points != null && (
           <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">
             <PointsPill points={points} />

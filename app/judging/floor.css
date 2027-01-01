@@ -1,0 +1,172 @@
+/*
+  The judging floor: what judges and timekeepers use while demos run.
+  Colour means time here. The interface is neutral, and only the phase of a
+  running demo has a hue, so a glance across the room reads the clock.
+*/
+:root {
+  --phase-setup: #c6b3ff;
+  --phase-pitch: #4fd882;
+  --phase-questions: #ffd02e;
+  --phase-scoring: #79c2ff;
+  --phase-over: #cf2a27;
+}
+
+/* On body, so dialogs mounted outside the page follow along. */
+body:has([data-floor]) {
+  --font-rubik-family: var(--font-radio-canada);
+  --font-londrina: var(--font-radio-canada);
+  --hc-primary: #17181a;
+  --hc-primary-dark: #000000;
+  --hc-on-primary: #ffffff;
+  --hc-brand-soft: #e2e4e7;
+  --hc-gold: #17181a;
+  --hc-gold-soft: #e2e4e7;
+  --hc-gold-ink: #17181a;
+  --hc-ink: #17181a;
+  --hc-bg: #eceef0;
+  --hc-bg-muted: #e2e4e7;
+  --hc-surface: #ffffff;
+  --hc-text: #17181a;
+  --hc-text-2: #3a3c40;
+  --hc-text-3: #595c62;
+  --hc-wash: rgb(23 24 26 / 0.07);
+  --hc-border: #cfd2d6;
+  --hc-line: #84878d;
+  --hc-error: #b3261e;
+  --hc-shadow-card: none;
+  --radius: 0.5rem;
+}
+
+.dark body:has([data-floor]) {
+  --hc-primary: #ffffff;
+  --hc-primary-dark: #dcdee1;
+  --hc-on-primary: #17181a;
+  --hc-brand-soft: #46484d;
+  --hc-gold: #ffffff;
+  --hc-gold-soft: #46484d;
+  --hc-gold-ink: #ffffff;
+  --hc-bg: #1f2022;
+  --hc-bg-muted: #3a3c40;
+  --hc-surface: #2b2c2f;
+  --hc-text: #ffffff;
+  --hc-text-2: #d6d8db;
+  --hc-text-3: #aeb1b6;
+  --hc-wash: rgb(255 255 255 / 0.09);
+  --hc-border: #45474c;
+  --hc-line: #85888e;
+  --hc-error: #ff8f88;
+}
+
+body:has([data-floor]) :is(h1, h2) {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+/* Says why nothing happens, instead of fading out of reach. */
+body:has([data-floor]) button.bg-primary:disabled {
+  background-color: var(--hc-brand-soft);
+  color: var(--hc-text-2);
+  opacity: 1;
+}
+
+/* A thumb-sized way out of a dialog, around the same small mark. */
+body:has([data-floor]) [role="dialog"] > button:last-child {
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+}
+
+/* The dark theme's error red is light enough to read as text, so it takes ink. */
+.dark body:has([data-floor]) button.bg-error { color: #17181a; }
+
+/* Messages are ink too, or a green one would read as the pitch. The icon says how it went. */
+body:has([data-floor]) [data-sonner-toast][data-styled="true"] {
+  background: var(--hc-primary);
+  border-color: var(--hc-on-primary);
+  color: var(--hc-on-primary);
+}
+
+/* Layered, so a fixed or sticky surface keeps its own position. */
+@layer base {
+  [data-phase] { position: relative; }
+  body:has([data-floor]) :is(a, button, summary):focus-visible { outline: 3px solid currentColor; outline-offset: -3px; }
+  body:has([data-floor]) main a.text-primary { text-decoration: underline; text-underline-offset: 4px; }
+}
+
+/*
+  A surface lit by the running phase. Its own tokens, so every control inside
+  is ink on colour in both themes.
+*/
+[data-phase] {
+  --lit: var(--phase-setup);
+  --hc-primary: #17181a;
+  --hc-primary-dark: #000000;
+  --hc-on-primary: #ffffff;
+  --hc-brand-soft: rgb(23 24 26 / 0.16);
+  --hc-bg: var(--lit);
+  --hc-bg-muted: rgb(23 24 26 / 0.12);
+  --hc-surface: transparent;
+  --hc-text: #17181a;
+  --hc-text-2: #17181a;
+  --hc-text-3: #17181a;
+  --hc-wash: rgb(23 24 26 / 0.12);
+  --hc-border: rgb(23 24 26 / 0.6);
+  --hc-line: rgb(23 24 26 / 0.7);
+  isolation: isolate;
+  overflow: hidden;
+  color: #17181a;
+  background-color: color-mix(in oklab, var(--lit) 52%, white);
+  transition: background-color 150ms ease-out;
+}
+[data-phase="pitch"] { --lit: var(--phase-pitch); }
+[data-phase="questions"] { --lit: var(--phase-questions); }
+[data-phase="scoring"] { --lit: var(--phase-scoring); }
+[data-phase="over"] {
+  --lit: var(--phase-over);
+  --hc-primary: #ffffff;
+  --hc-primary-dark: #f1d4d3;
+  --hc-on-primary: #17181a;
+  --hc-text: #ffffff;
+  --hc-text-2: #ffffff;
+  --hc-text-3: #ffffff;
+  --hc-border: rgb(255 255 255 / 0.75);
+  --hc-line: rgb(255 255 255 / 0.85);
+  --hc-wash: rgb(0 0 0 / 0.16);
+  --hc-bg-muted: rgb(0 0 0 / 0.16);
+  color: #ffffff;
+  background-color: var(--phase-over);
+}
+/* White text can't wait for the red to fade in. */
+[data-phase="over"], [data-phase="over"] > [data-level] { transition: none; }
+
+/* What's left of the phase. It drains to nothing. */
+[data-level] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--lit);
+  transform-origin: bottom;
+  transition: transform 250ms linear, background-color 150ms ease-out;
+}
+
+/* Narrow figures, so four of them fill a phone. Named here because sponsors see this clock in their own theme. */
+.clock-face {
+  font-family: var(--font-radio-canada);
+  font-stretch: 75%;
+  font-weight: 700;
+  line-height: 0.82;
+}
+
+/* A judge's approval, landing. */
+@keyframes approve {
+  from { transform: scale(0.2); }
+}
+.approve-in { animation: approve 260ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-phase], [data-level] { transition: none; }
+  .approve-in { animation: none; }
+}

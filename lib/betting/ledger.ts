@@ -7,7 +7,7 @@ import {
   userBalance,
 } from "@/lib/db/schema";
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export class LedgerError extends Error {
   status: number;
@@ -17,7 +17,7 @@ export class LedgerError extends Error {
   }
 }
 
-/** Locks the player's balance row and returns it, creating it at 0 if missing. */
+/** lockBalanceRow, but blocks players whose points an organizer paused. */
 export async function lockBalance(
   tx: Tx,
   userId: string,
@@ -30,7 +30,11 @@ export async function lockBalance(
   // A pause blocks new plays. It must not swallow a pending refund.
   if (banned && !options?.settlement)
     throw new LedgerError("Your points are paused. Talk to an organizer.", 403);
+  return lockBalanceRow(tx, userId);
+}
 
+/** Locks the player's balance row and returns it, creating it at 0 if missing. */
+export async function lockBalanceRow(tx: Tx, userId: string) {
   await tx
     .insert(userBalance)
     .values({ userId, points: 0 })

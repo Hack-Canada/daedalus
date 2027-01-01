@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
+import { getPhaseState } from "@/lib/phase";
 import { isVolunteer } from "@/lib/utils";
-import { BackButton } from "@/components/ui/back-button";
-import PageWrapper from "@/components/PageWrapper";
+import { BeaverPage } from "@/components/beaver/BeaverPage";
 import { EventSelectionGrid } from "@/components/scanner/EventSelectionGrid";
 
 export default async function ScannerPage() {
@@ -17,21 +17,15 @@ export default async function ScannerPage() {
     redirect("/qr-code");
   }
 
-  return (
-    <PageWrapper>
-      <div className="flex flex-col gap-6 md:gap-8">
-        <div className="space-y-2">
-          <div className="w-fit text-textPrimary">
-            <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">Scanner</h1>
-          </div>
-          <p className="text-textMuted max-md:text-sm">
-            Pick what you’re scanning for, then point the camera at a hacker’s QR code.
-          </p>
-        </div>
+  const { phase } = await getPhaseState();
 
-        <EventSelectionGrid />
-      </div>
-      <BackButton />
-    </PageWrapper>
+  return (
+    <BeaverPage
+      crumb="CREW / SCANNER"
+      title="Scanner"
+      lede="Pick what you're scanning for, then point the camera at a hacker's code."
+    >
+      <EventSelectionGrid duringEvent={phase === "during-event"} />
+    </BeaverPage>
   );
 }

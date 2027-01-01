@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   Coins,
+  ImageUp,
   Plus,
   ScanQrCode,
   ShoppingBag,
@@ -39,9 +40,15 @@ const tools: Tool[] = [
   {
     href: "/scanner/shop-redeem",
     title: "Store pickups",
-    body: "Scan a redeem code from the Store and hand over the prize.",
+    body: "Scan a hacker's pickup code, check the items, and hand over the whole order.",
     icon: ShoppingBag,
     organizersOnly: true,
+  },
+  {
+    href: "/challenges/review",
+    title: "Evidence review",
+    body: "Look at the photos and videos hackers sent in, then approve them or send them back.",
+    icon: ImageUp,
   },
   {
     href: "/points-manager",
@@ -74,17 +81,17 @@ const formatEventName = (event: string) => {
   return [words[0][0].toUpperCase() + words[0].slice(1), ...words.slice(1)].join(" ");
 };
 
-export function EventSelectionGrid() {
+export function EventSelectionGrid({ duringEvent }: { duringEvent: boolean }) {
   return (
     <div className="space-y-8">
       <section className="space-y-3">
-        <h2 className="text-textPrimary text-base font-bold">Scanners</h2>
+        <h2 className="text-textPrimary text-xl font-semibold">Scanners</h2>
         <div className="grid gap-4 md:grid-cols-2">
-          {tools.map(({ href, title, body, icon: Icon, organizersOnly, points }) => (
+          {tools.filter((t) => duringEvent || t.href !== "/challenges/review").map(({ href, title, body, icon: Icon, organizersOnly, points }) => (
             <Link
               key={href}
               href={href}
-              className="group border-border bg-surface shadow-card hover:shadow-float focus-visible:ring-primary flex items-start gap-4 rounded-2xl border p-5 transition-shadow focus-visible:ring-2 focus-visible:outline-hidden"
+              className="group border-border bg-surface hover:border-primary focus-visible:ring-primary flex items-start gap-4 rounded-[14px] border p-5 transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
             >
               <span
                 className={cn(
@@ -115,7 +122,7 @@ export function EventSelectionGrid() {
 
       {groups.map(({ label, icon: Icon, events }) => (
         <section key={label} className="space-y-3">
-          <h2 className="text-textPrimary text-base font-bold">{label}</h2>
+          <h2 className="text-textPrimary text-xl font-semibold">{label}</h2>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             {events.map((event) => (
               <Link

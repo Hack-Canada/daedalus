@@ -99,7 +99,6 @@ try {
   });
   assert.equal(saved.status, 200);
   for (const path of [
-    "/api/games/cups",
     "/api/bets/place",
     "/api/shop/redeem",
     "/api/profile/visit",
@@ -128,7 +127,7 @@ try {
     "Check-in retains its ordinary auth check, not an operational pause",
   );
   console.log(
-    "HTTP smoke passed: isolated ops page/API and audited change during primary outage; no replay script; all five paused APIs return 503; public schedule 200; core check-in auth 401.",
+    "HTTP smoke passed: isolated ops page/API and audited change during primary outage; no replay script; all four paused APIs return 503; public schedule 200; core check-in auth 401.",
   );
 } catch (error) {
   console.error(output);

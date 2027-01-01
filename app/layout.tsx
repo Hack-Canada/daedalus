@@ -12,7 +12,7 @@ import { ogImagePath, phaseShareCopy } from "@/config/phase-copy";
 import { eventVenue, hackathonYear, siteConfig } from "@/config/site";
 import { getActiveBanners } from "@/lib/db/queries/banner";
 import { isJudgingPath } from "@/lib/clarity";
-import { londrina, radioCanada, rubik } from "@/lib/fonts";
+import { azeret, fredoka, londrina, radioCanada, rubik } from "@/lib/fonts";
 import { getPhaseState } from "@/lib/phase";
 import { cn } from "@/lib/utils";
 import { Toaster } from "@/components/ui/sonner";
@@ -180,7 +180,13 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={cn(rubik.variable, londrina.variable, radioCanada.variable)}>
+      <body className={cn(
+          rubik.variable,
+          londrina.variable,
+          fredoka.variable,
+          azeret.variable,
+          radioCanada.variable,
+        )}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
         <PhaseProvider value={phase}>
           <SiteBanner banners={banners} />

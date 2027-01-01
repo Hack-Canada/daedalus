@@ -1,21 +1,27 @@
+import type { Tone } from "@/components/beaver/styles";
+
 type Pools = { yesPool: number; noPool: number };
 
 export function isTakingBets(m: { status: string; closesAt?: Date | string | null }) {
   return m.status === "open" && (!m.closesAt || new Date(m.closesAt).getTime() > Date.now());
 }
 
-export function marketStatus(m: { status: string; outcome: string | null; closesAt?: Date | string | null }) {
+export function marketStatus(m: {
+  status: string;
+  outcome: string | null;
+  closesAt?: Date | string | null;
+}): { label: string; tone: Tone } {
   if (m.status === "resolved")
     return {
       label:
         m.outcome === "refund"
           ? "Refunded"
           : `Settled ${m.outcome?.toUpperCase()}`,
-      tone: "bg-backgroundMuted text-textSecondary",
+      tone: "gray",
     };
   if (!isTakingBets(m))
-    return { label: "Closed", tone: "bg-goldSoft text-goldInk" };
-  return { label: "Live", tone: "bg-mint text-success" };
+    return { label: "Closed", tone: "warn" };
+  return { label: "Live", tone: "ok" };
 }
 
 export function yesShare(m: Pools) {

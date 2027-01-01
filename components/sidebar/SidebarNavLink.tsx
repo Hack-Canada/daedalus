@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { LucideIcon } from "lucide-react";
 
 import { isJudgingPath, isPrivateOperationsPath } from "@/lib/clarity";
@@ -10,23 +9,20 @@ interface SidebarNavLinkProps {
   href: string;
   icon: LucideIcon;
   setIsOpen?: (open: boolean) => void;
-  dark?: boolean;
+  isActive: boolean;
 }
 
 const SidebarNavLink = ({
   name,
   href,
   icon: Icon,
+  isActive,
   setIsOpen,
 }: SidebarNavLinkProps) => {
-  const pathname = usePathname();
   const external = href.startsWith("http");
-  const path = href.split(/[?#]/)[0];
-  const isActive =
-    path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
 
   // Judging loads as a fresh page, so portal analytics never run there.
-  const Tag = isJudgingPath(path) || isPrivateOperationsPath(path) ? "a" : Link;
+  const Tag = isJudgingPath(href) || isPrivateOperationsPath(href) ? "a" : Link;
 
   return (
     <Tag
@@ -34,10 +30,10 @@ const SidebarNavLink = ({
       target={external ? "_blank" : undefined}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "group flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors duration-150",
+        "group flex h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-3 font-data text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-[#97cdff] focus-visible:outline-hidden",
         isActive
-          ? "bg-brand text-white shadow-card"
-          : "text-textSecondary hover:bg-wash hover:text-textPrimary",
+          ? "bg-brand font-bold text-white"
+          : "text-textMuted hover:bg-wash hover:text-textPrimary",
       )}
       onClick={() => setIsOpen?.(false)}
     >
@@ -45,7 +41,7 @@ const SidebarNavLink = ({
         strokeWidth={1.75}
         className={cn(
           "size-[18px] shrink-0",
-          isActive ? "text-white" : "text-textPrimary/80",
+          isActive ? "text-white" : "text-textMuted group-hover:text-textPrimary",
         )}
       />
       <span className="truncate">{name}</span>

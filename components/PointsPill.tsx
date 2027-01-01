@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Star } from "lucide-react";
 
+import { isBeaverPath } from "@/config/navigation";
 import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 import { cn } from "@/lib/utils";
 
@@ -63,8 +64,19 @@ export const PointsPill = ({ points: initial, compact, className }: Props) => {
   }
 
   return (
-    <Link href="/points-history" className={pillClass}>
+    <Link href="/shops" className={pillClass}>
       {body}
     </Link>
+  );
+};
+
+/** The balance above desktop pages. Beaver Games pages show it in their own header. */
+export const DesktopPoints = ({ points }: { points: number }) => {
+  const pathname = usePathname();
+  if (isBeaverPath(pathname)) return null;
+  return (
+    <div className="mx-auto hidden max-w-[1180px] items-center justify-end px-10 pt-6 lg:flex">
+      <PointsPill points={points} />
+    </div>
   );
 };

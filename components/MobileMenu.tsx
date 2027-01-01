@@ -37,7 +37,7 @@ const MobileMenu = ({ isOpen, setIsOpen, showTravel = false, showJudging = false
     >
       <div
         className={cn(
-          "absolute inset-y-0 right-0 flex w-72 flex-col border-l border-border bg-background px-4 pt-6 pb-5 shadow-float transition-transform duration-300 max-sm:w-full",
+          "beaver-shell absolute inset-y-0 right-0 flex w-72 flex-col border-t border-border px-4 pt-6 pb-5 shadow-float transition-transform duration-300 max-sm:w-full",
           isOpen ? "translate-x-0" : "translate-x-full",
         )}
         onClick={(e) => e.stopPropagation()}

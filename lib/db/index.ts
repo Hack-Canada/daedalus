@@ -50,7 +50,9 @@ const pool = reused?.pool ?? new Pool(config.pool);
 // A disconnected idle client emits an error outside the request promise.
 // The pool discards it. Keep that error from terminating the worker.
 if (!reused) {
-  pool.on("error", () => console.error("Idle database connection lost"));
+  pool.on("error", (error) => {
+    console.error("Database pool:", error instanceof Error ? error.message : error);
+  });
 }
 
 export const db = reused?.db ?? drizzle({ client: pool, schema: schema });

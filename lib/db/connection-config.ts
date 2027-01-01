@@ -89,7 +89,8 @@ export function runtimeDatabaseConfig(env: Environment, strict = false) {
       connectionTimeoutMillis: integer(
         env,
         "DB_POOL_CONNECT_TIMEOUT_MS",
-        2_000,
+        // Neon WebSocket connects from a laptop often take longer than 2s.
+        10_000,
         100,
         30_000,
       ),

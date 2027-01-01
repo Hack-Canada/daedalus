@@ -21,7 +21,7 @@ DIRECT_DATABASE_URL=<direct URL from Neon>
 # Optional per-process pool limits; defaults preserve previous behavior.
 DB_POOL_MAX=10
 DB_POOL_IDLE_TIMEOUT_MS=30000
-DB_POOL_CONNECT_TIMEOUT_MS=2000
+DB_POOL_CONNECT_TIMEOUT_MS=10000
 ```
 
 Runtime reads only `DATABASE_URL`; setting `DIRECT_DATABASE_URL` cannot redirect

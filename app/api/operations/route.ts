@@ -31,6 +31,14 @@ export async function GET(req: Request) {
     observations.capabilities,
     control.config.thresholds,
   );
+  for (const integration of observations.integrations)
+    if (integration.status === "unavailable")
+      alerts.push({
+        key: integration.key,
+        severity: "warning",
+        title: "Provider integration needs attention",
+        detail: integration.detail,
+      });
   if (control.store === "unavailable")
     alerts.unshift({
       key: "control",

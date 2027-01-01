@@ -40,7 +40,7 @@ export const metricDefinitions = {
   "neon.cpu": ["neon", "Compute CPU utilization", "percent"],
   "neon.latency": ["neon", "Query p95 latency", "milliseconds"],
   "neon.lockWaits": ["neon", "Sessions waiting on locks", "count"],
-  "neon.compute": ["neon", "Compute hours", "hours"],
+  "neon.compute": ["neon", "Compute unit-hours", "hours"],
   "neon.storage": ["neon", "Database size", "bytes"],
   "neon.connections": ["neon", "Database sessions", "count"],
   "neon.cost": ["neon", "Reported cost", "usd"],
@@ -53,8 +53,10 @@ export const metricDefinitions = {
   "s3.storage": ["s3", "Stored data", "bytes"],
   "s3.requests": ["s3", "Requests", "count"],
   "s3.uploads": ["s3", "Uploaded data", "bytes"],
-  "s3.failures": ["s3", "Failed uploads", "count"],
+  "s3.failures": ["s3", "Request server errors", "count"],
   "s3.cost": ["s3", "Reported cost", "usd"],
+  "appsync.inbound": ["appsync", "Inbound metered messages", "count"],
+  "appsync.connectRequests": ["appsync", "Connection requests", "count"],
   "appsync.messages": ["appsync", "Messages", "count"],
   "appsync.connections": ["appsync", "Connection minutes", "minutes"],
   "appsync.errors": ["appsync", "Errors", "count"],
@@ -75,6 +77,7 @@ export const metricDefinitions = {
   "judging.missing": ["judging", "Missing scorecards", "count"],
   "judging.syncDelay": ["judging", "Score sync p95 delay", "seconds"],
   "judging.issues": ["judging", "Open judging issues", "count"],
+  "wallet.monthly": ["wallet", "Monthly pass usage", "count"],
   "wallet.issued": ["wallet", "Issued passes", "count"],
   "wallet.pending": ["wallet", "Pending passes", "count"],
   "wallet.failures": ["wallet", "Failed issuance", "count"],
@@ -211,13 +214,31 @@ export type Metric = {
   observedAt: string;
   periodStart: string;
   periodEnd: string;
-  source: "database" | "ses" | "telemetry";
+  source:
+    | "database"
+    | "ses"
+    | "telemetry"
+    | "vercel"
+    | "neon"
+    | "cloudwatch"
+    | "cost-explorer"
+    | "wallet";
+  maxAgeSeconds?: number;
+  scope?:
+    | "project"
+    | "team"
+    | "account"
+    | "bucket"
+    | "event-api"
+    | "tagged-account";
+  costBasis?: "billed" | "provider-estimate" | "configured-rates";
 };
 export type Capability = {
   provider: Provider;
   status: "available" | "unconfigured" | "unavailable";
   detail: string;
   checkedAt: string | null;
+  maxAgeSeconds?: number;
 };
 export type Alert = {
   key: string;
@@ -244,22 +265,26 @@ export function alertsFor(
     if (
       cap.status === "available" &&
       cap.checkedAt &&
-      now - Date.parse(cap.checkedAt) > 5 * 60_000
+      now - Date.parse(cap.checkedAt) > (cap.maxAgeSeconds ?? 300) * 1000
     )
       alerts.push({
         key: `${cap.provider}:stale`,
         severity: "warning",
         title: `${providerLabels[cap.provider]} availability is stale`,
-        detail: "The last availability observation is over five minutes old.",
+        detail:
+          "The last availability observation exceeds this source’s freshness window.",
       });
   for (const metric of metrics) {
-    if (now - Date.parse(metric.observedAt) > 5 * 60_000) {
+    if (
+      now - Date.parse(metric.observedAt) >
+      (metric.maxAgeSeconds ?? 300) * 1000
+    ) {
       alerts.push({
         key: `${metric.id}:stale`,
         severity: "warning",
         title: `${metricDefinitions[metric.id][1]} is stale`,
         detail:
-          "Last observation is over five minutes old. Threshold evaluation is paused.",
+          "Last observation exceeds this source’s freshness window. Threshold evaluation is paused.",
       });
       continue;
     }

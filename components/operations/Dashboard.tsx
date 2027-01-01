@@ -86,13 +86,22 @@ function MetricRow({
   now: number;
   threshold?: OpsConfig["thresholds"][MetricId];
 }) {
-  const stale = now - Date.parse(metric.observedAt) > 300000;
+  const stale =
+    now - Date.parse(metric.observedAt) > (metric.maxAgeSeconds ?? 300) * 1000;
   const max = metric.limit ?? threshold?.critical;
-  const percent = max ? Math.min(100, (metric.value / max) * 100) : null;
+  const percent = max
+    ? Math.max(0, Math.min(100, (metric.value / max) * 100))
+    : null;
   return (
     <div className={styles.metric}>
       <div className={styles.metricTop}>
-        <span>{metricDefinitions[metric.id][1]}</span>
+        <span>
+          {metric.costBasis === "configured-rates"
+            ? "Estimated usage cost"
+            : metric.costBasis === "provider-estimate"
+              ? "Provider estimated cost"
+              : metricDefinitions[metric.id][1]}
+        </span>
         <strong>{number(metric.value, metric.id)}</strong>
       </div>
       {percent !== null && (
@@ -122,6 +131,13 @@ function MetricRow({
           {age(metric.observedAt, now)}
         </span>
       </div>
+      <p className={styles.metricMeta}>
+        {metric.source}{" "}
+        {metric.scope ? `· ${metric.scope.replaceAll("-", " ")}` : ""}
+        {metric.costBasis === "configured-rates"
+          ? " · configured rates, excludes invoice adjustments"
+          : ""}
+      </p>
       {metric.source !== "database" && (metric.limit || threshold) && (
         <p className={styles.metricMeta}>
           {date(metric.periodStart)} – {date(metric.periodEnd)}
@@ -361,8 +377,8 @@ export function OperationsDashboard() {
               </span>
               <span>
                 {knownCosts.length
-                  ? `${knownCosts.length} reported cost ${knownCosts.length === 1 ? "source" : "sources"}; see individual periods below`
-                  : "Costs unavailable · billing adapters not connected"}
+                  ? `${knownCosts.length} cost ${knownCosts.length === 1 ? "observation" : "observations"}; basis and scope shown below`
+                  : "No cost observations · check provider integrations below"}
               </span>
             </div>
             <section id="alerts" className={styles.section}>
@@ -452,7 +468,9 @@ export function OperationsDashboard() {
                       (m) => metricDefinitions[m.id][0] === provider,
                     );
                     const stale =
-                      cap.checkedAt && now - Date.parse(cap.checkedAt) > 300000;
+                      cap.checkedAt &&
+                      now - Date.parse(cap.checkedAt) >
+                        (cap.maxAgeSeconds ?? 300) * 1000;
                     return (
                       <article className={styles.provider} key={provider}>
                         <div className={styles.providerHead}>
@@ -489,6 +507,47 @@ export function OperationsDashboard() {
                               : "Usage and cost unavailable."}
                           </p>
                         )}
+                        {snapshot.observations.usage.filter(
+                          (u) => u.provider === provider,
+                        ).length > 0 && (
+                          <details className={styles.metered}>
+                            <summary>Metered usage</summary>
+                            {snapshot.observations.usage
+                              .filter((u) => u.provider === provider)
+                              .map((u) => (
+                                <div key={`${u.name}-${u.unit}`}>
+                                  <span>{u.name}</span>
+                                  <strong>
+                                    {new Intl.NumberFormat(undefined, {
+                                      maximumFractionDigits: 4,
+                                    }).format(u.value)}{" "}
+                                    {u.unit}
+                                  </strong>
+                                  <small>
+                                    {date(u.periodStart)} – {date(u.periodEnd)}
+                                  </small>
+                                </div>
+                              ))}
+                          </details>
+                        )}
+                        {snapshot.observations.integrations
+                          .filter((i) => i.provider === provider)
+                          .map((integration) => (
+                            <div
+                              className={styles.integration}
+                              key={integration.key}
+                            >
+                              <strong>
+                                {integration.status === "ready"
+                                  ? "Connected"
+                                  : integration.status === "unconfigured"
+                                    ? "Not configured"
+                                    : "Check failed"}
+                              </strong>
+                              <p>{integration.detail}</p>
+                              <small>{age(integration.checkedAt, now)}</small>
+                            </div>
+                          ))}
                         <footer>
                           {age(cap.checkedAt, now)}
                           {metrics.some((m) => m.source === "telemetry")

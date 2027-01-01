@@ -850,3 +850,38 @@
     animation: none;
   }
 }
+
+.metered,
+.integration {
+  border-top: 1px solid var(--hc-border);
+  padding: 14px 20px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.metered summary {
+  color: var(--hc-primary);
+  font-weight: 500;
+}
+.metered > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-top: 10px;
+}
+.metered strong {
+  color: var(--hc-text);
+  font-weight: 500;
+}
+.metered small {
+  flex-basis: 100%;
+  color: var(--hc-text-3);
+  font-size: 9px;
+}
+.integration strong {
+  color: var(--hc-text);
+  font-weight: 500;
+}
+.integration small {
+  color: var(--hc-text-3);
+}

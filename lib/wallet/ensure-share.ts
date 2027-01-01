@@ -1,3 +1,4 @@
+import { walletUpdatesEnabled } from "@/lib/wallet/updates-enabled";
 import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserPoints } from "@/lib/db/queries/points";
 import { getTeamName } from "@/lib/db/queries/team";
@@ -105,6 +106,7 @@ export async function ensureWalletShareUrl(user: {
 
 /** Pushes current points to issued hacker passes. Call after the change commits. */
 export async function syncWalletPoints(userIds: string[]) {
+  if (!(await walletUpdatesEnabled())) return;
   const ids = [...new Set(userIds)];
   // Each update carries about 1 MB of artwork, so large payouts go in batches.
   for (let i = 0; i < ids.length; i += 10) {
@@ -135,7 +137,7 @@ async function refreshIssuedPass(
   },
   knownDesign?: WalletDesign,
 ) {
-  if (!serialNumber || !isWalletRole(user.role)) return;
+  if (!serialNumber || !isWalletRole(user.role) || !(await walletUpdatesEnabled())) return;
   try {
     const hacker = user.role === "hacker";
     const design = knownDesign ?? await designForUser(user);

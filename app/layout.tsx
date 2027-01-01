@@ -22,6 +22,9 @@ import { PhaseSwitcher } from "@/components/phase/PhaseSwitcher";
 import { SiteBanner } from "@/components/SiteBanner";
 
 export async function generateMetadata(): Promise<Metadata> {
+  const path = (await headers()).get("x-pathname") ?? "";
+  if (path === "/operations" || path.startsWith("/operations/"))
+    return { title: "Operations | Hack Canada", robots: { index: false, follow: false } };
   const { phase } = await getPhaseState();
   const copy = phaseShareCopy[phase];
   const image = {
@@ -63,6 +66,19 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const path = (await headers()).get("x-pathname") ?? "";
+  if (path === "/operations" || path.startsWith("/operations/")) {
+    // Independent shell: no primary DB, session refresh, analytics or public metadata.
+    return (
+      <html lang="en" suppressHydrationWarning>
+        <body className={cn(rubik.variable, londrina.variable)}>
+          <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+            {children}
+          </ThemeProvider>
+        </body>
+      </html>
+    );
+  }
   const session = await auth();
   // Scores and private notes must never reach session replay.
   const judging = isJudgingPath((await headers()).get("x-pathname") ?? "");

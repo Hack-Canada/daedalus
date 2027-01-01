@@ -13,6 +13,10 @@ function getClarity(): ClarityFn | null {
   return w.clarity;
 }
 
+export function isPrivateOperationsPath(pathname: string) {
+  return pathname === "/operations" || pathname.startsWith("/operations/");
+}
+
 export function isJudgingPath(pathname: string) {
   return pathname === "/judging" || pathname.startsWith("/judging/");
 }

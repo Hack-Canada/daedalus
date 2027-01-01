@@ -95,6 +95,7 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
         }
         // An unchanged answer can still carry a newer tag.
         tag.current = res.headers.get("ETag");
+        pace.current?.setMinimum(Number(res.headers.get("X-Judging-Poll-Min") ?? 0));
         if (body) setData(body);
         goodAt.current = received;
         setStale(false);

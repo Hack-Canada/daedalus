@@ -1,3 +1,4 @@
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import { channelFor, liveConfig, signPass } from "./pass";
 import type { Topic } from "./topics";
 
@@ -23,7 +24,7 @@ function publisher(secret: string) {
  */
 export async function announce(eventId: string, topics: Topic[]) {
   const live = liveConfig();
-  if (!live || !topics.length) return;
+  if (!live || !topics.length || !(await optionalServiceEnabled("liveUpdates"))) return;
   const wide = topics.includes("event") || topics.length > MANY;
   const events = [JSON.stringify({ spread: wide ? SPREAD_MS : 0 })];
   const sent = await Promise.allSettled(

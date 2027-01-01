@@ -1,7 +1,9 @@
+import { walletUpdatesEnabled } from "@/lib/wallet/updates-enabled";
 import { getWalletPass, markWalletRevoked } from "@/lib/db/queries/wallet";
 import { walletClient } from "@/lib/wallet/client";
 
 export async function syncWalletCheckIn(userId: string) {
+  if (!(await walletUpdatesEnabled())) return;
   try {
     const pass = await getWalletPass(userId);
     if (pass?.status !== "issued" || !pass.serialNumber) return;

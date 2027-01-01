@@ -1,3 +1,5 @@
+import { EmptyPage } from "@/components/EmptyPage";
+import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -15,6 +17,7 @@ const GAME_URL =
   "https://vumadeit.github.io/hackcanada-minigame/";
 
 export default async function TimberPage() {
+  if (!(await optionalServiceEnabled("games"))) return <EmptyPage title="Mini games paused" message="Mini games are temporarily paused. Check back later." />;
   await loadBettor();
   return (
     <PageWrapper>

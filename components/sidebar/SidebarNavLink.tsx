@@ -2,7 +2,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LucideIcon } from "lucide-react";
 
-import { isJudgingPath } from "@/lib/clarity";
+import { isJudgingPath, isPrivateOperationsPath } from "@/lib/clarity";
 import { cn } from "@/lib/utils";
 
 interface SidebarNavLinkProps {
@@ -26,7 +26,7 @@ const SidebarNavLink = ({
     path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(path + "/");
 
   // Judging loads as a fresh page, so portal analytics never run there.
-  const Tag = isJudgingPath(path) ? "a" : Link;
+  const Tag = isJudgingPath(path) || isPrivateOperationsPath(path) ? "a" : Link;
 
   return (
     <Tag

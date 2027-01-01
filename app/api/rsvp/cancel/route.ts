@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { ApiResponse } from "@/types/api";
 import { db } from "@/lib/db";
 import { hackerApplications, rsvp, users } from "@/lib/db/schema";
-import { sendRsvpCancelEmail } from "@/lib/emails/ses";
+import { wakeDelivery } from "@/lib/emails/delivery";
+import { enqueue } from "@/lib/emails/enqueue";
 import { revokeUserWalletPass } from "@/lib/wallet/sync";
 
 export async function POST(
@@ -54,12 +55,8 @@ export async function POST(
       });
     }
 
-    const email = currentUser.email;
-    const name = currentUser.name?.trim() || "there";
-
-    // Update user status. Email failure rolls the cancel back.
-    await db.transaction(async (tx) => {
-      await tx
+    const job = await db.transaction(async (tx) => {
+      const [changed] = await tx
         .update(users)
         .set({
           role: "unassigned",
@@ -67,7 +64,11 @@ export async function POST(
           applicationStatus: "cancelled",
           cancelledAt: new Date(),
         })
-        .where(eq(users.id, accountId));
+        .where(
+          and(eq(users.id, accountId), eq(users.applicationStatus, "accepted")),
+        )
+        .returning({ id: users.id });
+      if (!changed) return;
 
       await tx
         .update(hackerApplications)
@@ -78,18 +79,14 @@ export async function POST(
 
       await tx.delete(rsvp).where(eq(rsvp.userId, accountId));
 
-      const emailResult = await sendRsvpCancelEmail({
-        name,
-        email,
-        userId: accountId,
-      });
-      if (!emailResult.success) {
-        throw new Error(
-          "Failed to send cancellation email. Please try again.",
-        );
-      }
+      return enqueue(tx, "cancel", accountId, crypto.randomUUID());
     });
-
+    if (!job)
+      return NextResponse.json(
+        { success: false, message: "This RSVP has already changed." },
+        { status: 409 },
+      );
+    wakeDelivery(job);
     await revokeUserWalletPass(accountId);
 
     return NextResponse.json({

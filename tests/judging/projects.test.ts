@@ -70,7 +70,8 @@ test("a team starts, drafts, fixes what's missing and submits", async () => {
   await act(db, "newhacker1", "project.save", { patch: full });
   await refuses(act(db, "newhacker1", "project.submit", { draftRevision: 1, confirmed: true }), /teammate just changed/);
   await refuses(act(db, "newhacker1", "project.submit", { draftRevision: 5, confirmed: false }), /Confirm the team/);
-  const receipt = await submit("newhacker1");
+  const [receipt, duplicate] = await Promise.all([submit("newhacker1"), submit("newhacker2")]);
+  assert.deepEqual(duplicate, receipt);
   assert.equal(receipt.revision, 1);
 });
 
@@ -171,4 +172,39 @@ test("only a portal admin starts an event, once, and its rules begin unapproved"
   const who = await resolvePrincipal(db, event, { userId: lead.userId, googleSubject: null, googleEmail: null, sponsorToken: null });
   assert.equal(who.staff[0].kind, "lead");
   await refuses(act(db, lead.userId!, "schedule.publish", { startAt: null, revision: 0 }, randomUUID()), /needs a lead's approval/);
+});
+
+test("a completed operation skips external preparation and still checks permissions", async () => {
+  const { runCommand } = await import("@/lib/judging/command");
+  const { commands } = await import("@/lib/judging/commands");
+  const event = (await getActiveEvent(db))!;
+  const who = await resolvePrincipal(db, event, {
+    userId: "newhacker1",
+    googleSubject: null,
+    googleEmail: null,
+    sponsorToken: null,
+  });
+  const op = randomUUID();
+  let checks = 0;
+  let allowed = true;
+  const definition = {
+    ...commands["project.submit"],
+    allow: () => {
+      if (!allowed) throw new Error("Access revoked");
+    },
+    prepare: async () => {
+      checks++;
+    },
+    run: async () => ({ receipt: "first" }),
+  };
+  const send = (draftRevision: number) =>
+    runCommand(db, event, who, "project.submit", definition, op, {
+      draftRevision,
+      confirmed: true,
+    });
+  assert.deepEqual(await send(1), await send(1));
+  await assert.rejects(send(2), /already used/);
+  allowed = false;
+  await assert.rejects(send(1), /revoked/);
+  assert.equal(checks, 1);
 });

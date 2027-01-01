@@ -150,3 +150,44 @@ test("a burst of changes or browser wake events is one refresh", async () => {
   assert.equal(runs.length, 1);
   phone.stop();
 });
+
+test("refresh jitter follows appointment urgency, with a ten second future window", async () => {
+  const { refreshSpread } = await import("@/lib/judging/client/pace");
+  assert.equal(refreshSpread("/api/judging/view/today", 8000), 10_000);
+  assert.equal(refreshSpread("/api/judging/view/today", 4000), 3000);
+  assert.equal(refreshSpread("/api/judging/view/ops", 4000), 3000);
+  assert.equal(refreshSpread("/api/judging/view/judge", 2500), 1000);
+  assert.equal(refreshSpread("/api/judging/view/results", 5000), 20_000);
+});
+test("an overload deadline survives wakes and change notices", async () => {
+  mock.timers.enable({ apis: ["Date", "setTimeout"], now: 1_000_000 });
+  const beat = pace(2500, false);
+  beat.failed(12_000);
+  beat.wake();
+  beat.nudge();
+  await pass(11750);
+  assert.equal(runs.length, 0);
+  await pass(250);
+  assert.equal(runs.length, 1);
+  beat.stop();
+});
+
+test("failed live publishes pause, probe and recover", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  t.mock.method(console, "error", () => {});
+  let available = true;
+  const send = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: available ? 200 : 503 }),
+  );
+  await announce("e", ["event"]);
+  available = false;
+  for (let i = 0; i < 5; i++) await announce("e", ["event"]);
+  assert.equal(send.mock.callCount(), 4);
+  t.mock.timers.tick(15_000);
+  available = true;
+  await announce("e", ["event"]);
+  await announce("e", ["event"]);
+  assert.equal(send.mock.callCount(), 6);
+});

@@ -33,11 +33,12 @@ mock.module("next/server", () => ({
   NextResponse,
   after: (callback) => void callback(),
 }));
-const write = mock(async () => ({ success: true, email: "test@example.org" }));
+const write = mock(async () => ({ success: true, job: "application:test", receipt: "test" }));
 const confirm = mock(async () => ({ success: true }));
 mock.module("@/lib/db", () => ({ db: { execute: quota } }));
 mock.module("@/lib/db/queries/application", () => ({
   checkTeamSubmission: mock(),
+  submittedReceipt: mock(),
   writeApplication: write,
 }));
 mock.module("@/lib/phase", () => ({
@@ -49,8 +50,8 @@ mock.module("@/lib/storage/resume", () => ({
   finalizeResume: mock(),
   deletePendingResume: mock(),
 }));
-mock.module("@/lib/emails/ses", () => ({
-  sendApplicationSubmittedEmail: confirm,
+mock.module("@/lib/emails/delivery", () => ({
+  wakeDelivery: confirm,
 }));
 
 const { POST: submit } = await import("../app/api/application/submit/route");
@@ -77,18 +78,13 @@ function request(session, body = valid) {
   });
 }
 
-test("5,000 repeated submits reach the database and mail only once", async () => {
-  const responses = await Promise.all(
-    Array.from({ length: 5000 }, () => submit(request("burst"))),
-  );
+test("5,000 repeated submits reach database admission and wake delivery only once", async () => {
+  const responses = await Promise.all(Array.from({ length: 5000 }, () => submit(request("burst"))));
   expect(responses.filter((r) => r.status === 200)).toHaveLength(1);
   expect(
-    responses.filter(
-      (r) => r.status === 429 && r.headers.get("retry-after") === "2",
-    ),
+    responses.filter((r) => r.status === 429 && r.headers.get("retry-after") === "2"),
   ).toHaveLength(4999);
-  for (const operation of [quota, write, confirm])
-    expect(operation).toHaveBeenCalledTimes(1);
+  for (const operation of [quota, write, confirm]) expect(operation).toHaveBeenCalledTimes(1);
   expect((await submit(request("other-applicant"))).status).toBe(200);
 });
 

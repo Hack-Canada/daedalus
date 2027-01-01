@@ -14,7 +14,7 @@ import type { CommandName } from "../commands";
 import type { LivePass } from "../live/pass";
 import { LiveSocket } from "./live";
 import { Pace } from "./pace";
-import { SendError, sendCommand } from "./send";
+import { SendError, sendCommand, retryAfterMs } from "./send";
 
 export type Initial<T> = { data: T; now: number };
 type Gone = { status: number; message: string };
@@ -75,7 +75,8 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
     const sent = Date.now();
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 10_000);
-    pace.current?.began();
+    const beat = pace.current;
+    beat?.began();
     try {
       const res = await fetch(url, {
         cache: "no-store",
@@ -86,6 +87,7 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
       // A slower, older answer never overwrites a newer one.
       if (turn !== latest.current) return;
       if (res.status === 200 || res.status === 304) {
+        beat?.succeeded();
         const received = Date.now();
         const server = Number(res.headers.get("X-Server-Now"));
         if (server) {
@@ -107,12 +109,12 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
         const { message } = await res.json().catch(() => ({ message: "" }));
         setGone({ status: res.status, message: message || "Your access ended." });
         live.current?.update(null);
-      }
+      } else beat?.failed(retryAfterMs(res));
     } catch {
-      // The stale check below notices if this keeps happening.
+      if (turn === latest.current) beat?.failed();
     } finally {
       clearTimeout(timer);
-      pace.current?.ended();
+      beat?.ended();
     }
   }, [url]);
 
@@ -126,11 +128,11 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
       if (old()) setStale(true);
     });
     const socket = new LiveSocket({
-      changed: (spread) => beat.nudge(spread),
+      changed: () => beat.changed(url),
       // Catches up on anything missed while connecting, or while cut off.
       state: (up) => {
         beat.live = up;
-        beat.nudge();
+        beat.changed(url);
       },
     });
     pace.current = beat;
@@ -150,7 +152,7 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
     };
     const back = () => {
       socket.reopen();
-      beat.wake();
+      beat.changed(url);
     };
     const lost = () => {
       setStale(true);
@@ -169,7 +171,7 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
       window.removeEventListener("online", back);
       window.removeEventListener("offline", lost);
     };
-  }, [refresh]);
+  }, [refresh, url]);
 
   // After the effect above, which makes a new pace when the url changes.
   useEffect(() => pace.current?.setEvery(every), [every, refresh]);
@@ -188,13 +190,18 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
 /** Runs commands for a page: one at a time per button, errors as a toast. */
 export function useAct(refresh: () => Promise<void> | void) {
   const [busy, setBusy] = useState<string | null>(null);
+  const pending = useRef(new Set<string>());
   const act = useCallback(
     async (
       name: CommandName,
       input: unknown,
       options: { done?: string; key?: string; quiet?: boolean } = {},
     ): Promise<{ ok: true; result: any } | { ok: false; error: SendError }> => {
-      setBusy(options.key ?? name);
+      const key = options.key ?? name;
+      if (pending.current.has(key))
+        return { ok: false, error: new SendError("Already saving.", 409) };
+      pending.current.add(key);
+      setBusy(key);
       try {
         const result = await sendCommand(name, input);
         if (options.done) toast.success(options.done);
@@ -205,8 +212,12 @@ export function useAct(refresh: () => Promise<void> | void) {
         if (!options.quiet) toast.error(error.message);
         return { ok: false, error };
       } finally {
-        await refresh();
-        setBusy(null);
+        try {
+          await refresh();
+        } finally {
+          pending.current.delete(key);
+          setBusy(pending.current.values().next().value ?? null);
+        }
       }
     },
     [refresh],

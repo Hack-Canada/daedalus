@@ -87,12 +87,13 @@ export function EmailVerificationCard() {
 
   // Check if email has been verified elsewhere (polling)
   const checkVerificationStatus = useCallback(async () => {
-    if (!email) return false;
+    if (!token || document.hidden) return false;
 
     try {
-      const response = await fetch(
-        `/api/auth/email-verification?email=${encodeURIComponent(email)}`,
-      );
+      const response = await fetch("/api/auth/email-verification", {
+        headers: { "x-verification-token": token },
+        cache: "no-store",
+      });
 
       if (!response.ok) return false;
 
@@ -109,7 +110,7 @@ export function EmailVerificationCard() {
       console.error("Error checking verification status:", error);
       return false;
     }
-  }, [email, router]);
+  }, [token, router]);
 
   // Poll for verification status every 5 seconds
   useEffect(() => {

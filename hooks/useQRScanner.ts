@@ -57,6 +57,8 @@ export const useQRScanner = ({
 
   // Shop redeem confirmation dialog state
   const [showShopRedeemDialog, setShowShopRedeemDialog] = useState(false);
+  const shopId = useRef("");
+  const redeeming = useRef(false);
   const [pendingShopRedeem, setPendingShopRedeem] = useState<ShopRedeemData | null>(null);
   const [isRedeemingShop, setIsRedeemingShop] = useState(false);
   
@@ -282,6 +284,7 @@ export const useQRScanner = ({
     // Verify the user exists first
     const userData = await verifyUserForHackathon(shopData.userId);
     if (userData) {
+      shopId.current = crypto.randomUUID();
       setPendingShopRedeem(shopData);
       setPendingUserData(userData);
       setShowShopRedeemDialog(true);
@@ -298,7 +301,9 @@ export const useQRScanner = ({
 
   // Confirm shop redemption from dialog
   const confirmShopRedeem = async () => {
-    if (!pendingShopRedeem) return;
+    if (!pendingShopRedeem || redeeming.current) return;
+    redeeming.current = true;
+    let uncertain = true;
 
     setIsRedeemingShop(true);
     try {
@@ -306,6 +311,7 @@ export const useQRScanner = ({
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": shopId.current,
         },
         body: JSON.stringify({
           userId: pendingShopRedeem.userId,
@@ -315,6 +321,7 @@ export const useQRScanner = ({
 
       const data = await response.json();
 
+      uncertain = response.status >= 500 || response.status === 429;
       if (!response.ok) {
         throw new Error(data.message || "Failed to process redemption");
       }
@@ -330,13 +337,16 @@ export const useQRScanner = ({
         error instanceof Error ? error.message : "Failed to process redemption",
       );
     } finally {
-      setShowShopRedeemDialog(false);
-      setPendingShopRedeem(null);
-      setPendingUserData(null);
+      redeeming.current = false;
       setIsRedeemingShop(false);
-      stopCamera();
-      isProcessing.current = false;
-      setTimeout(() => setScanResult(null), 500);
+      if (!uncertain) {
+        setShowShopRedeemDialog(false);
+        setPendingShopRedeem(null);
+        setPendingUserData(null);
+        stopCamera();
+        isProcessing.current = false;
+        setTimeout(() => setScanResult(null), 500);
+      }
     }
   };
 

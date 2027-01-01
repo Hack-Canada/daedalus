@@ -221,3 +221,25 @@ test("a refusal stays visible until retry and the latest edit replaces the refus
   assert.equal(server.runs, 1);
   assert.equal(box.rows.size, 0);
 });
+
+test("automatic score drains respect Retry-After and send at most two cards at once", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const { store, rows } = disk();
+  let calls = 0;
+  const server = new Server();
+  server.send = async () => {
+    calls++;
+    throw new SendError("Busy", 429, { retryAfter: 30_000 });
+  };
+  const { box } = open(store, server);
+  for (let i = 0; i < 5; i++) await box.edit("p" + i, "general", 0, edit(7));
+  await box.pump(true);
+  assert.equal(calls, 2);
+  assert.equal(rows.size, 5);
+  t.mock.timers.tick(29_000);
+  await box.pump(true);
+  assert.equal(calls, 2);
+  t.mock.timers.tick(1000);
+  await box.pump(true);
+  assert.equal(calls, 4);
+});

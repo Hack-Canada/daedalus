@@ -11,11 +11,17 @@ import { profileQrValue } from "./pass";
 
 export const PASS_IMAGE_SIZE = { width: 690, height: 1010 };
 
+const artwork = new Map<string, string>();
 async function pngDataUri(kit: string, file: string) {
+  const key = kit + "/" + file;
+  const cached = artwork.get(key);
+  if (cached) return cached;
   const data = await readFile(
     join(process.cwd(), "lib", "wallet", "kit", kit, file),
   );
-  return `data:image/png;base64,${data.toString("base64")}`;
+  const uri = `data:image/png;base64,${data.toString("base64")}`;
+  artwork.set(key, uri);
+  return uri;
 }
 
 export async function renderPassImage({

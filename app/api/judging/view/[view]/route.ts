@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { takeSlot } from "@/lib/judging/admission";
 import { missing } from "@/lib/judging/errors";
 import { errorResponse } from "@/lib/judging/http";
 import { serveView } from "@/lib/judging/live/serve";
@@ -12,7 +13,9 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ view: string }> },
 ) {
+  let release: (() => void) | undefined;
   try {
+    release = takeSlot("read");
     const name = (await params).view;
     const view = findView(name);
     const judging = await getJudging();
@@ -28,5 +31,7 @@ export async function GET(
     });
   } catch (error) {
     return errorResponse(error);
+  } finally {
+    release?.();
   }
 }

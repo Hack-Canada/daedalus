@@ -121,6 +121,8 @@ export async function runCommand(
   raw: unknown,
   /** Called once the change is committed. A repeated request changes nothing. */
   onChange?: (topics: Topic[]) => void,
+  /** HTTP quotas run after permission checks and before external work. */
+  admit?: () => Promise<void>,
 ) {
   const parsed = definition.input.safeParse(raw);
   if (!parsed.success) {
@@ -131,20 +133,37 @@ export async function runCommand(
   }
   const input = parsed.data;
   definition.allow(who, input);
+  await admit?.();
   const actor = actorOf(who, definition.asSponsor);
   const payloadHash = createHash("sha256")
     .update(JSON.stringify([name, canonical(input)]))
     .digest("hex");
+  const key = and(
+    eq(judgingReceipts.eventId, event.id),
+    eq(judgingReceipts.actor, actor.key),
+    eq(judgingReceipts.opId, opId),
+  );
+  if (definition.prepare) {
+    const [first] = await db.select().from(judgingReceipts).where(key);
+    if (first) {
+      if (first.payloadHash !== payloadHash)
+        throw stale("That request was already used for something else.");
+      return first.result;
+    }
+  }
   const prepared = await definition.prepare?.(input, db, who);
 
   const touched = new Set<Topic>(definition.quiet ? [] : ["ops"]);
   try {
     const { result, changed } = await db.transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
-      const key = and(
-        eq(judgingReceipts.eventId, event.id),
-        eq(judgingReceipts.actor, actor.key),
-        eq(judgingReceipts.opId, opId),
+      const scheduling = definition.lock === "schedule";
+      await tx.execute(
+        scheduling ? sql`SET LOCAL lock_timeout = '8s'` : sql`SET LOCAL lock_timeout = '2s'`,
+      );
+      await tx.execute(
+        scheduling
+          ? sql`SET LOCAL statement_timeout = '30s'`
+          : sql`SET LOCAL statement_timeout = '5s'`,
       );
       // A concurrent duplicate waits here until the first one commits.
       const claimed = await tx
@@ -173,10 +192,7 @@ export async function runCommand(
           .for("update");
         await tx.execute(sql`SET CONSTRAINTS ALL DEFERRED`);
       }
-      const [fresh] = await tx
-        .select()
-        .from(judgingEvents)
-        .where(eq(judgingEvents.id, event.id));
+      const [fresh] = await tx.select().from(judgingEvents).where(eq(judgingEvents.id, event.id));
       const ctx: Ctx = {
         tx,
         event: fresh,
@@ -235,9 +251,10 @@ function entityOf(input: any): string | null {
 }
 
 function translate(error: unknown) {
-  const code = (error as { code?: string })?.code;
+  const dbError = error as { code?: string; cause?: { code?: string } };
+  const code = dbError?.code ?? dbError?.cause?.code;
   if (code === "23P01") return stale("That time was just taken. Try another.");
-  if (code === "55P03" || code === "40P01")
+  if (code === "57014" || code === "55P03" || code === "40P01")
     return new JudgingError("The schedule is busy. Try again.", 503);
   if (code === "23505") return stale("Someone else just did that.");
   return error;

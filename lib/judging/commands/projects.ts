@@ -496,32 +496,55 @@ async function submit(
   const bad = draftProblems(draft, tracks);
   if (Object.keys(bad).length)
     throw new JudgingError("Some fields still need attention.", 422, { fields: bad });
+  const people = (await roster(ctx, projectId)).filter((m) => m.joinedAt);
+  const entered = tracks
+    .filter((t) => draft.trackIds.includes(t.id))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const payload = {
+    ...draft,
+    // Answers for tracks they left behind stay in the draft only.
+    answers: Object.fromEntries(entered.map((t) => [t.id, draft.answers[t.id] ?? {}])),
+    tracks: entered.map(({ id, name, sponsor }) => ({ id, name, sponsor })),
+  };
+  const members = people
+    .map(({ userId, name, email }) => ({ userId, name, email }))
+    .sort((a, b) => (a.userId ?? a.email).localeCompare(b.userId ?? b.email));
+  // Compare the actual immutable snapshot while holding the project lock.
+  if (project.submissionId && project.status === "submitted") {
+    const [prior] = await ctx.tx
+      .select()
+      .from(judgingSubmissions)
+      .where(
+        and(
+          eq(judgingSubmissions.id, project.submissionId),
+          sql`${judgingSubmissions.payload} = ${JSON.stringify(payload)}::jsonb`,
+          sql`${judgingSubmissions.roster} = ${JSON.stringify(members)}::jsonb`,
+        ),
+      );
+    if (prior)
+      return {
+        receivedAt: prior.receivedAt.toISOString(),
+        revision: prior.revision,
+        repoCheck: prior.repoCheck,
+      };
+  }
   if (repo.check === "missing")
     throw new JudgingError("Some fields still need attention.", 422, {
       fields: { repoUrl: "GitHub shows no public repository with a README here." },
     });
 
-  const people = (await roster(ctx, projectId)).filter((m) => m.joinedAt);
   const [{ last }] = await ctx.tx
     .select({ last: sql<number>`coalesce(max(${judgingSubmissions.revision}), 0)` })
     .from(judgingSubmissions)
     .where(eq(judgingSubmissions.projectId, projectId));
-  const entered = tracks.filter((t) => draft.trackIds.includes(t.id));
   const [submission] = await ctx.tx
     .insert(judgingSubmissions)
     .values({
       eventId: ctx.event.id,
       projectId,
       revision: Number(last) + 1,
-      payload: {
-        ...draft,
-        // Answers for tracks they left behind stay in the draft only.
-        answers: Object.fromEntries(
-          entered.map((t) => [t.id, draft.answers[t.id] ?? {}]),
-        ),
-        tracks: entered.map(({ id, name, sponsor }) => ({ id, name, sponsor })),
-      },
-      roster: people.map(({ userId, name, email }) => ({ userId, name, email })),
+      payload,
+      roster: members,
       repoCheck: repo.check,
       submittedBy: ctx.actor.name,
       receivedAt: now,

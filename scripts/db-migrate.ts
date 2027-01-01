@@ -1,3 +1,4 @@
+import { migrationDatabaseConfig } from "../lib/db/connection-config";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -6,10 +7,11 @@ import nextEnv from "@next/env";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { migrate } from "drizzle-orm/neon-serverless/migrator";
 
-import { migrationDatabaseConfig } from "../lib/db/connection-config";
 import { configureLocalProxy } from "../lib/db/local-proxy";
 
 nextEnv.loadEnvConfig(process.cwd());
+
+const { connectionString } = migrationDatabaseConfig(process.env);
 
 // Drizzle compares timestamps against the newest recorded migration. A lower
 // timestamp on a merged branch would silently skip that migration on upgrade.
@@ -27,7 +29,6 @@ for (const [i, entry] of journal.entries.entries()) {
   }
 }
 
-const { connectionString } = migrationDatabaseConfig(process.env);
 configureLocalProxy(connectionString);
 const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
 
@@ -85,6 +86,10 @@ async function recordAppliedMigrations() {
 }
 
 async function verifySchema() {
+  await pool.query('SELECT "submittedAt" FROM "hackerApplication" LIMIT 0');
+  await pool.query('SELECT "attempts", "consumedAt" FROM "emailVerificationToken" LIMIT 0');
+  await pool.query('SELECT 1 FROM "deliveryJob", "portalAllowance", "portalReceipt" LIMIT 0');
+  await pool.query(`SELECT 'public."oneDinner"'::regclass`);
   // Exercise the columns used by the routes, even when migrate() did no work.
   await pool.query('SELECT "installEventAt", "installRewarded" FROM "walletPass" LIMIT 0');
   await pool.query('SELECT "userId", "action", "nextAt" FROM "applicationWriteLimit" LIMIT 0');

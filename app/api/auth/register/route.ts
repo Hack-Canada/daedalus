@@ -1,46 +1,23 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { sql } from "drizzle-orm";
 
 import { ApiResponse } from "@/types/api";
 import { consumeAcceptanceGrant } from "@/lib/acceptance-grant";
+import { allow, busy, publicAdmission } from "@/lib/admission";
 import { db } from "@/lib/db";
-import {
-  createVerificationToken,
-  deleteExpiredTokens,
-  getVerificationTokenByEmail,
-} from "@/lib/db/queries/email-verification-tokens";
+import { verification } from "@/lib/db/queries/email-verification-tokens";
 import { getUserByEmail } from "@/lib/db/queries/user";
 import { users } from "@/lib/db/schema";
-import { sendWelcomeEmail } from "@/lib/emails/ses";
+import { wakeDelivery } from "@/lib/emails/delivery";
 import { getPhaseState } from "@/lib/phase";
-import { generateRandomCode } from "@/lib/utils";
+import { portalBody } from "@/lib/portal-body";
+import { withPortalCapacity } from "@/lib/portal-capacity";
 import { registerSchema } from "@/lib/validations/register";
 
-// ponytail: one global ceiling, shared by every serverless instance via the user table.
-// Not per-IP. A launch bigger than 20/minute or 300/hour needs a higher cap or a real limiter.
-const MAX_SIGNUPS_PER_MINUTE = 20;
-const MAX_SIGNUPS_PER_HOUR = 300;
-
-function signupFlooded(perMinute: number, perHour: number) {
-  return perMinute >= MAX_SIGNUPS_PER_MINUTE || perHour >= MAX_SIGNUPS_PER_HOUR;
-}
-
-function selfCheck() {
-  if (signupFlooded(0, 0))
-    throw new Error("signup cap: quiet traffic must pass");
-  if (signupFlooded(19, 299))
-    throw new Error("signup cap: under the ceiling must pass");
-  if (!signupFlooded(20, 0))
-    throw new Error("signup cap: minute burst must block");
-  if (!signupFlooded(0, 300))
-    throw new Error("signup cap: hour drip must block");
-}
-selfCheck();
-
-export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
+async function handle(req: Request): Promise<NextResponse<ApiResponse>> {
   try {
-    const body = await req.json();
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
 
     const validation = registerSchema.safeParse(body);
     if (!validation.success) {
@@ -54,6 +31,14 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
 
     const email = validatedEmail.toLowerCase();
 
+    if (!(await publicAdmission(req, "register", email))) return busy(120);
+    const browser = req.headers.get("X-Registration-Browser");
+    if (
+      browser &&
+      browser.length <= 64 &&
+      !(await allow("register-browser", browser, 5, 600))
+    )
+      return busy(120);
     // Check if user registration is enabled based on current phase
     const { features } = await getPhaseState();
     if (!features.userRegistration) {
@@ -75,25 +60,6 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
       }
     }
 
-    const [recentSignups] = await db
-      .select({
-        perMinute: sql<number>`count(*) filter (where ${users.createdAt} > now() - interval '1 minute')::int`,
-        perHour: sql<number>`count(*) filter (where ${users.createdAt} > now() - interval '1 hour')::int`,
-      })
-      .from(users);
-
-    if (
-      signupFlooded(recentSignups?.perMinute ?? 0, recentSignups?.perHour ?? 0)
-    ) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Too many signups right now. Try again in a minute.",
-        },
-        { status: 429 },
-      );
-    }
-
     const existingUser = await getUserByEmail(email);
 
     if (existingUser) {
@@ -104,29 +70,13 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
       });
     }
 
-    // Delete any expired tokens
-    await deleteExpiredTokens(email);
-
-    // Check for existing verification tokens
-    const existingTokens = await getVerificationTokenByEmail(email);
-
-    // If there's an active token, return message to check email
-    const activeToken = existingTokens.find(
-      (token: { expires: Date }) => token.expires > new Date(),
-    );
-    if (activeToken) {
-      return NextResponse.json({
-        success: false,
-        message:
-          "A verification email has already been sent. Please check your inbox.",
-      });
-    }
-
+    if (
+      !(await allow("registration-minute", "all", 20, 60)) ||
+      !(await allow("registration-hour", "all", 300, 3600))
+    )
+      return busy(60);
     const hashedPassword = await bcrypt.hash(password, 10);
-    const verificationCode = generateRandomCode(6);
-    let verificationTokenId = "";
-
-    await db.transaction(async (tx) => {
+    const result = await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(users)
         .values({
@@ -138,35 +88,24 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
 
       await consumeAcceptanceGrant(created.id, email, tx);
 
-      // Create new verification token
-      const { tokenId, code } = await createVerificationToken(email, tx);
-
-      // Send verification email
-      const emailResult = await sendWelcomeEmail({
-        name,
-        email,
-        token: tokenId,
-        verificationCode: code,
-      });
-      // console.log("By passing send verification email, here it the OTP code:");
-      // console.log(code);
-      if (!emailResult.success) {
-        throw new Error("Failed to send verification email.");
-      }
-
-      verificationTokenId = tokenId;
+      const result = await verification(tx, email);
+      if (!result?.job) throw new Error("Verification temporarily unavailable");
+      return result;
     });
-
+    wakeDelivery(result.job!);
     return NextResponse.json({
       success: true,
       message:
         "Account created successfully! Redirecting to email verification...",
       data: {
-        verificationToken: verificationTokenId,
+        verificationToken: result.token,
       },
     });
   } catch (error) {
-    console.error("Error during registration:", error);
+    console.error(
+      "Registration unavailable",
+      error instanceof Error ? error.name : "unknown",
+    );
 
     return NextResponse.json({
       success: false,
@@ -174,3 +113,5 @@ export async function POST(req: Request): Promise<NextResponse<ApiResponse>> {
     });
   }
 }
+
+export const POST = withPortalCapacity(handle);

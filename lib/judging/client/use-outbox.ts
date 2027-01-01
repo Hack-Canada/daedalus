@@ -41,9 +41,9 @@ export function useScorecards(eventId: string, userId: string, server: SavedCard
       });
       if (stopped) return;
       setBox(opened);
-      void opened.pump();
+      void opened.pump(true);
     });
-    const pump = () => void opened?.pump();
+    const pump = () => void opened?.pump(true);
     const every = setInterval(pump, 4000);
     window.addEventListener("online", pump);
     window.addEventListener("focus", pump);
@@ -115,7 +115,7 @@ export function useScorecards(eventId: string, userId: string, server: SavedCard
         submit,
       });
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void box.pump(), submit ? 0 : 600);
+      timer.current = setTimeout(() => void box.pump(true), submit ? 0 : 600);
       await done;
     },
     /** Whether the judge can safely leave this card. */
@@ -123,7 +123,7 @@ export function useScorecards(eventId: string, userId: string, server: SavedCard
       (await box?.secure(projectId, rubric)) ?? false,
     async resolve(projectId: string, rubric: string, keep: "mine" | "theirs") {
       await box?.resolve(rowKey(owner, projectId, rubric), keep);
-      void box?.pump();
+      void box?.pump(true);
     },
     discard: (projectId: string, rubric: string) =>
       void box?.discard(rowKey(owner, projectId, rubric)),

@@ -4,14 +4,27 @@ import { withApplicationWrite } from "@/lib/apply/write";
 import { withDatabaseSlot } from "@/lib/apply/write-limit";
 import {
   checkTeamSubmission,
+  submittedReceipt,
   writeApplication,
 } from "@/lib/db/queries/application";
-import { sendApplicationSubmittedEmail } from "@/lib/emails/ses";
+import { wakeDelivery } from "@/lib/emails/delivery";
 import { getPhaseState } from "@/lib/phase";
 import { deletePendingResume, finalizeResume } from "@/lib/storage/resume";
 import { HackerApplicationSubmissionSchema } from "@/lib/validations/application";
 
 export const POST = withApplicationWrite("submit", async (currentUser, req) => {
+  if (currentUser.status === "pending") {
+    const prior = await withDatabaseSlot(() =>
+      submittedReceipt(currentUser.id),
+    );
+    if (prior)
+      return NextResponse.json({
+        success: true,
+        message: "Application already submitted.",
+        receipt: prior.id,
+        submittedAt: prior.submittedAt,
+      });
+  }
   if (
     currentUser.role !== "unassigned" ||
     currentUser.status !== "not_applied"
@@ -91,21 +104,12 @@ export const POST = withApplicationWrite("submit", async (currentUser, req) => {
         console.error("Pending resume cleanup error:", error);
       }
     }
-
-    try {
-      const sent = await sendApplicationSubmittedEmail({
-        name: data.firstName,
-        email: result.email,
-        subject: "Thanks for applying to Hack Canada!",
-      });
-      if (!sent.success) console.error("Application confirmation email failed");
-    } catch {
-      console.error("Application confirmation email failed");
-    }
   });
-
+  if (result.job) wakeDelivery(result.job);
   return NextResponse.json({
     success: true,
     message: "Application submitted successfully!",
+    receipt: result.receipt,
+    submittedAt: result.submittedAt,
   });
 });

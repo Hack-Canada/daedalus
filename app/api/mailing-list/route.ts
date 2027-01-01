@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { ApiResponse } from "@/types/api";
+import { publicAdmission } from "@/lib/admission";
 import { db } from "@/lib/db";
 import { mailingListSubscribers } from "@/lib/db/schema";
+import { portalBody } from "@/lib/portal-body";
+import { withPortalCapacity } from "@/lib/portal-capacity";
 import { MailingListSchema } from "@/lib/validations/mailing-list";
 
-// ponytail: no rate limiting — unique email constraint blocks duplicates; add per-IP limiting if spam shows up
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
@@ -16,11 +18,10 @@ export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders });
 }
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse>> {
+async function handle(req: NextRequest): Promise<NextResponse<ApiResponse>> {
   try {
-    const body = await req.json();
+    const body = await portalBody(req, 2048);
+    if (body instanceof NextResponse) return body;
     const validated = MailingListSchema.safeParse(body);
 
     if (!validated.success) {
@@ -35,6 +36,11 @@ export async function POST(
 
     const email = validated.data.email.toLowerCase();
 
+    if (!(await publicAdmission(req, "mailing", email)))
+      return NextResponse.json(
+        { success: false, message: "Please try later." },
+        { status: 429, headers: { ...corsHeaders, "Retry-After": "120" } },
+      );
     await db
       .insert(mailingListSubscribers)
       .values({ email })
@@ -59,3 +65,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withPortalCapacity(handle);

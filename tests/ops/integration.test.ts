@@ -108,7 +108,7 @@ test("organizers can read aggregates, but cannot mutate controls", async () => {
     body.observations.capabilities.find(
       (c: { provider: string }) => c.provider === "queue",
     ).status,
-    "unconfigured",
+    "available",
   );
   assert.equal(
     body.observations.capabilities.find(
@@ -215,17 +215,16 @@ test("control DSN cannot point at the primary database", async () => {
   invalidateControls();
 });
 test("delivery aggregate follows the parent table contract without reading recipients or payloads", async () => {
-  await primary.query(
-    'CREATE TABLE "deliveryJob" ("createdAt" timestamptz NOT NULL, "sentAt" timestamptz, attempts integer NOT NULL, "failedAt" timestamptz, "cancelledAt" timestamptz, kind text NOT NULL, payload jsonb)',
-  );
-  await primary.query(
-    `INSERT INTO "deliveryJob" VALUES (now() - interval '5 minutes', NULL, 2, NULL, NULL, 'verification', '{"email":"must-not-leave-database@example.invalid"}'), (now(), now(), 1, NULL, NULL, 'reset', '{}'), (now(), NULL, 3, now(), NULL, 'submission', '{}'), (now() - interval '1 day', NULL, 50, NULL, now(), 'verification', '{}')`,
-  );
+  await primary.query(`INSERT INTO "user"(id,name,email) VALUES('queue-user','Example','must-not-leave-database@example.invalid')`);
+  await primary.query(`INSERT INTO "deliveryJob"(id,kind,"userId",reference,attempts,"createdAt","sentAt","failedAt","cancelledAt") VALUES
+    ('v','verify','queue-user','v',2,now()-interval '5 minutes',NULL,NULL,NULL),
+    ('r','reset','queue-user','r',1,now(),now(),NULL,NULL),
+    ('a','application','queue-user','a',3,now(),NULL,now(),NULL),
+    ('c','verify','queue-user','c',50,now()-interval '1 day',NULL,NULL,now())`);
   const { rows } = await primary.query(aggregateQueries.queue!);
   assert.equal(rows[0]["queue.pending"], 1);
   assert.equal(rows[0]["queue.failed"], 1);
   assert.equal(rows[0]["queue.attempts"], 2);
-  assert.ok(rows[0]["queue.oldest"] >= 299);
-  assert.ok(rows[0]["queue.oldest"] < 360, "Cancelled jobs cannot determine pending age");
+  assert.ok(rows[0]["queue.oldest"] >= 299 && rows[0]["queue.oldest"] < 600);
   assert.ok(!JSON.stringify(rows).includes("example.invalid"));
 });

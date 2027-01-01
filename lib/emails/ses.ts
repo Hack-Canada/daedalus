@@ -24,6 +24,8 @@ import { db } from "@/lib/db";
 import { emailTemplateRevisions } from "@/lib/db/schema";
 
 const ses = new SESClient({
+  maxAttempts: 2,
+  requestHandler: { connectionTimeout: 2000, requestTimeout: 7000, throwOnRequestTimeout: true },
   region: process.env.AWS_REGION,
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || "",
@@ -91,7 +93,7 @@ export const sendEmailWithInlineImages = async (
   });
 
   try {
-    await ses.send(command);
+    await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     return { success: true };
   } catch (error) {
     console.error("Error sending raw email with SES:", error);
@@ -133,7 +135,7 @@ export const sendEmail = async (
   });
 
   try {
-    const response = await ses.send(command);
+    const response = await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     console.log("Email sent", { to, messageId: response.MessageId });
     return { success: true, messageId: response.MessageId };
   } catch (error) {
@@ -405,7 +407,7 @@ export const sendApplicationReminderEmail = async (
   });
 
   try {
-    await ses.send(command);
+    await ses.send(command, { abortSignal: AbortSignal.timeout(12000) });
     return { success: true };
   } catch (error) {
     console.error("Error sending email with SES:", error);

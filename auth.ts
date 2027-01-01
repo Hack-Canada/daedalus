@@ -6,18 +6,16 @@ import NextAuth, { DefaultSession } from "next-auth";
 import authConfig from "./auth.config";
 import { consumeAcceptanceGrant } from "./lib/acceptance-grant";
 import { db } from "./lib/db";
-import { users } from "./lib/db/schema";
-import {
-  createVerificationToken,
-  getVerificationTokenByEmail,
-} from "./lib/db/queries/email-verification-tokens";
+import { verification } from "./lib/db/queries/email-verification-tokens";
 import { getUserByEmail, getUserById } from "./lib/db/queries/user";
-import { sendWelcomeEmail } from "./lib/emails/ses";
+import { users } from "./lib/db/schema";
+import { wakeDelivery } from "./lib/emails/delivery";
 import { hasJudgingInvite } from "./lib/judging/invites";
 import { getPhaseState } from "./lib/phase";
 
 declare module "next-auth" {
   interface Session {
+    unavailable?: boolean;
     user: {
       role: UserRole;
       status: ApplicationStatus;
@@ -107,37 +105,30 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
 
       if (!existingUser.emailVerified) {
-        const [existingToken] = await getVerificationTokenByEmail(
-          existingUser.email,
+        const result = await db.transaction((tx) =>
+          verification(tx, existingUser.email),
         );
-
-        if (existingToken) {
-          return `/email-verification?token=${existingToken.id}&email=${existingUser.email}`;
-        }
-
-        const { tokenId, code } = await createVerificationToken(
-          existingUser.email,
+        if (!result) return false;
+        if (result.job) wakeDelivery(result.job);
+        return (
+          "/email-verification?" +
+          new URLSearchParams({
+            token: result.token,
+            email: existingUser.email,
+          })
         );
-
-        const result = await sendWelcomeEmail({
-          name: existingUser.name,
-          email: existingUser.email,
-          token: tokenId,
-          verificationCode: code,
-        });
-
-        if (!result.success) {
-          console.error("Error sending verification email:", result.error);
-          return false;
-        }
-
-        return `/email-verification?token=${tokenId}&email=${existingUser.email}`;
       }
 
       return true;
     },
 
     async session({ token, session }) {
+      if (token.unavailable)
+        return {
+          ...session,
+          user: undefined,
+          unavailable: true,
+        } as unknown as typeof session;
       if (typeof token.googleSubject === "string")
         session.googleSubject = token.googleSubject;
       if (typeof token.googleEmail === "string")
@@ -180,19 +171,26 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return token;
       }
 
-      let existingUser = await getUserById(token.sub);
-      // A dev database swap keeps the old session id. Follow the email so the
-      // session lands on the account in the database this server is using.
-      if (!existingUser && token.email) {
-        existingUser = await getUserByEmail(token.email);
-        if (existingUser) token.sub = existingUser.id;
-        // A remapped session never carries judging access with it.
-        delete token.googleSubject;
-        delete token.googleEmail;
+      // Do not let a database outage clear the original Google credentials.
+      let existingUser;
+      try {
+        existingUser = await getUserById(token.sub);
+        if (
+          !existingUser &&
+          token.email &&
+          process.env.NODE_ENV === "development"
+        ) {
+          existingUser = await getUserByEmail(token.email);
+          if (existingUser) token.sub = existingUser.id;
+          delete token.googleSubject;
+          delete token.googleEmail;
+        }
+      } catch {
+        token.unavailable = true;
+        return token;
       }
-
-      if (!existingUser) return token;
-
+      if (!existingUser) return null;
+      delete token.unavailable;
       token.name = existingUser.name;
       token.email = existingUser.email;
       token.picture = existingUser.image ?? token.picture;

@@ -1,8 +1,7 @@
+import { runtimeDatabaseConfig } from "./connection-config";
 import { Pool, types } from "@neondatabase/serverless";
-import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/neon-serverless";
 
-import { runtimeDatabaseConfig } from "./connection-config";
 import { configureLocalProxy } from "./local-proxy";
 import * as schema from "./schema";
 
@@ -14,7 +13,10 @@ declare global {
 }
 
 // timestamp without time zone is UTC wall clock (session TimeZone is GMT).
-types.setTypeParser(1114, (value: string) => new Date(`${value.replace(" ", "T")}Z`));
+types.setTypeParser(
+  1114,
+  (value: string) => new Date(`${value.replace(" ", "T")}Z`),
+);
 
 const config = runtimeDatabaseConfig(process.env);
 const { connectionString } = config.pool;
@@ -59,81 +61,3 @@ globalThis._pool = pool;
 globalThis._db = db;
 globalThis._poolUrl = connectionString;
 globalThis._poolConfig = poolConfig;
-
-let decisionEmailColumn: Promise<unknown> | null = null;
-
-export function ensureDecisionEmailColumn() {
-  decisionEmailColumn ??= db.execute(sql`
-    ALTER TABLE "user" ADD COLUMN IF NOT EXISTS "decisionEmailSent" boolean
-  `);
-  return decisionEmailColumn;
-}
-
-let acceptanceGrantTable: Promise<unknown> | null = null;
-
-export function ensureAcceptanceGrantTable() {
-  acceptanceGrantTable ??= db.execute(sql`
-    CREATE TABLE IF NOT EXISTS "acceptanceGrant" (
-      "email" text PRIMARY KEY NOT NULL,
-      "reason" text NOT NULL,
-      "consumedAt" timestamp,
-      "userId" text REFERENCES "user"("id") ON DELETE SET NULL,
-      "createdAt" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
-    )
-  `);
-  return acceptanceGrantTable;
-}
-
-let walletInstallColumns: Promise<unknown> | null = null;
-
-export function ensureWalletInstallColumns() {
-  walletInstallColumns ??= db.execute(sql`
-    ALTER TABLE "walletPass"
-      ADD COLUMN IF NOT EXISTS "installEventAt" timestamptz,
-      ADD COLUMN IF NOT EXISTS "installRewarded" boolean NOT NULL DEFAULT false
-  `);
-  return walletInstallColumns;
-}
-
-let bettingTables: Promise<void> | null = null;
-
-export function ensureBettingTables() {
-  bettingTables ??= (async () => {
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS "betMarket" (
-        "id" text PRIMARY KEY NOT NULL,
-        "question" text NOT NULL,
-        "description" text,
-        "status" text DEFAULT 'open' NOT NULL,
-        "outcome" text,
-        "closesAt" timestamp,
-        "createdAt" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL,
-        "resolvedAt" timestamp,
-        "createdBy" text REFERENCES "user"("id") ON DELETE set null
-      )
-    `);
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS "bet" (
-        "id" text PRIMARY KEY NOT NULL,
-        "marketId" text NOT NULL REFERENCES "betMarket"("id") ON DELETE cascade,
-        "userId" text NOT NULL REFERENCES "user"("id") ON DELETE cascade,
-        "side" text NOT NULL,
-        "amount" integer NOT NULL,
-        "payout" integer,
-        "createdAt" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
-      )
-    `);
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS "miniGamePlay" (
-        "id" text PRIMARY KEY NOT NULL,
-        "userId" text NOT NULL REFERENCES "user"("id") ON DELETE cascade,
-        "game" text NOT NULL,
-        "stake" integer NOT NULL,
-        "won" boolean NOT NULL,
-        "delta" integer NOT NULL,
-        "createdAt" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
-      )
-    `);
-  })();
-  return bettingTables;
-}

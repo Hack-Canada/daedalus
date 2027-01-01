@@ -1,16 +1,13 @@
-import { walletUpdatesEnabled } from "@/lib/wallet/updates-enabled";
+import { db } from "@/lib/db";
 import { getWalletPass, markWalletRevoked } from "@/lib/db/queries/wallet";
+import { enqueue } from "@/lib/emails/enqueue";
 import { walletClient } from "@/lib/wallet/client";
 
+import { deliverWallet } from "./ensure-share";
+
 export async function syncWalletCheckIn(userId: string) {
-  if (!(await walletUpdatesEnabled())) return;
-  try {
-    const pass = await getWalletPass(userId);
-    if (pass?.status !== "issued" || !pass.serialNumber) return;
-    await walletClient().setCheckInStatus(pass.serialNumber, "Checked in");
-  } catch (error) {
-    console.error("Wallet check-in status update failed:", error);
-  }
+  const id = await enqueue(db, "checkIn", userId, crypto.randomUUID());
+  await deliverWallet(id);
 }
 
 export async function revokeUserWalletPass(userId: string) {

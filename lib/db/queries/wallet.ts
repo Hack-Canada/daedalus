@@ -1,12 +1,10 @@
-import { and, eq, lt } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { lockBalance, movePoints } from "@/lib/betting/ledger";
-import { db, ensureWalletInstallColumns } from "@/lib/db";
+import { db } from "@/lib/db";
 import { users, walletPasses, type WalletPass } from "@/lib/db/schema";
 import type { WalletDesign } from "@/lib/wallet/pass";
 import { walletRewardDelta, type WalletEvent } from "@/lib/wallet/webhook";
-
-const STALE_PENDING_MS = 2 * 60 * 1000;
 
 async function updateReward(
   tx: Parameters<typeof movePoints>[0],
@@ -21,7 +19,6 @@ async function updateReward(
 }
 
 export async function applyWalletEvent(event: WalletEvent) {
-  await ensureWalletInstallColumns();
   return db.transaction(async (tx) => {
     // Serialize deliveries per profile, including no-op events that advance the timestamp.
     const [row] = await tx.select({ pass: walletPasses, role: users.role })
@@ -46,7 +43,6 @@ export async function applyWalletEvent(event: WalletEvent) {
 }
 
 export async function getWalletPass(userId: string) {
-  await ensureWalletInstallColumns();
   const [row] = await db
     .select()
     .from(walletPasses)
@@ -55,28 +51,35 @@ export async function getWalletPass(userId: string) {
   return row ?? null;
 }
 
-export async function claimWalletPass(userId: string, design: WalletDesign, missingSerial?: string) {
+export async function claimWalletPass(userId: string, design: WalletDesign) {
   const existing = await getWalletPass(userId);
-  if (existing?.status === "issued" && existing.shareUrl) {
-    if (missingSerial && existing.serialNumber === missingSerial) {
-      const replacement = await db.transaction(async (tx) => {
-        const [row] = await tx.update(walletPasses)
-          .set({ design, status: "pending", serialNumber: null, shareUrl: null, installEventAt: null, updatedAt: new Date() })
-          .where(and(
+  if (existing?.status === "missing" && existing.serialNumber) {
+    const serial = existing.serialNumber;
+    const replacement = await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(walletPasses)
+        .set({
+          design,
+          status: "pending",
+          serialNumber: null,
+          shareUrl: null,
+          installEventAt: null,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
             eq(walletPasses.userId, userId),
-            eq(walletPasses.status, "issued"),
-            eq(walletPasses.serialNumber, missingSerial),
-          ))
-          .returning();
-        if (row?.installRewarded) await updateReward(tx, row, -5);
-        return row;
-      });
-      if (replacement) return { row: replacement, claimed: true };
-      return { row: (await getWalletPass(userId))!, claimed: false };
-    }
-    return { row: existing, claimed: false };
+            eq(walletPasses.status, "missing"),
+            eq(walletPasses.serialNumber, serial),
+          ),
+        )
+        .returning();
+      if (row?.installRewarded) await updateReward(tx, row, -5);
+      return row;
+    });
+    if (replacement) return { row: replacement, claimed: true };
+    return { row: (await getWalletPass(userId))!, claimed: false };
   }
-  if (existing?.status === "revoked") return { row: existing, claimed: false };
 
   if (!existing) {
     const [created] = await db
@@ -88,23 +91,8 @@ export async function claimWalletPass(userId: string, design: WalletDesign, miss
     return { row: (await getWalletPass(userId))!, claimed: false };
   }
 
-  if (existing.status === "pending") {
-    // ponytail: a crashed issuer leaves pending; reclaim after 2 minutes.
-    const staleBefore = new Date(Date.now() - STALE_PENDING_MS);
-    const [reclaimed] = await db
-      .update(walletPasses)
-      .set({ design, updatedAt: new Date() })
-      .where(
-        and(
-          eq(walletPasses.userId, userId),
-          eq(walletPasses.status, "pending"),
-          lt(walletPasses.updatedAt, staleBefore),
-        ),
-      )
-      .returning();
-    if (reclaimed) return { row: reclaimed, claimed: true };
-    return { row: existing, claimed: false };
-  }
+  // A stale pending claim could represent a completed remote issuance.
+  // Only release after a definite refusal or manual provider reconciliation.
 
   return { row: existing, claimed: false };
 }
@@ -122,8 +110,9 @@ export async function markWalletIssued(
       status: "issued",
       updatedAt: new Date(),
     })
-    .where(eq(walletPasses.userId, userId))
+    .where(and(eq(walletPasses.userId, userId), eq(walletPasses.status, "pending")))
     .returning();
+  if (!row) throw new Error("Pass claim changed");
   return row;
 }
 

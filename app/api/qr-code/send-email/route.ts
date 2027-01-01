@@ -1,3 +1,6 @@
+import { withPortalCapacity } from "@/lib/portal-capacity";
+import { portalBody } from "@/lib/portal-body";
+import { allow, busy } from "@/lib/admission";
 import { optionalServiceEnabled } from "@/lib/ops/runtime";
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
@@ -16,9 +19,7 @@ import QRCodeEmail from "@/components/emails/QRCodeEmail";
 
 export const runtime = "nodejs";
 
-export async function POST(
-  req: NextRequest,
-): Promise<NextResponse<ApiResponse>> {
+async function handle(req: NextRequest): Promise<NextResponse<ApiResponse>> {
   try {
     if (!(await optionalServiceEnabled("passEmail"))) return NextResponse.json(
       { success: false, message: "This optional service is temporarily paused. Try again later." },
@@ -36,7 +37,8 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
+    const body = await portalBody(req);
+    if (body instanceof NextResponse) return body;
     const { userId } = body;
 
     if (!userId) {
@@ -61,10 +63,7 @@ export async function POST(
 
     const user = await getUserById(currentUser.id);
     if (!user) {
-      return NextResponse.json(
-        { success: false, message: "User not found" },
-        { status: 404 },
-      );
+      return NextResponse.json({ success: false, message: "User not found" }, { status: 404 });
     }
     if (user.applicationStatus === "cancelled" || user.cancelledAt) {
       return NextResponse.json(
@@ -73,10 +72,9 @@ export async function POST(
       );
     }
 
-    const design =
-      user.role === "hacker"
-        ? await hackerDesignForEmail(user.email)
-        : undefined;
+    if (!(await allow("pass-mail", user.id, 1, 60))) return busy(60);
+    if (!(await allow("pass-mail-hour", user.id, 6, 3600))) return busy(600);
+    const design = user.role === "hacker" ? await hackerDesignForEmail(user.email) : undefined;
     const art = artworkForRole(user.role, design);
     const png = await renderPassPng({
       role: user.role,
@@ -135,10 +133,11 @@ export async function POST(
     return NextResponse.json(
       {
         success: false,
-        message:
-          error instanceof Error ? error.message : "Failed to send pass email.",
+        message: error instanceof Error ? error.message : "Failed to send pass email.",
       },
       { status: 500 },
     );
   }
 }
+
+export const POST = withPortalCapacity(handle);

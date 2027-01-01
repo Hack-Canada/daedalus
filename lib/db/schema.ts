@@ -2,6 +2,8 @@ import type { AdapterAccount } from "@auth/core/adapters";
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  uuid,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -159,6 +161,8 @@ export const emailVerificationTokens = pgTable("emailVerificationToken", {
     .$defaultFn(() => crypto.randomUUID()),
   email: text("email").notNull(),
   code: text("code").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  consumedAt: timestamp("consumedAt", { withTimezone: true }),
   expires: timestamp("expires").notNull(),
   createdAt: timestamp("createdAt")
     .notNull()
@@ -204,6 +208,7 @@ export const hackerApplications = pgTable("hackerApplication", {
   mlhCheckbox1: boolean("mlhCheckbox1"),
   mlhCheckbox2: boolean("mlhCheckbox2"),
   mlhCheckbox3: boolean("mlhCheckbox3"),
+  submittedAt: timestamp("submittedAt", { withTimezone: true }),
   submissionStatus: text("submissionStatus").notNull().default("draft"),
   createdAt: timestamp("createdAt")
     .notNull()
@@ -386,18 +391,26 @@ export const auditLogs = pgTable("auditLog", {
 export type AuditLog = typeof auditLogs.$inferSelect;
 export type NewAuditLog = typeof auditLogs.$inferInsert;
 
-export const checkIns = pgTable("checkIn", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  eventName: text("eventName").notNull(),
-  userId: text("userId")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  createdAt: timestamp("createdAt")
-    .notNull()
-    .default(sql`CURRENT_TIMESTAMP`),
-});
+export const checkIns = pgTable(
+  "checkIn",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    eventName: text("eventName").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("createdAt")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (t) => [
+    uniqueIndex("oneDinner")
+      .on(t.userId, t.eventName)
+      .where(sql`${t.eventName} IN ('friday-dinner','saturday-dinner')`),
+  ],
+);
 
 export type CheckIn = typeof checkIns.$inferSelect;
 export type NewCheckIn = typeof checkIns.$inferInsert;
@@ -848,3 +861,48 @@ export const walletPasses = pgTable("walletPass", {
 export type WalletPass = typeof walletPasses.$inferSelect;
 
 export * from "./judging-schema";
+
+export const portalAllowances = pgTable(
+  "portalAllowance",
+  {
+    key: text("key").primaryKey(),
+    expiresAt: timestamp("expiresAt", { withTimezone: true }).notNull(),
+    hits: integer("hits").notNull(),
+  },
+  (t) => [index("expiredAllowances").on(t.expiresAt)],
+);
+
+export const portalReceipts = pgTable(
+  "portalReceipt",
+  {
+    actor: text("actor").notNull(),
+    id: uuid("id").notNull(),
+    input: jsonb("input").notNull(),
+    result: jsonb("result"),
+    createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.actor, t.id] })],
+);
+
+export const deliveryJobs = pgTable(
+  "deliveryJob",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    userId: text("userId")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    reference: text("reference").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: timestamp("createdAt", { withTimezone: true }).notNull().defaultNow(),
+    nextAt: timestamp("nextAt", { withTimezone: true }).notNull().defaultNow(),
+    sentAt: timestamp("sentAt", { withTimezone: true }),
+    failedAt: timestamp("failedAt", { withTimezone: true }),
+    cancelledAt: timestamp("cancelledAt", { withTimezone: true }),
+  },
+  (t) => [
+    index("deliveryReady")
+      .on(t.nextAt)
+      .where(sql`${t.sentAt} IS NULL AND ${t.failedAt} IS NULL AND ${t.cancelledAt} IS NULL`),
+  ],
+);

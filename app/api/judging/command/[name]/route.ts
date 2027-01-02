@@ -2,12 +2,15 @@ import { after, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { db } from "@/lib/db";
-import { runCommand } from "@/lib/judging/command";
+import { databaseNow, runCommand } from "@/lib/judging/command";
 import { findCommand } from "@/lib/judging/commands";
 import { JudgingError, missing } from "@/lib/judging/errors";
 import { errorResponse, readJson, requireSameOrigin } from "@/lib/judging/http";
-import { announce } from "@/lib/judging/live/announce";
+import { announce, isWide, type LivePatch } from "@/lib/judging/live/announce";
+import { liveConfig } from "@/lib/judging/live/pass";
+import type { Topic } from "@/lib/judging/live/topics";
 import { getJudging } from "@/lib/judging/session";
+import { projectPatches } from "@/lib/judging/snapshots/team";
 
 export async function POST(
   req: Request,
@@ -36,7 +39,35 @@ export async function POST(
       opId,
       input,
       // Sent once the answer is on its way, so nobody waits for it.
-      (topics) => after(() => announce(judging.event.id, topics)),
+      (changed) =>
+        after(async () => {
+          const topics = [...changed.keys()];
+          let patches: Map<Topic, LivePatch> | undefined;
+          if (definition.lock === "schedule" && liveConfig() && !isWide(topics)) {
+            try {
+              const ids = topics.flatMap((topic) =>
+                topic.startsWith("project:") ? [topic.slice("project:".length)] : [],
+              );
+              if (ids.length) {
+                const built = await projectPatches(
+                  db,
+                  judging.event,
+                  ids,
+                  await databaseNow(db, judging.event),
+                );
+                patches = new Map();
+                for (const [id, patch] of built) {
+                  const topic = `project:${id}` as Topic;
+                  const v = changed.get(topic);
+                  if (v != null) patches.set(topic, { v, patch });
+                }
+              }
+            } catch (error) {
+              console.error("[judging] patches", error instanceof Error ? error.message : error);
+            }
+          }
+          await announce(judging.event.id, topics, patches);
+        }),
     );
     return NextResponse.json(result, {
       headers: { "Cache-Control": "private, no-store" },

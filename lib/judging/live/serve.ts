@@ -24,11 +24,12 @@ export async function serveView(
 ) {
   const { name, params, who, topics } = view;
   const { now, versions } = await readVersions(reader, event, topics ?? []);
+  const project = topics?.findIndex((topic) => topic.startsWith("project:")) ?? -1;
   return snapshotResponse(req, {
     audience: [name, params, who?.user?.id ?? "", who?.sponsor?.codeId ?? ""].join("|"),
     now,
     stamp: topics && stampOf({ name, params, who, event, now, topics, versions }),
-    pass: topics && livePass(event.id, topics, nextOpening(event, now)),
+    pass: topics && livePass(event.id, topics, nextOpening(event, now), project >= 0 ? versions[project] : null),
     build: () => view.build(now),
   });
 }

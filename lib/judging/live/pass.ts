@@ -10,6 +10,8 @@ export type LivePass = {
   channels: string[];
   /** Server time when this screen next changes by itself. */
   nextAt: number | null;
+  /** Version of this screen's `project:` topic, or null. */
+  version: number | null;
 };
 
 const PASS_SECONDS = 15 * 60;
@@ -31,9 +33,21 @@ export function signPass(secret: string, claims: { channels: string[] } | { publ
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }
 
-export function livePass(eventId: string, topics: Topic[], nextAt: number | null): LivePass | null {
+export function livePass(
+  eventId: string,
+  topics: Topic[],
+  nextAt: number | null,
+  version: number | null = null,
+): LivePass | null {
   const live = liveConfig();
   if (!live) return null;
   const channels = topics.map((t) => channelFor(eventId, t));
-  return { socket: live.socket, host: live.host, token: signPass(live.secret, { channels }), channels, nextAt };
+  return {
+    socket: live.socket,
+    host: live.host,
+    token: signPass(live.secret, { channels }),
+    channels,
+    nextAt,
+    version,
+  };
 }

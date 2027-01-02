@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 
 import {
   judgingDemoFixes,
   judgingMembers,
+  judgingNotices,
   judgingProjects,
   judgingRooms,
   judgingScorecards,
@@ -16,38 +17,21 @@ import {
 } from "@/lib/db/schema";
 
 import { releasesOf } from "../commands/results";
-import { getScheduleState } from "../principal";
+import { getScheduleState, type JudgingEvent, type Reader } from "../principal";
 import { submitted } from "../submitted";
-import { noticesFor, timersFor, trackNames, type View } from "./shared";
+import { noticesFor, timersFor, trackNames, type TimerView, type View } from "./shared";
 
 type Placement = { place: number; projectId: string };
 
-export async function teamItinerary(view: View, projectId: string) {
-  const { reader, event, now } = view;
-  const state = await getScheduleState(reader, event.id);
-  // Published early still means nobody sees it before the announced time.
-  if (state.status !== "published" || now < event.schedulePublishAt) return null;
-  const [rows, tracks] = await Promise.all([
-    reader
-      .select({
-        visit: judgingVisits,
-        label: judgingStations.label,
-        room: judgingRooms.name,
-      })
-      .from(judgingVisits)
-      .innerJoin(judgingStations, eq(judgingStations.id, judgingVisits.stationId))
-      .innerJoin(judgingRooms, eq(judgingRooms.id, judgingStations.roomId))
-      .where(
-        and(
-          eq(judgingVisits.projectId, projectId),
-          inArray(judgingVisits.status, ["booked", "held", "live", "done", "no_show"]),
-        ),
-      )
-      .orderBy(judgingVisits.startAt),
-    trackNames(reader, event.id),
-  ]);
-  const live = rows.filter((r) => r.visit.status === "live").map((r) => r.visit.id);
-  const timers = await timersFor(reader, live);
+const SHOWN = ["booked", "held", "live", "done", "no_show"] as const;
+
+type VisitBits = {
+  visit: typeof judgingVisits.$inferSelect;
+  label: string;
+  room: string;
+};
+
+function itineraryItems(rows: VisitBits[], tracks: Map<string, string>, timers: Map<string, TimerView>) {
   return rows.map(({ visit, label, room }) => ({
     id: visit.id,
     kind: visit.kind,
@@ -62,6 +46,104 @@ export async function teamItinerary(view: View, projectId: string) {
     teamDone: !!visit.teamDoneAt,
     timer: timers.get(visit.id) ?? null,
   }));
+}
+
+async function visitRows(reader: Reader, projectIds: string[]) {
+  if (!projectIds.length) return [];
+  return reader
+    .select({
+      visit: judgingVisits,
+      label: judgingStations.label,
+      room: judgingRooms.name,
+    })
+    .from(judgingVisits)
+    .innerJoin(judgingStations, eq(judgingStations.id, judgingVisits.stationId))
+    .innerJoin(judgingRooms, eq(judgingRooms.id, judgingStations.roomId))
+    .where(
+      and(
+        inArray(judgingVisits.projectId, projectIds),
+        inArray(judgingVisits.status, [...SHOWN]),
+      ),
+    )
+    .orderBy(judgingVisits.startAt);
+}
+
+async function published(reader: Reader, event: JudgingEvent, now: Date) {
+  const state = await getScheduleState(reader, event.id);
+  // Published early still means nobody sees it before the announced time.
+  return state.status === "published" && now >= event.schedulePublishAt;
+}
+
+export async function teamItinerary(view: View, projectId: string) {
+  const { reader, event, now } = view;
+  if (!(await published(reader, event, now))) return null;
+  const [rows, tracks] = await Promise.all([visitRows(reader, [projectId]), trackNames(reader, event.id)]);
+  const live = rows.filter((r) => r.visit.status === "live").map((r) => r.visit.id);
+  return itineraryItems(rows, tracks, await timersFor(reader, live));
+}
+
+export type ProjectPatch = {
+  status: (typeof judgingProjects.$inferSelect)["status"];
+  itinerary: Awaited<ReturnType<typeof teamItinerary>>;
+  notices: Awaited<ReturnType<typeof noticesFor>>;
+};
+
+/** Current Today values for many teams, in a few queries. */
+export async function projectPatches(
+  reader: Reader,
+  event: JudgingEvent,
+  projectIds: string[],
+  now: Date,
+) {
+  const patches = new Map<string, ProjectPatch>();
+  if (!projectIds.length) return patches;
+  const shown = await published(reader, event, now);
+  const [projects, rows, tracks, noticeRows] = await Promise.all([
+    reader
+      .select({ id: judgingProjects.id, status: judgingProjects.status })
+      .from(judgingProjects)
+      .where(inArray(judgingProjects.id, projectIds)),
+    shown ? visitRows(reader, projectIds) : Promise.resolve([] as VisitBits[]),
+    shown ? trackNames(reader, event.id) : Promise.resolve(new Map<string, string>()),
+    shown
+      ? reader
+          .select({
+            projectId: judgingNotices.projectId,
+            id: judgingNotices.id,
+            body: judgingNotices.body,
+            createdAt: judgingNotices.createdAt,
+          })
+          .from(judgingNotices)
+          .where(inArray(judgingNotices.projectId, projectIds))
+          .orderBy(desc(judgingNotices.createdAt), judgingNotices.id)
+      : Promise.resolve([]),
+  ]);
+  const timers = await timersFor(
+    reader,
+    rows.filter((r) => r.visit.status === "live").map((r) => r.visit.id),
+  );
+  const visits = new Map<string, VisitBits[]>();
+  for (const row of rows) {
+    const list = visits.get(row.visit.projectId) ?? [];
+    list.push(row);
+    visits.set(row.visit.projectId, list);
+  }
+  const notices = new Map<string, ProjectPatch["notices"]>();
+  for (const row of noticeRows) {
+    if (!row.projectId) continue;
+    const list = notices.get(row.projectId) ?? [];
+    if (list.length < 5) list.push({ id: row.id, body: row.body, createdAt: row.createdAt.toISOString() });
+    notices.set(row.projectId, list);
+  }
+  for (const project of projects) {
+    const itinerary = shown ? itineraryItems(visits.get(project.id) ?? [], tracks, timers) : null;
+    patches.set(project.id, {
+      status: project.status,
+      itinerary,
+      notices: itinerary ? (notices.get(project.id) ?? []) : [],
+    });
+  }
+  return patches;
 }
 
 const timesOf = ({ event, who, now }: View) => ({

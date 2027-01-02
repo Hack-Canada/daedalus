@@ -120,7 +120,7 @@ export async function runCommand(
   opId: string,
   raw: unknown,
   /** Called once the change is committed. A repeated request changes nothing. */
-  onChange?: (topics: Topic[]) => void,
+  onChange?: (changed: Map<Topic, number>) => void,
 ) {
   const parsed = definition.input.safeParse(raw);
   if (!parsed.success) {
@@ -139,7 +139,7 @@ export async function runCommand(
 
   const touched = new Set<Topic>(definition.quiet ? [] : ["ops"]);
   try {
-    const { result, changed } = await db.transaction(async (tx) => {
+    const { result, changed, versions } = await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL lock_timeout = '8s'`);
       const key = and(
         eq(judgingReceipts.eventId, event.id),
@@ -162,7 +162,7 @@ export async function runCommand(
         const [first] = await tx.select().from(judgingReceipts).where(key);
         if (first.payloadHash !== payloadHash)
           throw stale("That request was already used for something else.");
-        return { result: first.result, changed: false };
+        return { result: first.result, changed: false, versions: new Map<Topic, number>() };
       }
 
       if (definition.lock === "schedule") {
@@ -211,17 +211,21 @@ export async function runCommand(
         .where(key);
       // Last and in one order, so these shared rows are held only briefly and
       // two commands can't wait on each other.
-      if (touched.size)
-        await tx
+      const versions = new Map<Topic, number>();
+      if (touched.size) {
+        const rows = await tx
           .insert(judgingVersions)
           .values([...touched].sort().map((topic) => ({ eventId: event.id, topic })))
           .onConflictDoUpdate({
             target: [judgingVersions.eventId, judgingVersions.topic],
             set: { version: sql`${judgingVersions.version} + 1` },
-          });
-      return { result, changed: true };
+          })
+          .returning({ topic: judgingVersions.topic, version: judgingVersions.version });
+        for (const row of rows) versions.set(row.topic as Topic, row.version);
+      }
+      return { result, changed: true, versions };
     });
-    if (changed && touched.size) onChange?.([...touched]);
+    if (changed && versions.size) onChange?.(versions);
     return result;
   } catch (error) {
     throw translate(error);

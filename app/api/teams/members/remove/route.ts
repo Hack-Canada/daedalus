@@ -1,8 +1,9 @@
-import { NextRequest } from "next/server";
+import { after, NextRequest } from "next/server";
 
 import { guardSignedIn } from "@/lib/apply/guard";
 import { invalid, teamResponse } from "@/lib/apply/team-http";
 import { removeMember } from "@/lib/db/queries/team";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 import { memberActionSchema, teamIssue } from "@/lib/validations/team";
 
 export async function POST(req: NextRequest) {
@@ -13,5 +14,7 @@ export async function POST(req: NextRequest) {
     await req.json().catch(() => null),
   );
   if (!parsed.success) return invalid(teamIssue(parsed.error));
-  return teamResponse(await removeMember(guard.userId, parsed.data.userId));
+  const result = await removeMember(guard.userId, parsed.data.userId);
+  if (result.success) after(() => syncWalletPoints([parsed.data.userId]));
+  return teamResponse(result);
 }

@@ -177,7 +177,7 @@ export function ApplySubmitted({
                   </Link>
                 ) : (
                   <>
-                    <TeamChoices />
+                    <TeamChoices open={open} />
                     <MyRequests requests={requests} open={open} />
                   </>
                 )}

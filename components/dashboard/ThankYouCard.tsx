@@ -23,6 +23,8 @@ export const ThankYouCard = ({ role }: ThankYouCardProps) => {
       "Your wisdom and patience helped hackers level up and achieve the impossible! 🧙‍♂️",
     judge:
       "Your sharp eyes and fair judgment crowned our champions! Thanks for being awesome! ⚖️",
+    sponsor:
+      "Your partnership made Hack Canada possible. Thank you for backing the next generation of builders!",
   };
 
   return (

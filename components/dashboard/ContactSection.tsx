@@ -27,7 +27,7 @@ export const ContactSection = () => {
       </p>
       <div className="mt-auto flex flex-wrap gap-2 pt-3">
         <Link
-          href="https://hackcanada.org/#faq"
+          href="https://hackcanada.org/#faq-team"
           target="_blank"
           className={buttonVariants({ variant: "outline" })}
         >

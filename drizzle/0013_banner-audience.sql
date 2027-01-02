@@ -1,0 +1,1 @@
+ALTER TABLE "banner" ADD COLUMN IF NOT EXISTS "audience" text[] DEFAULT '{}' NOT NULL;

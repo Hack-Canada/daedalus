@@ -25,7 +25,8 @@ export function PublicTeamsBrowser({
 }) {
   const [query, setQuery] = useState("");
   const [openOnly, setOpenOnly] = useState(true);
-  const shown = useMemo(() => {
+  const [acceptedOnly, setAcceptedOnly] = useState(true);
+  const matched = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return teams.filter((team) => {
       if (openOnly && team.spotsLeft <= 0) return false;
@@ -33,6 +34,15 @@ export function PublicTeamsBrowser({
       return `${team.name} ${team.lookingFor}`.toLowerCase().includes(needle);
     });
   }, [teams, query, openOnly]);
+  const shown = useMemo(
+    () =>
+      acceptedOnly ? matched.filter((team) => team.mostlyAccepted) : matched,
+    [matched, acceptedOnly],
+  );
+  const waitingOnGrades =
+    acceptedOnly &&
+    shown.length === 0 &&
+    matched.some((team) => team.awaitingGrade);
 
   if (teams.length === 0) {
     return (
@@ -44,10 +54,10 @@ export function PublicTeamsBrowser({
           height={345}
           className="motion-safe:animate-bob h-14 w-auto"
         />
-        <p className="font-display mt-4 text-2xl text-textPrimary">
+        <p className="font-display text-textPrimary mt-4 text-2xl">
           No public teams yet
         </p>
-        <p className="mt-1 max-w-sm text-textMuted">
+        <p className="text-textMuted mt-1 max-w-sm">
           Be the first. Start a team and others will find it here.
         </p>
         <Button asChild className="mt-6 min-h-11">
@@ -65,7 +75,7 @@ export function PublicTeamsBrowser({
             Search teams
           </label>
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-textMuted"
+            className="text-textMuted pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
             aria-hidden
           />
           <Input
@@ -79,7 +89,7 @@ export function PublicTeamsBrowser({
         </div>
         <label
           htmlFor="open-spots"
-          className="flex min-h-11 items-center gap-3 text-sm text-textPrimary"
+          className="text-textPrimary flex min-h-11 items-center gap-3 text-sm"
         >
           <Switch
             id="open-spots"
@@ -88,19 +98,39 @@ export function PublicTeamsBrowser({
           />
           Open spots only
         </label>
+        <label
+          htmlFor="accepted-teams"
+          className="text-textPrimary flex min-h-11 items-center gap-3 text-sm"
+        >
+          <Switch
+            id="accepted-teams"
+            checked={acceptedOnly}
+            onCheckedChange={setAcceptedOnly}
+          />
+          Accepted teams
+        </label>
         <p
-          className="text-sm text-textMuted sm:ml-auto"
+          className="text-textMuted text-sm sm:ml-auto"
           role="status"
           aria-live="polite"
         >
           {shown.length} {shown.length === 1 ? "team" : "teams"}
         </p>
       </div>
+      {acceptedOnly && (
+        <p className="text-textMuted text-sm">
+          At least half the members are accepted. This list updates as
+          acceptances go out.
+        </p>
+      )}
 
       {shown.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-border bg-surface py-12 text-center text-textMuted">
-          No teams match. Try another word
-          {openOnly ? " or include full teams" : ""}.
+        <p className="border-border bg-surface text-textMuted rounded-2xl border border-dashed px-6 py-12 text-center">
+          {waitingOnGrades
+            ? "Applications are still being graded. Teams show up here once at least half their members are accepted."
+            : acceptedOnly && matched.length > 0
+              ? "No teams have at least half their members accepted yet. Turn off Accepted teams to see the rest."
+              : `No teams match. Try another word${openOnly ? " or include full teams" : ""}${acceptedOnly ? " or turn off Accepted teams" : ""}.`}
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -108,11 +138,11 @@ export function PublicTeamsBrowser({
             <li
               key={team.id}
               style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
-              className="animate-in fill-mode-both fade-in flex flex-col justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-card transition-shadow duration-300 hover:shadow-float motion-reduce:animate-none"
+              className="animate-in fill-mode-both fade-in border-border bg-surface shadow-card hover:shadow-float flex flex-col justify-between gap-5 rounded-2xl border p-6 transition-shadow duration-300 motion-reduce:animate-none"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-                  <h2 className="text-xl font-bold tracking-tight break-words text-textPrimary">
+                  <h2 className="text-textPrimary text-xl font-bold tracking-tight break-words">
                     {team.name}
                   </h2>
                   <SpotsMeter memberCount={team.memberCount} />
@@ -120,22 +150,24 @@ export function PublicTeamsBrowser({
                 <p
                   className={cn(
                     "mt-2 line-clamp-3 max-w-2xl",
-                    team.lookingFor ? "text-textSecondary" : "text-textMuted italic",
+                    team.lookingFor
+                      ? "text-textSecondary"
+                      : "text-textMuted italic",
                   )}
                 >
                   {team.lookingFor || "No note on who they need yet."}
                 </p>
-                <p className="mt-2 truncate text-sm text-textMuted">
+                <p className="text-textMuted mt-2 truncate text-sm">
                   With {team.memberFirstNames.join(", ")}
                 </p>
                 <Link
                   href={`/apply/teams/browse/${team.id}`}
-                  className="mt-2 inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  className="text-primary focus-visible:outline-primary mt-2 inline-flex min-h-11 items-center text-sm underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2"
                 >
                   View members and contact links
                 </Link>
               </div>
-              <div className="border-t border-border pt-4">
+              <div className="border-border border-t pt-4">
                 <JoinRequestButton
                   teamName={team.name}
                   share={share}

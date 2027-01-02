@@ -11,6 +11,7 @@ import {
   Dices,
   ShoppingBag,
   Trophy,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -73,6 +74,9 @@ export default async function PointsHistoryPage() {
     if (metadata?.type === "profile_visit_reward") {
       return <Users className="h-4 w-4 text-primary" />;
     }
+    if (metadata?.type === "profile_complete") {
+      return <UserCheck className="h-4 w-4 text-success" />;
+    }
     const kind = metadata?.type ?? "";
     if (kind.startsWith("bet_") || kind.startsWith("minigame_")) {
       return <Dices className="h-4 w-4 text-goldInk" />;
@@ -91,7 +95,11 @@ export default async function PointsHistoryPage() {
       return `Redeemed: ${metadata.itemName || "Unknown Item"}`;
     }
     if (metadata?.type === "profile_visit_reward") {
-      return `Networking Reward (${metadata.visitCount || 0} profiles visited)`;
+      return `Met a hacker (${metadata.visitCount || 0} so far)`;
+    }
+    if (metadata?.type === "profile_complete") return "Finished your profile";
+    if (metadata?.type === "wallet_install") {
+      return points > 0 ? "Added pass to Wallet" : "Wallet pass bonus removed";
     }
     if (metadata?.type === "bet_placed") return `Bet: ${metadata.question || "Market"}`;
     if (metadata?.type === "bet_won") return `Bet won: ${metadata.question || "Market"}`;
@@ -102,7 +110,10 @@ export default async function PointsHistoryPage() {
   };
 
   const earned = transactions
-    .filter((t) => t.points > 0 && (t.metadata as TransactionMetadata | null)?.type !== "bet_refund")
+    .filter((t) => {
+      const type = (t.metadata as TransactionMetadata | null)?.type;
+      return type === "wallet_install" || (t.points > 0 && type !== "bet_refund");
+    })
     .reduce((n, t) => n + t.points, 0);
   const SPENDING = new Set(["shop_redemption", "bet_placed", "minigame_lost"]);
   const refunded = transactions
@@ -121,6 +132,9 @@ export default async function PointsHistoryPage() {
           </h1>
           <p className="max-w-2xl text-[15px] leading-relaxed text-textSecondary">
             Everything you&apos;ve earned and spent during the event.
+            {currentUser.role === "hacker"
+              ? " Scanning another hacker's profile grants 1 point. Adding your pass to your device gives 5."
+              : ""}
           </p>
         </div>
 
@@ -135,7 +149,7 @@ export default async function PointsHistoryPage() {
               <Link href="/challenges" className="rounded-lg bg-gold px-3.5 py-2 text-sm font-medium text-ink transition-opacity hover:opacity-90">
                 Earn more
               </Link>
-              <Link href="/shops" className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-white/15">
+              <Link href="/shops" className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium text-white transition-colors hover:bg-white/25">
                 Spend in the store
               </Link>
             </div>

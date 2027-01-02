@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 
 import {
   ESSAY_WORD_LIMIT,
@@ -9,6 +9,7 @@ import {
   REQUEST_NOTE_LIMIT,
 } from "@/config/apply";
 import { requestBlockReason } from "@/lib/apply/requests";
+import { memberDecision, teamAcceptance } from "@/lib/apply/team-acceptance";
 import {
   ApplicantShare,
   InvitePreview,
@@ -43,11 +44,25 @@ export type TeamMail =
   | { kind: "accepted"; to: string; name: string; teamName: string };
 
 type Result =
-  | { success: true; message: string; mail?: TeamMail }
+  | { success: true; message: string; mail?: TeamMail; userId?: string }
   | { success: false; message: string };
 
 function displayName(firstName: string | null, name: string) {
   return firstName?.trim() || name.trim().split(/\s+/)[0] || "Teammate";
+}
+
+function memberStatus(status: string): ApplicationStatus {
+  if (
+    status === "not_applied" ||
+    status === "pending" ||
+    status === "accepted" ||
+    status === "rejected" ||
+    status === "waitlisted" ||
+    status === "cancelled"
+  ) {
+    return status;
+  }
+  return "not_applied";
 }
 
 function makeInviteToken() {
@@ -195,6 +210,15 @@ async function loadRoster(teamId: string, ownerId: string, viewerId: string) {
   };
 }
 
+export async function getTeamName(userId: string) {
+  const [row] = await db
+    .select({ name: teams.name })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(eq(teamMembers.userId, userId));
+  return row?.name.trim() ?? "";
+}
+
 export async function getTeamForUser(
   userId: string,
 ): Promise<MyTeamView | null> {
@@ -217,6 +241,7 @@ export async function getTeamForUser(
       joinedAt: teamMembers.joinedAt,
       firstName: hackerApplications.firstName,
       name: users.name,
+      applicationStatus: users.applicationStatus,
     })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
@@ -237,6 +262,9 @@ export async function getTeamForUser(
   }
 
   const isOwner = team.createdBy === userId;
+  const viewerAccepted =
+    members.find((member) => member.userId === userId)?.applicationStatus ===
+    "accepted";
   let requests: RequestCardView[] = [];
   if (isOwner) {
     const rows = await db
@@ -285,6 +313,9 @@ export async function getTeamForUser(
       isOwner: member.userId === team.createdBy,
       isMe: member.userId === userId,
       ...(isOwner ? { userId: member.userId } : {}),
+      ...(viewerAccepted
+        ? { status: memberStatus(member.applicationStatus) }
+        : {}),
     })),
     requests,
     pendingCount: requests.length,
@@ -302,6 +333,7 @@ export async function listPublicTeams(
       memberId: teamMembers.userId,
       firstName: hackerApplications.firstName,
       userName: users.name,
+      applicationStatus: users.applicationStatus,
     })
     .from(teams)
     .innerJoin(teamMembers, eq(teamMembers.teamId, teams.id))
@@ -328,8 +360,12 @@ export async function listPublicTeams(
       ),
     );
 
-  const grouped = new Map<string, PublicTeamCard>();
+  const grouped = new Map<
+    string,
+    PublicTeamCard & { accepted: number; pending: number }
+  >();
   for (const row of rows) {
+    const decision = memberDecision(row.applicationStatus);
     const current = grouped.get(row.id);
     if (!current) {
       const request = viewerRequestState(
@@ -346,6 +382,10 @@ export async function listPublicTeams(
         requestStatus: request.requestStatus,
         requestId: request.requestId,
         cooldownUntil: request.cooldownUntil,
+        mostlyAccepted: false,
+        awaitingGrade: false,
+        accepted: decision === "accepted" ? 1 : 0,
+        pending: decision === "pending" ? 1 : 0,
       });
       continue;
     }
@@ -353,9 +393,18 @@ export async function listPublicTeams(
     current.spotsLeft = MAX_TEAM_SIZE - current.memberCount;
     current.memberFirstNames.push(displayName(row.firstName, row.userName));
     if (row.memberId === viewerId) current.mine = true;
+    if (decision === "accepted") current.accepted += 1;
+    else if (decision === "pending") current.pending += 1;
   }
 
-  return Array.from(grouped.values());
+  return Array.from(grouped.values()).map(({ accepted, pending, ...card }) => ({
+    ...card,
+    ...teamAcceptance({
+      members: card.memberCount,
+      accepted,
+      pending,
+    }),
+  }));
 }
 
 export async function listMyRequests(userId: string): Promise<MyRequestView[]> {
@@ -507,6 +556,16 @@ async function setIsTeam(
     .where(eq(hackerApplications.userId, userId));
 }
 
+async function teamNameTaken(name: string, exceptTeamId?: string) {
+  const sameName = sql`lower(${teams.name}) = lower(${name})`;
+  const [row] = await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(exceptTeamId ? and(sameName, ne(teams.id, exceptTeamId)) : sameName)
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function createTeam(
   userId: string,
   name: string,
@@ -514,8 +573,8 @@ export async function createTeam(
   lookingFor: string,
 ): Promise<Result> {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 60) {
-    return { success: false, message: "Team name must be 1 to 60 characters." };
+  if (trimmed.length < 3 || trimmed.length > 60) {
+    return { success: false, message: "Team name must be 3 to 60 characters." };
   }
   const note = cleanNote(lookingFor, LOOKING_FOR_LIMIT);
   if (!note.ok) {
@@ -531,6 +590,8 @@ export async function createTeam(
     .where(eq(teamMembers.userId, userId));
   if (existing)
     return { success: false, message: "Leave your current team first." };
+  if (await teamNameTaken(trimmed))
+    return { success: false, message: "A team already has that name." };
 
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -590,8 +651,8 @@ export async function updateTeamSettings(
   lookingFor: string,
 ): Promise<Result> {
   const trimmed = name.trim();
-  if (!trimmed || trimmed.length > 60) {
-    return { success: false, message: "Team name must be 1 to 60 characters." };
+  if (trimmed.length < 3 || trimmed.length > 60) {
+    return { success: false, message: "Team name must be 3 to 60 characters." };
   }
   const note = cleanNote(lookingFor, LOOKING_FOR_LIMIT);
   if (!note.ok) {
@@ -606,6 +667,12 @@ export async function updateTeamSettings(
       success: false,
       message: "Only the team owner can change these settings.",
     };
+  if (
+    trimmed.toLowerCase() !== team.name.trim().toLowerCase() &&
+    (await teamNameTaken(trimmed, team.id))
+  ) {
+    return { success: false, message: "A team already has that name." };
+  }
 
   const [saved] = await db
     .update(teams)
@@ -922,7 +989,12 @@ export async function decideTeamRequest(
             teamName: team.name,
           }
         : undefined;
-      return { success: true as const, message: "They're on the team.", mail };
+      return {
+        success: true as const,
+        message: "They're on the team.",
+        mail,
+        userId: request.userId,
+      };
     });
   } catch (error) {
     console.error("Decide team request failed:", error);

@@ -28,23 +28,27 @@ export const ApplicationCard = ({
     icon: Icon,
     disabled,
     href,
+    ineligible = false,
   } = application;
 
   const isExternalLink = href.startsWith("http");
+  const canOpen = !disabled && !alreadyApplied && !ineligible && !!href;
 
   return (
     <div
       className={cn(
-        "group hover:border-primary/40 relative block overflow-hidden rounded-xl border border-border bg-surface p-6 backdrop-blur-sm transition-all duration-500 shadow-card hover:-translate-y-0.5 hover:shadow-float",
-        disabled && "bg-backgroundMuted/60 shadow-none",
-        alreadyApplied && "border-primary/50 cursor-default",
+        "relative block overflow-hidden rounded-xl border border-border bg-surface p-6 shadow-card",
+        canOpen &&
+          "group hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-float",
+        (disabled || ineligible) && "cursor-default",
+        alreadyApplied && "cursor-default border-primary/50",
       )}
+      aria-disabled={disabled || ineligible || undefined}
     >
-
-      {!alreadyApplied && (
+      {canOpen && (
         <Link
-          href={disabled ? "" : href}
-          className={`absolute inset-0 z-20 ${disabled ? "cursor-not-allowed" : "cursor-pointer"}`}
+          href={href}
+          className="absolute inset-0 z-20 cursor-pointer"
           aria-label={`Apply for ${title}`}
           {...(isExternalLink && {
             target: "_blank",
@@ -53,11 +57,21 @@ export const ApplicationCard = ({
         />
       )}
       {alreadyApplied && (
-        <div className="border-primary/30 bg-primary/20 text-primary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
+        <div className="border-primary/30 bg-primary/15 text-primary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
           Applied
         </div>
       )}
-      <div className={cn("pointer-events-none relative z-10", alreadyApplied && "pr-20")}>
+      {ineligible && (
+        <div className="border-border bg-backgroundMuted text-textPrimary pointer-events-none absolute top-4 right-4 z-20 rounded-full border px-2.5 py-1 text-xs font-semibold">
+          Not eligible
+        </div>
+      )}
+      <div
+        className={cn(
+          "pointer-events-none relative z-10",
+          (alreadyApplied || ineligible) && "pr-24",
+        )}
+      >
         <ApplicationCardHeader
           title={
             <div className="flex items-center gap-2">
@@ -74,11 +88,17 @@ export const ApplicationCard = ({
           icon={Icon}
         />
 
-        <ApplicationCardStatus
-          status={status}
-          deadline={deadline}
-          phase={phase}
-        />
+        {ineligible ? (
+          <p className="text-sm font-medium text-textPrimary">
+            Because you are a hacker
+          </p>
+        ) : (
+          <ApplicationCardStatus
+            status={status}
+            deadline={deadline}
+            phase={phase}
+          />
+        )}
       </div>
 
       {alreadyApplied && (

@@ -3,33 +3,34 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
 import { getApplications } from "@/config/applications";
+import { phaseShareCopy } from "@/config/phase-copy";
 import { hackathonYear } from "@/config/site";
 import { getPhaseState } from "@/lib/phase";
 import { BackButton } from "@/components/ui/back-button";
 import { ApplicationCard } from "@/components/applications/ApplicationCard";
 import PageWrapper from "@/components/PageWrapper";
 
-export const metadata: Metadata = {
-  title: "Applications - Apply to Hack Canada",
-  description: `Apply to Hack Canada ${hackathonYear}! Submit your hacker application, mentor application, or judge application. Official HC applications portal for Canada's premier student hackathon.`,
-  openGraph: {
-    title: `Hack Canada ${hackathonYear} Applications | HC Apps Portal`,
-    description:
-      "Apply now to join 500+ hackers at Hack Canada! Submit your application for hacker, mentor, or judge positions through the official portal.",
-  },
-  keywords: [
-    "Hack Canada applications",
-    "HC applications",
-    "Hack Canada apply",
-    "hackathon application",
-    "apply Hack Canada",
-    "HC apply",
-    "Hack Canada hacker application",
-    "Hack Canada registration",
-    "hackathon registration Canada",
-    `Hack Canada ${hackathonYear} apply`,
-  ],
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { phase } = await getPhaseState();
+  const copy = phaseShareCopy[phase];
+  return {
+    title: copy.applicationsTitle,
+    description: copy.applicationsDescription,
+    openGraph: {
+      title: copy.applicationsTitle,
+      description: copy.applicationsDescription,
+    },
+    keywords: [
+      "Hack Canada applications",
+      "HC applications",
+      "hackathon application",
+      "Hack Canada hacker application",
+      "Hack Canada registration",
+      "hackathon registration Canada",
+      `Hack Canada ${hackathonYear}`,
+    ],
+  };
+}
 
 const ApplicationPage = async () => {
   const user = await getCurrentUser();
@@ -45,6 +46,10 @@ const ApplicationPage = async () => {
   const applications = getApplications(
     phaseState.phase,
     new Date(phaseState.dates.registrationClose),
+  ).map((application) =>
+    user.role === "hacker" && application.title === "Volunteer Applications"
+      ? { ...application, href: "", disabled: true, ineligible: true }
+      : application,
   );
   const currentPhase = phaseState.phase;
 
@@ -84,7 +89,7 @@ const ApplicationsOpenHeader = () => {
           Applications
         </h1>
       </div>
-      <p className="text-textMuted max-md:text-sm">
+      <p className="text-textSecondary max-md:text-sm">
         Hack Canada {hackathonYear} applications are live!
         <br /> Don&apos;t miss your chance to join 500+ hackers for an epic
         weekend of innovation and fun.
@@ -93,39 +98,39 @@ const ApplicationsOpenHeader = () => {
   );
 };
 
-const ApplicationsClosedHeader = ({ phase }: { phase: string }) => {
-  // Dynamic title and message based on phase
-  const getHeaderContent = () => {
-    switch (phase) {
-      case "pre-registration":
-        return {
-          title: "Applications open soon",
-          message: `Hack Canada ${hackathonYear} applications open soon. Check back here when they do.`,
-        };
-      case "pre-event":
-        return {
-          title: "Applications are closed",
-          message: `Decisions are out. If you were accepted, your home page has everything you need for the weekend.`,
-        };
-      case "during-event":
-        return {
-          title: "Applications are closed",
-          message: `Hack Canada ${hackathonYear} is happening now. Applications for next year open in the fall.`,
-        };
-      case "post-event":
-        return {
-          title: "Thanks for coming",
-          message: `Thanks for being part of Hack Canada ${hackathonYear}. We hope to see you at Hack Canada ${hackathonYear + 1}.`,
-        };
-      default:
-        return {
-          title: "Applications are closed",
-          message: `Applications for Hack Canada ${hackathonYear} are closed for now.`,
-        };
-    }
-  };
+function closedCopy(phase: string) {
+  switch (phase) {
+    case "pre-registration":
+      return {
+        title: "Applications open soon",
+        message: `Hack Canada ${hackathonYear} applications open soon. Check back here when they do.`,
+      };
+    case "pre-event":
+      return {
+        title: "Applications are closed",
+        message:
+          "Decisions are sent out on a rolling basis. Keep an eye on your home page for updates.",
+      };
+    case "during-event":
+      return {
+        title: "Applications are closed",
+        message: `Hack Canada ${hackathonYear} is happening now. Applications for next year open in the fall.`,
+      };
+    case "post-event":
+      return {
+        title: "Thanks for coming",
+        message: `Thanks for being part of Hack Canada ${hackathonYear}. We hope to see you at Hack Canada ${hackathonYear + 1}.`,
+      };
+    default:
+      return {
+        title: "Applications are closed",
+        message: `Applications for Hack Canada ${hackathonYear} are closed for now.`,
+      };
+  }
+}
 
-  const { title, message } = getHeaderContent();
+const ApplicationsClosedHeader = ({ phase }: { phase: string }) => {
+  const { title, message } = closedCopy(phase);
 
   return (
     <header className="mb-8 space-y-2">

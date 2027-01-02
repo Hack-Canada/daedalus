@@ -2,21 +2,26 @@ import { statusIcons, statusStyles } from "@/config/status";
 import { cn } from "@/lib/utils";
 
 import { AcceptedContent } from "./status/AcceptedContent";
+import { RejectedContent, WaitlistedContent } from "./status/DecisionCards";
 import {
   CancelledContent,
   ComingSoonContent,
   NotAppliedContent,
   PendingContent,
-  RejectedContent,
-  WaitlistedContent,
 } from "./status/StatusContent";
 
 interface ApplicationStatusProps {
   status: ApplicationStatus | "coming_soon";
   role: UserRole;
+  acceptedAt?: string | null;
+  canEarnProfile?: boolean;
 }
 
-export const ApplicationStatus = ({ status, role }: ApplicationStatusProps) => {
+export const ApplicationStatus = ({ status, role, acceptedAt, canEarnProfile }: ApplicationStatusProps) => {
+  if (status === "accepted") return <AcceptedContent role={role} acceptedAt={acceptedAt} canEarnProfile={canEarnProfile} />;
+  if (status === "rejected") return <RejectedContent />;
+  if (status === "waitlisted") return <WaitlistedContent />;
+
   const Icon = statusIcons[status];
 
   const renderContent = () => {
@@ -27,12 +32,6 @@ export const ApplicationStatus = ({ status, role }: ApplicationStatusProps) => {
         return <NotAppliedContent />;
       case "pending":
         return <PendingContent />;
-      case "accepted":
-        return <AcceptedContent role={role} />;
-      case "rejected":
-        return <RejectedContent />;
-      case "waitlisted":
-        return <WaitlistedContent />;
       case "cancelled":
         return <CancelledContent />;
     }

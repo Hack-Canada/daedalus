@@ -64,10 +64,10 @@ export function ProfileIntegrations({
   };
 
   return (
-    <div className="h-auto rounded-lg border p-2.5 transition-[height] md:p-4">
+    <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <FormLabel className="text-lg">Social Integrations</FormLabel>
+          <FormLabel>Social Integrations</FormLabel>
           <FormDescription>
             Connect your social media accounts and websites (max{" "}
             {MAX_INTEGRATIONS})
@@ -102,8 +102,7 @@ export function ProfileIntegrations({
           }}
           className="mt-4"
         >
-          <div className="rounded-lg border p-4 shadow-xs transition-shadow hover:shadow-md">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
               <FormField
                 control={control}
                 name={`integrations.${index}.platform`}
@@ -151,7 +150,6 @@ export function ProfileIntegrations({
                 <span className="mr-2 sm:hidden">Remove</span>
                 <Trash2 className="h-4 w-4" />
               </Button>
-            </div>
           </div>
         </motion.div>
       ))}

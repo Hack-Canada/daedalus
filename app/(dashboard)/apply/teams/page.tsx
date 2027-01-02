@@ -62,7 +62,7 @@ export default async function TeamsPage() {
       backHref={backHref}
     >
       <div className="space-y-10">
-        <TeamChoices />
+        <TeamChoices open={open} />
         <MyRequests requests={requests} open />
       </div>
     </TeamPage>

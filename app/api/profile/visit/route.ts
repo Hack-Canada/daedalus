@@ -1,20 +1,19 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { eq, sql, and, count } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
+import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
-import {
-  pointsBannedUsers,
-  pointsTransactions,
-  profileVisits,
-  userBalance,
-} from "@/lib/db/schema";
+import { pointsTransactions, profileVisits } from "@/lib/db/schema";
+import { PROFILE_VISIT_POINTS } from "@/lib/profile-reward";
 
-const VISITS_PER_POINT = 4;
+// Kept on the server so the cap never reaches the browser.
+const PROFILE_VISIT_POINTS_CAP = 50;
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const visitSchema = z.object({
   visitedUserId: z.string().uuid(),
@@ -90,112 +89,72 @@ export async function POST(
       );
     }
 
-    // Check if visitor is banned from earning points
-    const [banned] = await db
-      .select()
-      .from(pointsBannedUsers)
-      .where(eq(pointsBannedUsers.userId, visitorId));
+    const { newVisit, totalVisits, pointsAwarded } = await db.transaction(
+      async (tx) => {
+        // Also rejects people banned from earning points.
+        await lockBalance(tx, visitorId);
+        // The unique index on visitor and visited makes each person count once.
+        const inserted = await tx
+          .insert(profileVisits)
+          .values({ visitorId, visitedUserId })
+          .onConflictDoNothing()
+          .returning({ id: profileVisits.id });
+        const [visits] = await tx
+          .select({ count: count() })
+          .from(profileVisits)
+          .where(eq(profileVisits.visitorId, visitorId));
 
-    if (banned) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "You are banned from earning points",
-          error: "User banned",
-        },
-        { status: 403 },
-      );
-    }
-
-    // Check if already visited this profile
-    const [existingVisit] = await db
-      .select()
-      .from(profileVisits)
-      .where(
-        and(
-          eq(profileVisits.visitorId, visitorId),
-          eq(profileVisits.visitedUserId, visitedUserId),
-        ),
-      );
-
-    if (existingVisit) {
-      // Already visited, get current count
-      const [visitCount] = await db
-        .select({ count: count() })
-        .from(profileVisits)
-        .where(eq(profileVisits.visitorId, visitorId));
-
-      return NextResponse.json({
-        success: true,
-        message: "Profile already visited",
-        data: {
-          newVisit: false,
-          totalVisits: visitCount.count,
-          pointsAwarded: 0,
-        },
-      });
-    }
-
-    // Record new visit and potentially award points
-    return await db.transaction(async (tx) => {
-      // Insert the new visit
-      await tx.insert(profileVisits).values({
-        visitorId,
-        visitedUserId,
-      });
-
-      // Get new total count
-      const [visitCount] = await tx
-        .select({ count: count() })
-        .from(profileVisits)
-        .where(eq(profileVisits.visitorId, visitorId));
-
-      const totalVisits = visitCount.count;
-      let pointsAwarded = 0;
-
-      // Award 1 point for every VISITS_PER_POINT visits
-      if (totalVisits % VISITS_PER_POINT === 0) {
-        pointsAwarded = 1;
-
-        // Update user balance
-        await tx
-          .insert(userBalance)
-          .values({
-            userId: visitorId,
-            points: 1,
-          })
-          .onConflictDoUpdate({
-            target: userBalance.userId,
-            set: {
-              points: sql`${userBalance.points} + 1`,
-            },
-          });
-
-        // Log the transaction
-        await tx.insert(pointsTransactions).values({
-          userId: visitorId,
-          points: 1,
-          referenceId: visitedUserId,
-          metadata: {
-            type: "profile_visit_reward",
-            visitCount: totalVisits,
-          },
-        });
-      }
-
-      return NextResponse.json({
-        success: true,
-        message: pointsAwarded > 0
-          ? `Profile visit recorded! You earned ${pointsAwarded} point for visiting ${VISITS_PER_POINT} profiles!`
-          : `Profile visit recorded! Visit ${VISITS_PER_POINT - (totalVisits % VISITS_PER_POINT)} more profiles to earn a point.`,
-        data: {
-          newVisit: true,
-          totalVisits,
+        let pointsAwarded = 0;
+        if (inserted.length > 0) {
+          const [earned] = await tx
+            .select({
+              points: sql<number>`coalesce(sum(${pointsTransactions.points}), 0)`,
+            })
+            .from(pointsTransactions)
+            .where(
+              and(
+                eq(pointsTransactions.userId, visitorId),
+                sql`${pointsTransactions.metadata}->>'type' = 'profile_visit_reward'`,
+              ),
+            );
+          if (Number(earned?.points ?? 0) < PROFILE_VISIT_POINTS_CAP) {
+            pointsAwarded = PROFILE_VISIT_POINTS;
+            await movePoints(tx, visitorId, pointsAwarded, visitedUserId, {
+              type: "profile_visit_reward",
+              visitCount: visits.count,
+            });
+          }
+        }
+        return {
+          newVisit: inserted.length > 0,
+          totalVisits: visits.count,
           pointsAwarded,
-        },
-      });
+        };
+      },
+    );
+
+    if (pointsAwarded > 0) after(() => syncWalletPoints([visitorId]));
+    return NextResponse.json({
+      success: true,
+      message: !newVisit
+        ? "Profile already visited"
+        : pointsAwarded > 0
+          ? `+${pointsAwarded} point! You've met ${totalVisits} ${totalVisits === 1 ? "hacker" : "hackers"}.`
+          : `You've met ${totalVisits} hackers.`,
+      data: {
+        newVisit,
+        totalVisits,
+        pointsAwarded,
+      },
     });
   } catch (error) {
+    if (error instanceof LedgerError) {
+      return NextResponse.json(
+        { success: false, message: error.message, error: error.message },
+        { status: error.status },
+      );
+    }
+
     console.error("Profile visit error:", error);
 
     if (error instanceof z.ZodError) {

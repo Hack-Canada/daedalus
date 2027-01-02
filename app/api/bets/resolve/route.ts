@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { eq } from "drizzle-orm";
@@ -9,6 +9,10 @@ import { betMarkets, bets } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
 import { LedgerError, lockBalance, movePoints } from "@/lib/betting/ledger";
 import { fail, handleError } from "@/lib/betting/respond";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
+
+// Leaves time to update every winner's wallet pass after responding.
+export const maxDuration = 60;
 
 const schema = z.object({
   marketId: z.string().min(1),
@@ -23,6 +27,7 @@ export async function POST(req: NextRequest) {
     if (!user?.id || !isOrganizer(user.role)) return fail("Only organizers can settle markets", 401);
     const { marketId, outcome } = schema.parse(await req.json());
 
+    const winners: string[] = [];
     const paid = await db.transaction(async (tx) => {
       const [market] = await tx
         .select()
@@ -60,6 +65,7 @@ export async function POST(req: NextRequest) {
             question: market.question,
           });
           paidOut += payout;
+          winners.push(b.userId);
         }
       }
 
@@ -70,6 +76,7 @@ export async function POST(req: NextRequest) {
       return paidOut;
     });
 
+    after(() => syncWalletPoints(winners));
     return NextResponse.json({ success: true, message: `Settled. Paid out ${paid} points.`, data: { paid } });
   } catch (error) {
     return handleError(error, "Bet resolve error:");

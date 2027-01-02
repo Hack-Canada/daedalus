@@ -44,7 +44,19 @@ export function loadFont(family: string, weight: number) {
   return font;
 }
 
-export function Cloud({ x, y, s }: { x: number; y: number; s: number }) {
+export function Cloud({
+  x,
+  y,
+  s,
+  color = "#fff",
+  opacity = 0.75,
+}: {
+  x: number;
+  y: number;
+  s: number;
+  color?: string;
+  opacity?: number;
+}) {
   const puff = (left: number, top: number, w: number, h: number) => (
     <div
       style={{
@@ -54,7 +66,7 @@ export function Cloud({ x, y, s }: { x: number; y: number; s: number }) {
         width: w * s,
         height: h * s,
         borderRadius: 9999,
-        background: "#fff",
+        background: color,
       }}
     />
   );
@@ -67,7 +79,7 @@ export function Cloud({ x, y, s }: { x: number; y: number; s: number }) {
         width: 240 * s,
         height: 100 * s,
         display: "flex",
-        opacity: 0.75,
+        opacity,
       }}
     >
       {puff(0, 44, 240, 56)}

@@ -64,6 +64,15 @@ const AVATAR_COLORS = [
   "bg-[#F6DC8C]",
 ];
 
+function memberStatusLabel(status: ApplicationStatus) {
+  if (status === "accepted") return "Accepted";
+  if (status === "pending") return "Pending";
+  if (status === "rejected") return "Rejected";
+  if (status === "waitlisted") return "Waitlisted";
+  if (status === "cancelled") return "Cancelled";
+  return "Not applied";
+}
+
 export function TeamManage({
   team,
   answersOpen,
@@ -127,10 +136,18 @@ export function TeamManage({
   const openSpots = Math.max(0, MAX_TEAM_SIZE - team.members.length);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="space-y-6">
-        <TeamAnswers team={team} open={answersOpen} />
-      </div>
+    <div
+      className={
+        answersOpen
+          ? "grid grid-cols-[minmax(0,1fr)] items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
+          : "max-w-xl"
+      }
+    >
+      {answersOpen && (
+        <div className="space-y-6">
+          <TeamAnswers team={team} open />
+        </div>
+      )}
 
       <aside className="space-y-8" aria-label="Team tools">
         <section
@@ -202,9 +219,16 @@ export function TeamManage({
               {team.members.length} of {MAX_TEAM_SIZE}
             </span>
           </h2>
-          <p className="-mt-1 text-xs text-textMuted">
-            We review teams as a whole, so your whole team gets in together.
-          </p>
+          {answersOpen && !team.members.some((member) => member.status) && (
+            <p className="-mt-1 text-xs text-textMuted">
+              We review teams as a whole, so your whole team gets in together.
+            </p>
+          )}
+          {team.members.some((member) => member.status === "pending") && (
+            <p className="-mt-1 text-xs text-textMuted">
+              Decisions are taken on a rolling basis.
+            </p>
+          )}
           <ul className="space-y-2">
             {team.members.map((member, index) => (
               <li
@@ -224,8 +248,12 @@ export function TeamManage({
                       <span className="text-textMuted"> (you)</span>
                     )}
                   </span>
-                  {member.isOwner && (
-                    <span className="block text-sm text-textMuted">Owner</span>
+                  {(member.isOwner || member.status) && (
+                    <span className="block text-sm text-textMuted">
+                      {member.isOwner && "Owner"}
+                      {member.isOwner && member.status && " · "}
+                      {member.status && memberStatusLabel(member.status)}
+                    </span>
                   )}
                 </span>
                 {team.isOwner && member.userId && !member.isMe && (
@@ -254,7 +282,7 @@ export function TeamManage({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="min-h-9 px-2 text-xs hover:text-red-300"
+                      className="min-h-9 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                       disabled={pending}
                       onClick={() => {
                         if (
@@ -358,7 +386,9 @@ export function TeamManage({
                   <Input
                     id="settings-name"
                     value={name}
+                    minLength={3}
                     maxLength={60}
+                    required
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}
                   />
@@ -430,7 +460,9 @@ export function TeamManage({
             onClick={() => {
               const prompt =
                 team.members.length <= 1
-                  ? "You are the last member. Leaving deletes the team and its answers."
+                  ? answersOpen
+                    ? "You are the last member. Leaving deletes the team and its answers."
+                    : "You are the last member. Leaving deletes the team."
                   : team.isOwner
                     ? "Leave this team? Ownership moves to the teammate who joined first."
                     : "Leave this team?";

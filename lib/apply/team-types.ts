@@ -34,6 +34,10 @@ export type PublicTeamCard = {
   requestStatus: "pending" | null;
   requestId: string | null;
   cooldownUntil: string | null;
+  // At least half the members are accepted.
+  mostlyAccepted: boolean;
+  // Not there yet, but pending applications could still get them over half.
+  awaitingGrade: boolean;
 };
 
 export type InvitePreview = {
@@ -83,6 +87,8 @@ export type TeamMemberView = {
   isOwner: boolean;
   isMe: boolean;
   userId?: string;
+  // Set only when the viewer is accepted, so other members never receive it.
+  status?: ApplicationStatus;
 };
 
 export type MyTeamView = {

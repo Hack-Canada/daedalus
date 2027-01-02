@@ -10,14 +10,15 @@ import { Button } from "./ui/button";
 
 type Props = {
   points?: number | null;
+  showTravel?: boolean;
 };
 
-const Navbar = ({ points }: Props) => {
+const Navbar = ({ points, showTravel = false }: Props) => {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
     <>
-      <nav className="fixed top-0 z-40 flex h-16 w-full items-center border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
+      <nav data-mobile-navbar className="fixed top-0 z-40 flex h-16 w-full items-center border-b border-border bg-background/90 px-4 backdrop-blur-md sm:px-6 lg:hidden">
         <div className="flex w-full items-center justify-between gap-3">
           <SidebarLogo />
           <div className="flex items-center gap-2">
@@ -35,7 +36,7 @@ const Navbar = ({ points }: Props) => {
         </div>
       </nav>
 
-      <MobileMenu isOpen={isOpen} setIsOpen={setIsOpen} />
+      <MobileMenu isOpen={isOpen} setIsOpen={setIsOpen} showTravel={showTravel} />
     </>
   );
 };

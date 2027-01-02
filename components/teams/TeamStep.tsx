@@ -74,7 +74,7 @@ export function TeamStep({
         including you. Start one or ask to join one. The owner accepts you
         before you are on it.
       </p>
-      <TeamChoices />
+      <TeamChoices open={open} />
       <MyRequests requests={requests} open={open} />
     </div>
   );

@@ -1,10 +1,13 @@
 import { revalidatePath } from "next/cache";
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/auth";
 
 import { ApiResponse } from "@/types/api";
 import { upsertProfile } from "@/lib/db/queries/profile";
+import { awardProfileComplete } from "@/lib/db/queries/profile-reward";
+import { isProfileComplete } from "@/lib/profile-reward";
 import { profileSchema } from "@/lib/validations/profile";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 // Simple in-memory rate limiting
 const RATE_LIMIT_WINDOW = 60 * 1000; // 1 minute
@@ -86,9 +89,20 @@ export async function PUT(
     await upsertProfile(user.id, validatedFields.data);
     revalidatePath("/profile/edit");
 
-    return NextResponse.json<ApiResponse>({
+    const userId = user.id;
+    const pointsAwarded =
+      user.role === "hacker" && isProfileComplete(validatedFields.data)
+        ? await awardProfileComplete(userId)
+        : 0;
+    if (pointsAwarded > 0) after(() => syncWalletPoints([userId]));
+
+    return NextResponse.json<ApiResponse<{ pointsAwarded: number }>>({
       success: true,
-      message: "Profile updated successfully",
+      message:
+        pointsAwarded > 0
+          ? `Profile complete! You got ${pointsAwarded} points.`
+          : "Profile saved",
+      data: { pointsAwarded },
     });
   } catch (error) {
     console.error("[PROFILE_UPDATE]", error);

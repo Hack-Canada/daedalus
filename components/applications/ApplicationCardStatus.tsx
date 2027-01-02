@@ -12,7 +12,6 @@ export const ApplicationCardStatus = ({
   deadline,
   phase,
 }: ApplicationCardStatusProps) => {
-  // Dynamic message based on phase when status is closed
   const getClosedMessage = () => {
     if (phase === "post-event") {
       return "Hackathon concluded";
@@ -26,31 +25,28 @@ export const ApplicationCardStatus = ({
         <div
           className={cn(
             "h-2 w-2 rounded-full",
-            status === "open" &&
-              "bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]",
-            status === "closed" &&
-              "bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.5)]",
-            status === "coming soon" &&
-              "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]",
+            status === "open" && "bg-[#176b3a] dark:bg-[#7ddea8]",
+            status === "closed" && "bg-[#b42318] dark:bg-[#fda4af]",
+            status === "coming soon" && "bg-goldInk dark:bg-gold",
           )}
         />
         <span
           className={cn(
-            "text-xs font-medium capitalize md:text-sm",
-            status === "open" && "text-emerald-400",
-            status === "closed" && "text-rose-400",
-            status === "coming soon" && "text-amber-400",
+            "text-xs font-semibold capitalize md:text-sm",
+            status === "open" && "text-[#176b3a] dark:text-[#7ddea8]",
+            status === "closed" && "text-[#b42318] dark:text-[#fda4af]",
+            status === "coming soon" && "text-goldInk dark:text-gold",
           )}
         >
           {status}
         </span>
       </div>
       {status === "closed" ? (
-        <span className="text-xs text-textMuted sm:text-right md:text-sm">
+        <span className="text-xs text-textSecondary sm:text-right md:text-sm">
           {getClosedMessage()}
         </span>
       ) : deadline ? (
-        <span className="text-xs text-textMuted sm:text-right md:text-sm">
+        <span className="text-xs text-textSecondary sm:text-right md:text-sm">
           Deadline: {deadline}
         </span>
       ) : null}

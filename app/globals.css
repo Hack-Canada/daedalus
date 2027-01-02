@@ -385,3 +385,14 @@
   }
 }
 
+/* Mobile navbar is fixed at the top, so the site banner sits under it unless offset. */
+@media (width < 64rem) {
+  body:has([data-mobile-navbar]) [data-site-banner] {
+    margin-top: 4rem;
+  }
+
+  body:has([data-mobile-navbar]):has([data-site-banner]) [data-dashboard-main] {
+    padding-top: 0;
+  }
+}
+

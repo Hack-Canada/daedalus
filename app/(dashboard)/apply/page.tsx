@@ -9,7 +9,6 @@ import { getPhaseState } from "@/lib/phase";
 import { ApplyMark } from "@/components/apply/ApplyMark";
 import { ApplyPicker } from "@/components/apply/ApplyPicker";
 import { ApplySubmitted } from "@/components/apply/ApplySubmitted";
-import { EmptyPage } from "@/components/EmptyPage";
 
 export const metadata: Metadata = {
   title: "Apply",
@@ -31,6 +30,10 @@ export default async function ApplyPage({
     user.status !== "not_applied" ||
     application?.submissionStatus === "submitted";
 
+  if (!open && application?.submissionStatus === "submitted") {
+    redirect("/apply/review");
+  }
+
   if (phase === "pre-registration" && !submitted) {
     return (
       <div className="flex h-dvh items-center justify-center px-6 text-center">
@@ -48,14 +51,7 @@ export default async function ApplyPage({
     );
   }
 
-  if (!open && !submitted) {
-    return (
-      <EmptyPage
-        title="Applications Closed"
-        message="Hacker applications are currently closed. Check back during the registration period."
-      />
-    );
-  }
+  if (!open) redirect("/applications");
 
   if (submitted) {
     const [team, requests] = await Promise.all([

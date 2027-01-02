@@ -6,7 +6,7 @@ export const teamSettingsSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "Team name must be 1 to 60 characters.")
+    .min(3, "Team name must be 3 to 60 characters.")
     .max(60),
   isPublic: z.boolean(),
   lookingFor: z.string().max(LOOKING_FOR_LIMIT).optional(),

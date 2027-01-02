@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import NextAuth, { DefaultSession } from "next-auth";
 
 import authConfig from "./auth.config";
+import { consumeAcceptanceGrant } from "./lib/acceptance-grant";
 import { db } from "./lib/db";
 import { users } from "./lib/db/schema";
 import {
@@ -53,9 +54,17 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     strategy: "jwt",
   },
   callbacks: {
-    async signIn({ account, user }) {
+    async signIn({ account, user, profile }) {
       if (account?.provider !== "credentials") {
         const { features } = await getPhaseState();
+        if (
+          account?.provider === "google" &&
+          profile &&
+          "email_verified" in profile &&
+          profile.email_verified === false
+        ) {
+          return false;
+        }
         if (!features.oauthSignIn) return false;
 
         const email = user.email;
@@ -65,6 +74,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         if (!existingUser && !features.userRegistration) return false;
         if (existingUser && !existingUser.emailVerified) {
           await markOauthEmailVerified(existingUser.id);
+          // Unverified password accounts were never proven. Google just proved the email.
+          if (account?.provider === "google" && existingUser.password) {
+            await db
+              .update(users)
+              .set({ password: null })
+              .where(eq(users.id, existingUser.id));
+          }
         }
 
         return true;
@@ -163,7 +179,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   events: {
     async createUser({ user }) {
-      if (user.id) await markOauthEmailVerified(user.id);
+      if (!user.id) return;
+      await markOauthEmailVerified(user.id);
+      if (user.email) await consumeAcceptanceGrant(user.id, user.email);
     },
   },
   ...authConfig,

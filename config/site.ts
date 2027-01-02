@@ -4,24 +4,17 @@ export const hackathonYear = 2027;
 export const eventDatesLabel = "January 8–10, 2027";
 export const eventVenue = "University of Toronto";
 
-const description = `Apply to Hack Canada ${hackathonYear}, an in-person student hackathon at the ${eventVenue} on ${eventDatesLabel}. Apply solo or with your team, and follow your application here.`;
-
 export const siteConfig = {
   metadataBase: new URL("https://app.hackcanada.org"),
   title: `Hack Canada ${hackathonYear}`,
-  description,
   openGraph: {
-    title: `Apply to Hack Canada ${hackathonYear}`,
-    description,
-    type: "website",
+    type: "website" as const,
     locale: "en_CA",
     siteName: "Hack Canada",
   },
   twitter: {
     card: "summary_large_image" as const,
     site: "@hack_canada_",
-    title: `Apply to Hack Canada ${hackathonYear}`,
-    description,
   },
   keywords: [
     // Primary brand keywords
@@ -108,11 +101,6 @@ export const siteConfig = {
 
 // URLs and external links
 export const discordInviteUrl: string = "https://discord.gg/52Ev4CCUxe";
-export const hackathonsCanadaDiscordUrl: string =
-  "https://discord.gg/52Ev4CCUxe";
 export const viewProjectsUrl: string = "https://hack-canada-2026.devpost.com/";
-export const hackerPackageUrl: string =
-  "https://hack-canada-2026.notion.site/Hack-Canada-2026-Hacker-Package-2de5d88c3a2180aaa469e760de714317#3165d88c3a2180fa9fc0e4f75ebf34e0";
-export const devpostUrl: string = "https://hack-canada-2026.devpost.com/";
 export const eventGalleryUrl: string =
   process.env.NEXT_PUBLIC_GALLERY_URL || "";

@@ -2,10 +2,12 @@ import {
   Dices,
   Globe,
   CalendarDays,
+  Compass,
   Coins,
   Home,
   ListChecks,
   NotebookPen,
+  Plane,
   QrCode,
   ScanQrCode,
   ShoppingBag,
@@ -21,6 +23,9 @@ export type NavItem = {
   icon: LucideIcon;
   requiresVolunteer?: boolean;
   requiresOrganizer?: boolean;
+  requiresTravel?: boolean;
+  /** Only shown for these application statuses. */
+  forStatuses?: ApplicationStatus[];
   external?: boolean;
 };
 
@@ -34,10 +39,17 @@ export const navSections: NavSection[] = [
     items: [
       { name: "Home", href: "/", icon: Home },
       { name: "Profile", href: "/profile", icon: User },
-      { name: "Application review", href: "/apply/review", icon: NotebookPen },
+      { name: "Application review", href: "/apply/review#application", icon: NotebookPen },
+      {
+        name: "Explore",
+        href: "/applications",
+        icon: Compass,
+        forStatuses: ["not_applied", "rejected"],
+      },
+      { name: "Travel", href: "/travel", icon: Plane, requiresTravel: true },
       { name: "Team", href: "/apply/teams", icon: Users },
       { name: "Schedule", href: "/schedule", icon: CalendarDays },
-      { name: "QR Code", href: "/qr-code", icon: QrCode },
+      { name: "Pass", href: "/qr-code", icon: QrCode },
     ],
   },
   {

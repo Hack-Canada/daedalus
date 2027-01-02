@@ -27,6 +27,8 @@ export const users = pgTable("user", {
   decisionEmailSent: boolean("decisionEmailSent"),
   acceptedAt: timestamp("acceptedAt"),
   rsvpAt: timestamp("rsvpAt"),
+  cancelledAt: timestamp("cancelledAt"),
+  rsvpReminderSentAt: timestamp("rsvpReminderSentAt"),
   createdAt: timestamp("createdAt")
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
@@ -214,6 +216,10 @@ export const hackerApplications = pgTable("hackerApplication", {
     onDelete: "set null",
   }),
   travelReviewedAt: timestamp("travelReviewedAt"),
+  travelClaimAmount: integer("travelClaimAmount"),
+  travelClaimGas: integer("travelClaimGas"),
+  travelClaimOrigin: text("travelClaimOrigin"),
+  travelClaimSubmittedAt: timestamp("travelClaimSubmittedAt"),
 });
 
 export const teams = pgTable("team", {
@@ -335,6 +341,7 @@ export const rsvp = pgTable("rsvp", {
   dietaryRestrictions: text("dietaryRestrictions"),
   tshirtSize: text("tshirtSize").notNull(),
   agreeToTerms: boolean("agreeToTerms").notNull(),
+  travelTermsAgreed: boolean("travelTermsAgreed").notNull().default(false),
   mediaConsent: boolean("mediaConsent").notNull(),
   createdAt: timestamp("createdAt")
     .notNull()
@@ -464,7 +471,7 @@ export const schedule = pgTable("schedule", {
     .$defaultFn(() => crypto.randomUUID()),
   eventName: text("eventName").notNull(),
   eventDescription: text("eventDescription"),
-  type: text("type").notNull(), // "general" | "meals" | "ceremonies" | "workshops" | "fun"
+  type: text("type").notNull(), // "general" | "meals" | "ceremonies" | "workshops" | "fun" | "events"
   location: text("location"),
   startTime: timestamp("startTime").notNull(),
   endTime: timestamp("endTime").notNull(),
@@ -490,6 +497,11 @@ export const banners = pgTable("banner", {
   linkUrl: text("linkUrl"),
   isActive: boolean("isActive").notNull().default(true),
   expiresAt: timestamp("expiresAt"),
+  // Empty means everyone. Otherwise the visitor must match any listed audience.
+  audience: text("audience")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   createdAt: timestamp("createdAt")
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
@@ -785,3 +797,39 @@ export const miniGamePlays = pgTable("miniGamePlay", {
 });
 
 export type MiniGamePlay = typeof miniGamePlays.$inferSelect;
+
+export const acceptanceGrants = pgTable("acceptanceGrant", {
+  email: text("email").primaryKey(),
+  reason: text("reason").notNull(),
+  consumedAt: timestamp("consumedAt"),
+  userId: text("userId").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("createdAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type AcceptanceGrant = typeof acceptanceGrants.$inferSelect;
+
+export const walletPasses = pgTable("walletPass", {
+  id: text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
+  userId: text("userId")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  design: text("design").notNull(),
+  serialNumber: text("serialNumber"),
+  shareUrl: text("shareUrl"),
+  installEventAt: timestamp("installEventAt", { withTimezone: true }),
+  installRewarded: boolean("installRewarded").notNull().default(false),
+  status: text("status").notNull().default("pending"),
+  createdAt: timestamp("createdAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: timestamp("updatedAt")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type WalletPass = typeof walletPasses.$inferSelect;

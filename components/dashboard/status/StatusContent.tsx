@@ -1,6 +1,7 @@
 import React from "react";
 
 import { statusConfig } from "@/config/status";
+import { useHackathonPhase } from "@/hooks/useHackathonPhase";
 
 import ApplicationStatusHeader from "../ApplicationStatusHeader";
 import RestoreRSVP from "../RestoreRSVP";
@@ -49,6 +50,26 @@ export const StatusContent = ({
 
 // Not Applied Status
 export const NotAppliedContent = () => {
+  const { areApplicationsOpen } = useHackathonPhase();
+  if (!areApplicationsOpen) {
+    return (
+      <StatusContent
+        status="not_applied"
+        heading="Volunteer with us"
+        description="Hacker applications are closed. You can still volunteer and help run the weekend."
+        actions={
+          <StatusActions
+            primaryAction={{
+              href: "/applications",
+              label: "Explore",
+              variant: "primary",
+            }}
+          />
+        }
+      />
+    );
+  }
+
   const config = statusConfig.not_applied;
   return (
     <StatusContent
@@ -79,42 +100,6 @@ export const PendingContent = () => {
   return (
     <StatusContent
       status="pending"
-      heading={config.heading}
-      description={config.description}
-      actions={
-        <StatusActions
-          primaryAction={config.primaryAction}
-          secondaryAction={config.secondaryAction}
-        />
-      }
-    />
-  );
-};
-
-// Rejected Status
-export const RejectedContent = () => {
-  const config = statusConfig.rejected;
-  return (
-    <StatusContent
-      status="rejected"
-      heading={config.heading}
-      description={config.description}
-      actions={
-        <StatusActions
-          primaryAction={config.primaryAction}
-          secondaryAction={config.secondaryAction}
-        />
-      }
-    />
-  );
-};
-
-// Waitlisted Status
-export const WaitlistedContent = () => {
-  const config = statusConfig.waitlisted;
-  return (
-    <StatusContent
-      status="waitlisted"
       heading={config.heading}
       description={config.description}
       actions={

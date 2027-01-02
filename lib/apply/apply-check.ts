@@ -20,12 +20,12 @@ assert.equal(travelAmountError("nope"), "Enter a whole dollar amount.");
 assert.equal(safeCallbackUrl("/apply"), "/apply");
 assert.equal(safeCallbackUrl("/apply/normal?x=1"), "/apply/normal?x=1");
 assert.equal(safeCallbackUrl("/profile"), "/profile");
-assert.equal(safeCallbackUrl("/"), "/apply");
-assert.equal(safeCallbackUrl("//evil.com"), "/apply");
-assert.equal(safeCallbackUrl("https://evil.com"), "/apply");
-assert.equal(safeCallbackUrl("/sign-in"), "/apply");
-assert.equal(safeCallbackUrl("/email-verification/new-code"), "/apply");
-assert.equal(safeCallbackUrl(null), "/apply");
+assert.equal(safeCallbackUrl("/"), "/");
+assert.equal(safeCallbackUrl("//evil.com"), "/");
+assert.equal(safeCallbackUrl("https://evil.com"), "/");
+assert.equal(safeCallbackUrl("/sign-in"), "/");
+assert.equal(safeCallbackUrl("/email-verification/new-code"), "/");
+assert.equal(safeCallbackUrl(null), "/");
 
 assert.equal(isSocialUrl("github.com/hackcanada", ["github.com"]), true);
 assert.equal(isSocialUrl("https://evil.com/hackcanada", ["github.com"]), false);

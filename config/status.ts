@@ -7,6 +7,8 @@ import {
   Smile,
 } from "lucide-react";
 
+import { eventDatesLabel } from "@/config/site";
+
 interface ActionConfig {
   href: string;
   label: string;
@@ -24,24 +26,6 @@ interface StatusConfig {
   description: string;
   primaryAction?: ActionConfig;
   secondaryAction?: ActionConfig;
-}
-
-interface AcceptedStatusConfig {
-  heading?: never;
-  description?: never;
-  primaryAction?: never;
-  secondaryAction?: never;
-  hacker: {
-    heading: string;
-    description: string;
-    primaryAction: ActionConfig;
-  };
-  default: {
-    heading: string;
-    description: string;
-    primaryAction: ActionConfig;
-    secondaryAction: ActionConfig;
-  };
 }
 
 export const statusStyles = {
@@ -77,14 +61,14 @@ export const statusLabels = {
 export const statusConfig: Record<
   Exclude<ApplicationStatus | "coming_soon", "accepted">,
   StatusConfig
-> & { accepted: AcceptedStatusConfig } = {
+> = {
   coming_soon: {
     heading: "Something Awesome is Brewing! ✨",
     description:
       "We're cooking up something special! Applications will open soon — get ready to embark on an incredible hackathon adventure!",
     primaryAction: {
       href: "/applications",
-      label: "Explore Applications",
+      label: "Explore",
       variant: "primary",
     },
   },
@@ -103,71 +87,29 @@ export const statusConfig: Record<
     description:
       "Awesome work submitting your application! Our team is reviewing it with care. Hang tight — exciting news is on its way to your inbox soon!",
     primaryAction: {
-      href: "/apply",
+      href: "/apply/review",
       label: "View My Application",
       variant: "primary",
     },
     secondaryAction: {
       href: "/applications",
-      label: "Explore More",
+      label: "Explore",
       variant: "outline",
-    },
-  },
-  accepted: {
-    hacker: {
-      heading: "You Made It! 🎉",
-      description:
-        "HUGE congrats — you're officially a Hack Canada hacker! Mark your calendar for March 6th and get ready for the best weekend ever. We can't wait to see what you'll build!",
-      primaryAction: {
-        href: "/apply",
-        label: "View My Application",
-        variant: "primary",
-      },
-    },
-    default: {
-      heading: "Welcome to Hack Canada! 🍁",
-      description:
-        "We're thrilled to have you join us! Please RSVP within 7 days to lock in your spot. This is going to be legendary!",
-      primaryAction: {
-        href: "/rsvp",
-        label: "Secure My Spot!",
-        variant: "primary",
-      },
-      secondaryAction: {
-        href: "/apply",
-        label: "View Application",
-        variant: "outline",
-      },
     },
   },
   rejected: {
-    heading: "Not This Time 💙",
+    heading: "Not this year",
     description:
-      "We received so many incredible applications this year! While we couldn't accept everyone, your passion for building is what matters most. Keep creating, keep learning — we'd love to see you apply again!",
-    primaryAction: {
-      href: "/apply",
-      label: "View Application",
-      variant: "destructive",
-    },
-    secondaryAction: {
-      href: "/applications",
-      label: "Explore More",
-      variant: "outline",
-    },
+      `We couldn't offer you a spot for ${eventDatesLabel}. Applications open again next year.`,
   },
   waitlisted: {
-    heading: "You're on Deck! ⏳",
+    heading: "A spot may open",
     description:
-      "You're on our waitlist! This means you're just one step away from joining the fun. We'll reach out the moment a spot opens up — fingers crossed!",
+      `You're on the waitlist for ${eventDatesLabel}. If a place opens, we'll email you.`,
     primaryAction: {
-      href: "/apply",
-      label: "View Application",
+      href: "/apply/review#application",
+      label: "View application",
       variant: "secondary",
-    },
-    secondaryAction: {
-      href: "/applications",
-      label: "Explore More",
-      variant: "outline",
     },
   },
   cancelled: {
@@ -175,13 +117,13 @@ export const statusConfig: Record<
     description:
       "You've cancelled your RSVP, but we'd love to have you back! If you've changed your mind, you can restore your RSVP below.",
     primaryAction: {
-      href: "/apply",
+      href: "/apply/review",
       label: "View Application",
       variant: "destructive",
     },
     secondaryAction: {
       href: "/applications",
-      label: "Explore More",
+      label: "Explore",
       variant: "outline",
     },
   },

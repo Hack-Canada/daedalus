@@ -162,7 +162,7 @@ export function UploadResume({ control, watch }: UploadResumeProps) {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="text-red-400 hover:bg-red-500/10 hover:text-red-300"
+                  className="text-red-700 hover:bg-red-50 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                   onClick={async () => {
                     if (resumeUrl && (await deleteResume(resumeUrl))) {
                       field.onChange("");

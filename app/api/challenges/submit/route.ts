@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { and, count, eq, sql } from "drizzle-orm";
@@ -17,6 +17,7 @@ import {
   userBalance,
 } from "@/lib/db/schema";
 import { isVolunteer } from "@/lib/utils";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 interface ChallengeSubmissionRequest {
   userId: string;
@@ -197,6 +198,7 @@ export async function POST(
         metadata: { type: "challenge_completion", challengeName: challenge.name },
       });
 
+      after(() => syncWalletPoints([userId]));
       return NextResponse.json({
         success: true,
         message: `Challenge completed! +${pointsToAward} points`,

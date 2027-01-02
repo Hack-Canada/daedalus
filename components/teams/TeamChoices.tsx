@@ -9,7 +9,7 @@ const choices = [
     href: "/apply/teams/new",
     title: "Start a team",
     body: "Name your team, say who you're looking for, and share one link.",
-    points: ["You approve every request", "Apply together in one go"],
+    points: ["You approve every request", "One link to share"],
     cta: "Create team",
     image: { src: "/teams/start-team.png", width: 432, height: 360 },
   },
@@ -23,13 +23,20 @@ const choices = [
   },
 ];
 
-const steps = [
+const openSteps = [
   ["Form or find a team", `Up to ${MAX_TEAM_SIZE} people. Teams are optional.`],
   ["Everyone applies", "Each person still submits their own answers."],
   ["Reviewed together", "Your team gets its decisions side by side."],
 ];
 
-export function TeamChoices() {
+const closedSteps = [
+  ["Form or find a team", `Up to ${MAX_TEAM_SIZE} people. Teams are optional.`],
+  ["Plan early", "Swap ideas before you arrive."],
+  ["Hack together", "Build one project as a team at the event."],
+];
+
+export function TeamChoices({ open }: { open: boolean }) {
+  const steps = open ? openSteps : closedSteps;
   return (
     <div className="space-y-6">
       <div className="grid gap-5 md:grid-cols-2">

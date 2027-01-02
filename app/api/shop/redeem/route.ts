@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { and, count, eq, sql } from "drizzle-orm";
@@ -15,6 +15,7 @@ import {
   userBalance,
 } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 interface ShopRedeemRequest {
   userId: string;
@@ -179,6 +180,7 @@ export async function POST(
         })
         .returning();
 
+      after(() => syncWalletPoints([userId]));
       return NextResponse.json({
         success: true,
         message: `Successfully redeemed ${item.itemName} for ${item.purchasePrice} points`,

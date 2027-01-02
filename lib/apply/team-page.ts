@@ -9,16 +9,18 @@ export async function loadTeamPage(path: string) {
   if (!user?.id) redirect(`/sign-in?callbackUrl=${encodeURIComponent(path)}`);
 
   const { features } = await getPhaseState();
+  const open = features.applicationSaving || features.applicationSubmission;
   const application = await getHackerApplicationByUserId(user.id);
-  const backHref =
-    application?.applicationType === "team" &&
-    application.submissionStatus !== "submitted"
+  const backHref = !open
+    ? "/"
+    : application?.applicationType === "team" &&
+        application.submissionStatus !== "submitted"
       ? "/apply/team"
       : "/apply";
 
   return {
     userId: user.id,
-    open: features.applicationSaving || features.applicationSubmission,
+    open,
     backHref,
     submitted:
       user.status !== "not_applied" ||

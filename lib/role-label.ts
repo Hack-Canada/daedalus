@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   volunteer: "Volunteer",
   mentor: "Mentor",
   judge: "Judge",
+  sponsor: "Sponsor",
 };
 
 export function displayRole(role: string | null | undefined) {

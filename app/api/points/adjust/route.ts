@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { eq, sql } from "drizzle-orm";
@@ -13,6 +13,7 @@ import {
   userBalance,
 } from "@/lib/db/schema";
 import { isOrganizer } from "@/lib/utils";
+import { syncWalletPoints } from "@/lib/wallet/ensure-share";
 
 const adjustSchema = z.object({
   userId: z.string().uuid(),
@@ -118,6 +119,7 @@ export async function POST(
       const action = points > 0 ? "Added" : "Removed";
       const absPoints = Math.abs(points);
 
+      after(() => syncWalletPoints([userId]));
       return NextResponse.json({
         success: true,
         message: `${action} ${absPoints} points ${points > 0 ? "to" : "from"} ${targetUser.name}`,

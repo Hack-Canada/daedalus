@@ -75,9 +75,9 @@ export const sendEmailWithInlineImages = async (
       `Content-Type: ${image.mimeType}`,
       `Content-Transfer-Encoding: base64`,
       `Content-ID: <${image.cid}>`,
-      `Content-Disposition: inline; filename="${image.cid}"`,
+      `Content-Disposition: inline; filename="${image.cid}.png"`,
       ``,
-      image.base64Data,
+      image.base64Data.replace(/(.{76})/g, "$1\r\n"),
     ].join("\r\n");
   }
 

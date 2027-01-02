@@ -6,6 +6,7 @@ import { ApiResponse } from "@/types/api";
 import { db } from "@/lib/db";
 import { hackerApplications, rsvp, users } from "@/lib/db/schema";
 import { sendRsvpCancelEmail } from "@/lib/emails/ses";
+import { revokeUserWalletPass } from "@/lib/wallet/sync";
 
 export async function POST(
   req: NextRequest,
@@ -64,6 +65,7 @@ export async function POST(
           role: "unassigned",
           rsvpAt: new Date(0), // Set to Unix epoch time
           applicationStatus: "cancelled",
+          cancelledAt: new Date(),
         })
         .where(eq(users.id, accountId));
 
@@ -74,7 +76,6 @@ export async function POST(
         })
         .where(eq(hackerApplications.userId, accountId));
 
-      // Delete rsvp info
       await tx.delete(rsvp).where(eq(rsvp.userId, accountId));
 
       const emailResult = await sendRsvpCancelEmail({
@@ -88,6 +89,8 @@ export async function POST(
         );
       }
     });
+
+    await revokeUserWalletPass(accountId);
 
     return NextResponse.json({
       success: true,

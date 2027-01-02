@@ -10,21 +10,31 @@ import SidebarNavLink from "./SidebarNavLink";
 
 type SidebarNavProps = {
   setIsOpen?: (open: boolean) => void;
+  showTravel?: boolean;
   dark?: boolean;
 };
 
-const SidebarNav = ({ setIsOpen }: SidebarNavProps) => {
-  const { data } = useSession();
+const SidebarNav = ({ setIsOpen, showTravel = false }: SidebarNavProps) => {
+  const { data, status: sessionStatus } = useSession();
   const { isEventActive } = useHackathonPhase();
   const role = data?.user?.role;
+  const status = data?.user?.status;
 
   const allowed = (item: NavItem) => {
+    if (sessionStatus === "unauthenticated")
+      return item.href === "/schedule" || !!item.external;
+    if (item.forStatuses) return !!status && item.forStatuses.includes(status);
+    if (
+      item.href.startsWith("/apply/review") &&
+      (status === "not_applied" || status === "accepted")
+    )
+      return false;
     if (item.requiresOrganizer) return !!role && isOrganizer(role);
     if (item.requiresVolunteer) return !!role && isVolunteer(role);
+    if (item.requiresTravel) return showTravel;
     if (item.href === "/profile" || item.href === "/qr-code") {
       return !!role && role !== "unassigned";
     }
-    if (item.href === "/schedule") return isEventActive;
     return true;
   };
 

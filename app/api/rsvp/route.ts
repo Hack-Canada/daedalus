@@ -3,11 +3,13 @@ import { getCurrentUser } from "@/auth";
 import { eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
+import { getTravelSummary } from "@/lib/db/queries/travel";
 import { getUserById } from "@/lib/db/queries/user";
 import { rsvp, users } from "@/lib/db/schema";
 import { sendRsvpConfirmEmail } from "@/lib/emails/ses";
 import { getPhaseState } from "@/lib/phase";
-import { RsvpFormSchema } from "@/lib/validations/rsvp-form";
+import { rsvpFormSchema } from "@/lib/validations/rsvp-form";
+import { rsvpDaysLeft } from "@/lib/rsvp-window";
 
 type RsvpResponse = {
   success?: boolean;
@@ -35,8 +37,10 @@ export async function POST(req: Request) {
       });
     }
 
+    const travel = await getTravelSummary(userId);
     const body = await req.json();
-    const validatedFields = RsvpFormSchema.safeParse(body);
+    const coversTravel = travel?.decision === "approved";
+    const validatedFields = rsvpFormSchema(coversTravel).safeParse(body);
 
     if (!validatedFields.success) {
       return NextResponse.json<RsvpResponse>({
@@ -65,6 +69,12 @@ export async function POST(req: Request) {
       });
     }
 
+    if (existingUser.acceptedAt && rsvpDaysLeft(existingUser.acceptedAt) < 0) {
+      return NextResponse.json<RsvpResponse>({
+        error: "The RSVP window has closed.",
+      });
+    }
+
     // Start a db transaction
     const result = await db.transaction(async (tx) => {
       // Update user's role to hacker
@@ -90,6 +100,7 @@ export async function POST(req: Request) {
           : null,
         tshirtSize: rsvpData.tshirtSize,
         agreeToTerms: rsvpData.agreeToTerms,
+        travelTermsAgreed: coversTravel,
         mediaConsent: rsvpData.mediaConsent,
       };
 

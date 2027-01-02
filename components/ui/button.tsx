@@ -10,8 +10,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-white shadow-card hover:bg-primaryDark",
-        primary: "bg-primary px-8 py-2 text-white shadow-card hover:bg-primaryDark",
+        default: "bg-primary text-onPrimary shadow-card hover:bg-primaryDark",
+        primary: "bg-primary px-8 py-2 text-onPrimary shadow-card hover:bg-primaryDark",
         destructive: "bg-error text-white hover:bg-error/90",
         outline:
           "border border-border bg-surface text-textPrimary hover:border-primary/40 hover:bg-backgroundMuted",

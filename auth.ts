@@ -13,6 +13,7 @@ import {
 } from "./lib/db/queries/email-verification-tokens";
 import { getUserByEmail, getUserById } from "./lib/db/queries/user";
 import { sendWelcomeEmail } from "./lib/emails/ses";
+import { hasJudgingInvite } from "./lib/judging/invites";
 import { getPhaseState } from "./lib/phase";
 
 declare module "next-auth" {
@@ -21,6 +22,9 @@ declare module "next-auth" {
       role: UserRole;
       status: ApplicationStatus;
     } & DefaultSession["user"];
+    /** Set only when this session began with a verified Google sign-in. */
+    googleSubject?: string;
+    googleEmail?: string;
   }
 }
 
@@ -65,13 +69,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         ) {
           return false;
         }
-        if (!features.oauthSignIn) return false;
-
         const email = user.email;
         if (!email) return false;
 
+        // An invited judge can sign in with Google whatever the portal phase.
+        const invited =
+          account?.provider === "google" &&
+          profile?.email_verified === true &&
+          (!features.oauthSignIn || !features.userRegistration) &&
+          (await hasJudgingInvite(email));
+        if (!features.oauthSignIn && !invited) return false;
+
         const existingUser = await getUserByEmail(email);
-        if (!existingUser && !features.userRegistration) return false;
+        if (!existingUser && !features.userRegistration && !invited)
+          return false;
         if (existingUser && !existingUser.emailVerified) {
           await markOauthEmailVerified(existingUser.id);
           // Unverified password accounts were never proven. Google just proved the email.
@@ -127,6 +138,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
 
     async session({ token, session }) {
+      if (typeof token.googleSubject === "string")
+        session.googleSubject = token.googleSubject;
+      if (typeof token.googleEmail === "string")
+        session.googleEmail = token.googleEmail;
+
       if (session.user) {
         if (token.sub) {
           session.user.id = token.sub;
@@ -151,7 +167,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       return session;
     },
-    async jwt({ token }) {
+    async jwt({ token, account, profile }) {
+      // Present only at sign-in. Every new sign-in replaces what was here.
+      if (account) {
+        const verified =
+          account.provider === "google" && profile?.email_verified === true;
+        token.googleSubject = verified ? account.providerAccountId : undefined;
+        token.googleEmail = verified ? profile?.email : undefined;
+      }
+
       if (!token.sub) {
         return token;
       }
@@ -162,6 +186,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (!existingUser && token.email) {
         existingUser = await getUserByEmail(token.email);
         if (existingUser) token.sub = existingUser.id;
+        // A remapped session never carries judging access with it.
+        delete token.googleSubject;
+        delete token.googleEmail;
       }
 
       if (!existingUser) return token;

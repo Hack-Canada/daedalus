@@ -13,7 +13,10 @@
     "db:studio": "drizzle-kit studio --config drizzle.config.ts",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
     "db:migrate": "bun ./scripts/db-migrate.ts",
-    "db:seed-economy": "bun ./scripts/seed-economy.ts"
+    "db:seed-economy": "bun ./scripts/seed-economy.ts",
+    "judging": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/judging/register.mjs ./scripts/judging/rehearsal.ts",
+    "judging:test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/judging/register.mjs ./scripts/judging/test.ts",
+    "judging:live-check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --env-file-if-exists=.env.local --import ./scripts/judging/register.mjs ./scripts/judging/live-check.ts"
   },
   "dependencies": {
     "@auth/core": "^0.37.4",

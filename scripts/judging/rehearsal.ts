@@ -111,10 +111,11 @@ async function main() {
     case "dev": {
       await ready();
       const live = await startLive("rehearsal-only-secret-not-used-anywhere-else");
-      const app = spawn("npm", ["run", "dev"], {
+      const app = spawn(process.platform === "win32" ? "npm.cmd" : "npm", ["run", "dev"], {
         cwd: ROOT,
         stdio: "inherit",
         env: { ...process.env, ...rehearsalEnv(), ...live.env, NODE_ENV: "development" },
+        shell: process.platform === "win32",
       });
       await new Promise((resolve) => app.on("exit", resolve));
       await live.close();

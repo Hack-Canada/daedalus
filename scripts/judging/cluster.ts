@@ -41,8 +41,13 @@ function binDir() {
   return path.join(RUNTIME, "node_modules", packageName(), "native", "bin");
 }
 
-function run(bin: string, args: string[]) {
-  return execFileSync(path.join(binDir(), bin), args, {
+function bin(name: string) {
+  const file = path.join(binDir(), name);
+  return process.platform === "win32" && existsSync(`${file}.exe`) ? `${file}.exe` : file;
+}
+
+function run(name: string, args: string[]) {
+  return execFileSync(bin(name), args, {
     env: { ...process.env, LC_ALL: "C" },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -67,11 +72,11 @@ async function waitFor(port: number) {
 /** Starts the private Postgres and its proxy under .rehearsal/. Safe to repeat. */
 export async function startCluster() {
   mkdirSync(RUNTIME, { recursive: true });
-  if (!existsSync(path.join(binDir(), "postgres"))) {
+  if (!existsSync(bin("postgres"))) {
     console.log(`Downloading ${packageName()} into .rehearsal/runtime`);
     writeFileSync(path.join(RUNTIME, "package.json"), '{"private":true}\n');
     execFileSync(
-      "npm",
+      process.platform === "win32" ? "npm.cmd" : "npm",
       [
         "install",
         "--no-audit",
@@ -79,7 +84,7 @@ export async function startCluster() {
         "--save-exact",
         `${packageName()}@${PG_VERSION}`,
       ],
-      { cwd: RUNTIME, stdio: "inherit" },
+      { cwd: RUNTIME, stdio: "inherit", shell: process.platform === "win32" },
     );
   }
   if (!existsSync(path.join(DATA, "PG_VERSION"))) {
@@ -93,7 +98,7 @@ export async function startCluster() {
       path.join(HOME, "pg.log"),
       "-w",
       "-o",
-      `-p ${PG_PORT} -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c timezone=GMT -c max_connections=200 -c fsync=off`,
+      `-p ${PG_PORT} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c timezone=GMT -c max_connections=200 -c fsync=off`,
       "start",
     ]);
   }
@@ -136,7 +141,8 @@ export function openPool(name: string, max = 4) {
 // Check the actual server before destructive commands or installing the marker.
 async function requireOwnCluster(pool: Pool) {
   const { rows } = await pool.query("SHOW data_directory");
-  if (rows[0]?.data_directory !== DATA)
+  const norm = (p: string) => (process.platform === "win32" ? path.resolve(p).toLowerCase() : path.resolve(p));
+  if (norm(String(rows[0]?.data_directory ?? "")) !== norm(DATA))
     throw new Error("Rehearsal ports point to another Postgres cluster. Check JUDGING_PG_PORT and JUDGING_WS_PORT.");
 }
 

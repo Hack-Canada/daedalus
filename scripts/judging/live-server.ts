@@ -16,7 +16,7 @@ type Authorize = (event: unknown) => Promise<{ isAuthorized: boolean }>;
 
 function loadAuthorizer(secret: string): Authorize {
   const template = readFileSync(path.resolve(import.meta.dirname, "../../infra/judging-live.yaml"), "utf8");
-  const code = /ZipFile: \|\n((?: {10}.*\n|\n)+)/.exec(template)![1];
+  const code = /ZipFile: \|\r?\n((?: {10}.*\r?\n|\r?\n)+)/.exec(template)![1];
   const exports: { handler?: Authorize } = {};
   vm.runInNewContext(code, { require, exports, Buffer, process: { env: { SECRET: secret } } });
   return exports.handler!;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Loader2, Trash2, SwitchCamera } from "lucide-react";
 
 import { Event } from "@/config/qr-code";
@@ -8,10 +8,13 @@ import { cn, formatDate } from "@/lib/utils";
 import { useQRScanner } from "@/hooks/useQRScanner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CameraPermissionPrompt } from "./CameraPermissionPrompt";
+import { CheckInQueue } from "./CheckInQueue";
 import { HackathonConfirmDialog } from "./HackathonConfirmDialog";
 import { ShopRedeemConfirmDialog } from "./ShopRedeemConfirmDialog";
 
-const STORAGE_KEY_KEEP_CAMERA = "scanner-keep-camera-on";
+// Renamed when the default became on. The old key saved "off" without being asked.
+const STORAGE_KEY_KEEP_CAMERA = "scanner-keep-camera";
+const STORAGE_KEY_CONFIRM_EACH = "scanner-confirm-each";
 
 interface ScannerProps {
   selectedEvent: Event;
@@ -20,11 +23,16 @@ interface ScannerProps {
 export function Scanner({ selectedEvent }: ScannerProps) {
   const [keepCameraOn, setKeepCameraOn] = useState(() => {
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem(STORAGE_KEY_KEEP_CAMERA);
-      return saved === "true";
+      return localStorage.getItem(STORAGE_KEY_KEEP_CAMERA) !== "false";
     }
-    return false;
+    return true;
   });
+
+  const [confirmEach, setConfirmEach] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      localStorage.getItem(STORAGE_KEY_CONFIRM_EACH) === "true",
+  );
 
   const {
     isCameraOn,
@@ -37,6 +45,10 @@ export function Scanner({ selectedEvent }: ScannerProps) {
     handleResetEvent,
     scanData,
     scannedUserName,
+    checkInQueue,
+    resendCheckIn,
+    removeCheckIn,
+    undoCheckIn,
     availableCameras,
     selectedCameraId,
     switchCamera,
@@ -53,12 +65,8 @@ export function Scanner({ selectedEvent }: ScannerProps) {
   } = useQRScanner({
     selectedEvent,
     keepCameraOn,
+    confirmEach,
   });
-
-  // Save keepCameraOn to localStorage when it changes
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_KEEP_CAMERA, String(keepCameraOn));
-  }, [keepCameraOn]);
 
   return (
     <>
@@ -70,22 +78,6 @@ export function Scanner({ selectedEvent }: ScannerProps) {
           }`}
         />
       )}
-
-      {/* Settings */}
-      <div className="border-border bg-surface shadow-card flex flex-col gap-4 rounded-2xl border p-4 md:px-5">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="keep-camera-on"
-            checked={keepCameraOn}
-            onCheckedChange={(value: boolean | "indeterminate") => {
-              setKeepCameraOn(!!value);
-            }}
-          />
-          <label htmlFor="keep-camera-on" className="text-textPrimary text-sm">
-            Keep the camera on after each scan
-          </label>
-        </div>
-      </div>
 
       {/* Show camera permission prompt if not granted */}
       {permissionState !== "granted" ? (
@@ -168,7 +160,47 @@ export function Scanner({ selectedEvent }: ScannerProps) {
         </div>
       )}
 
-      {scannedUserName && (
+      <CheckInQueue
+        queue={checkInQueue}
+        onConsent={(item) => resendCheckIn(item, true)}
+        onRetry={resendCheckIn}
+        onDismiss={removeCheckIn}
+        onUndo={undoCheckIn}
+      />
+
+      {/* Settings */}
+      <div className="border-border bg-surface shadow-card flex flex-col gap-4 rounded-2xl border p-4 md:px-5">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id="keep-camera-on"
+            checked={keepCameraOn}
+            onCheckedChange={(value: boolean | "indeterminate") => {
+              setKeepCameraOn(!!value);
+              localStorage.setItem(STORAGE_KEY_KEEP_CAMERA, String(!!value));
+            }}
+          />
+          <label htmlFor="keep-camera-on" className="text-textPrimary text-sm">
+            Keep the camera on after each scan
+          </label>
+        </div>
+        {selectedEvent === "hackathon-check-in" && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="confirm-each"
+              checked={confirmEach}
+              onCheckedChange={(value: boolean | "indeterminate") => {
+                setConfirmEach(!!value);
+                localStorage.setItem(STORAGE_KEY_CONFIRM_EACH, String(!!value));
+              }}
+            />
+            <label htmlFor="confirm-each" className="text-textPrimary text-sm">
+              Stop to check ID before each check-in
+            </label>
+          </div>
+        )}
+      </div>
+
+      {scannedUserName && checkInQueue.length === 0 && (
         <div className="bg-mint mt-4 rounded-2xl p-4 text-center">
           <p className="text-success text-base font-bold">
             Scanned{" "}
@@ -180,7 +212,9 @@ export function Scanner({ selectedEvent }: ScannerProps) {
       {scanData.length > 0 && (
         <div className="mt-4 md:mt-6">
           <h3 className="text-textPrimary mb-3 text-base font-bold">
-            Check-in history
+            {checkInQueue.length > 0 && scannedUserName
+              ? `Check-in history for ${scannedUserName}`
+              : "Check-in history"}
           </h3>
           <div className="space-y-2">
             {scanData.map((checkIn) => (

@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
+import { checkInToken } from "@/lib/check-in-feed";
 import { getPassSchool } from "@/lib/db/queries/application";
 import { getUserPoints } from "@/lib/db/queries/points";
 import { artworkForRole, passFileName } from "@/lib/wallet/artwork";
@@ -9,6 +10,7 @@ import { hackerDesignForEmail } from "@/lib/wallet/hacker-design";
 import { walletDevice } from "@/lib/wallet/device";
 import { BackButton } from "@/components/ui/back-button";
 import PageWrapper from "@/components/PageWrapper";
+import { CheckInConfirmation } from "@/components/qr-code/CheckInConfirmation";
 import { PassPreview } from "@/components/qr-code/PassPreview";
 import { QRCodeActions } from "@/components/qr-code/QRCodeActions";
 import { WalletButtons } from "@/components/qr-code/WalletButtons";
@@ -54,6 +56,7 @@ export default async function QRCodePage() {
 
   return (
     <PageWrapper>
+      <CheckInConfirmation token={checkInToken(currentUser.id)} name={name} />
       <div className="flex flex-col gap-6 md:gap-8">
         <div className="space-y-1.5">
           <h1 className="font-display text-3xl leading-[1.1] text-textPrimary md:text-4xl">

@@ -16,6 +16,7 @@ import { loadRules, runCommand } from "@/lib/judging/command";
 import { commands, type CommandName } from "@/lib/judging/commands";
 import { roomPicks } from "@/lib/judging/commands/picks";
 import { finalistsOf, finalTally } from "@/lib/judging/commands/results";
+import { patchToday } from "@/lib/judging/client/today";
 import { serveView } from "@/lib/judging/live/serve";
 import { stampOf, readVersions } from "@/lib/judging/live/version";
 import { topicsFor, type Topic } from "@/lib/judging/live/topics";
@@ -26,6 +27,7 @@ import { act, playPicks, playUntil, setClock } from "@/lib/judging/rehearsal/dri
 import { onDay, seedRehearsal } from "@/lib/judging/rehearsal/seed";
 import { findView } from "@/lib/judging/snapshots";
 import { displayRoom, displayView } from "@/lib/judging/snapshots/display";
+import { projectPatches, type TodayView } from "@/lib/judging/snapshots/team";
 import { openSponsorSession } from "@/lib/judging/sponsor-session";
 
 import { testDatabase } from "./harness";
@@ -79,7 +81,7 @@ const missed: string[] = [];
 async function run(by: Who | string, name: CommandName, input: unknown): Promise<any> {
   const event = await eventNow();
   const before = known ?? (await look());
-  let told: Topic[] = [];
+  let told = new Map<Topic, number>();
   const who = await resolvePrincipal(db, event, facts(typeof by === "string" ? user(by) : by));
   const result = await runCommand(db, event, who, name, commands[name], crypto.randomUUID(), input, (t) => (told = t));
   ran.add(name);
@@ -87,8 +89,32 @@ async function run(by: Who | string, name: CommandName, input: unknown): Promise
   for (const [label, after] of known) {
     const was = before.get(label)!;
     if (!was.topics || was.text === after.text) continue;
-    if (!was.topics.some((t) => told.includes(t))) missed.push(`${name} changed "${label}" without telling it`);
+    if (!was.topics.some((t) => told.has(t))) missed.push(`${name} changed "${label}" without telling it`);
     if (was.stamp === after.stamp) missed.push(`${name} changed "${label}" but its poll would say nothing changed`);
+  }
+  if (commands[name].lock === "schedule") {
+    const ids = [...told.keys()].flatMap((topic) =>
+      topic.startsWith("project:") ? [topic.slice("project:".length)] : [],
+    );
+    if (ids.length) {
+      const patches = await projectPatches(db, event, ids, now);
+      for (const screen of screens) {
+        if (screen.name !== "today") continue;
+        const was = before.get(screen.label)!;
+        const after = known.get(screen.label)!;
+        if (was.text.startsWith("refused") || after.text.startsWith("refused")) continue;
+        const prev = JSON.parse(was.text) as TodayView;
+        const id = prev.project?.id;
+        if (!id || !told.has(`project:${id}`)) continue;
+        const patch = patches.get(id);
+        if (!patch) {
+          missed.push(`${name} told "${screen.label}" without a patch`);
+          continue;
+        }
+        if (JSON.stringify(patchToday(prev, patch)) !== after.text)
+          missed.push(`${name} patch for "${screen.label}" did not match Today`);
+      }
+    }
   }
   return result;
 }

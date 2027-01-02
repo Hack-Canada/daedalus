@@ -85,14 +85,18 @@ Keep the portal home or team itinerary open for in-app reminders at ten and thre
 
 Each command names the topics it changed, such as one project, room or station, and bumps their
 versions in its own transaction. After it commits, the server tells the devices listening to those
-topics over AWS AppSync Events (WebSockets). The message says only that something changed. Each device
-then asks the portal for its page, with the usual access checks.
+topics over AWS AppSync Events (WebSockets). HTTP stays the source of truth. A schedule change also
+sends each affected team its current demo times, notices and status on `project:<id>`. The Today
+screens apply that patch when the version is exactly one ahead. Any other screen, a gap, a reconnect
+or a wake asks the portal for its page, with the usual access checks.
 
 - A poll that finds the same versions stops after four small queries, and the page isn't rebuilt.
 - While connected, active pages (judges, timekeepers, a team near its demo) still check every
   10 seconds and other pages every minute. Without a connection they poll every 1.5 to 10 seconds.
+- A targeted ping refetches within about a second. A change for everyone is spread out so phones
+  don't all fetch at once.
 - A new command needs `ctx.touch(...)` for whatever it changes. `tests/judging/live.test.ts` runs every
-  command and fails if a page changed without being told.
+  command and fails if a page changed without being told, or if a schedule patch does not rebuild Today.
 - `npm run judging -- dev` runs a stand-in for AppSync on this machine. A phone on the Wi-Fi can't
   reach it, so it polls.
 
@@ -111,4 +115,5 @@ To turn it off, remove the three values and redeploy. Pages go back to polling.
 To change the secret, update the stack and the portal together. Devices poll until both match.
 
 A pass lasts 15 minutes, but a connection that is already open stays open. Someone who loses access can
-still learn that something changed. They can't read what, because every read is checked.
+still keep that connection. Today they could still see that team's demo times and notices until it
+closes. Their normal page refetches and switches channels. Other reads stay checked.

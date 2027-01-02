@@ -7,12 +7,11 @@ const ACTIVE_MS = 4000;
  * often than that screen would have polled.
  */
 export class Pace {
-  /** While true, polling is only a safety net. */
-  live = false;
+  private _live = false;
   private every = 10_000;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running = 0;
-  private stopped = true;
+  stopped = true;
   /** When the last refresh began. */
   private last = 0;
   private from = Date.now();
@@ -23,6 +22,18 @@ export class Pace {
 
   constructor(run: () => Promise<void>) {
     this.run = run;
+  }
+
+  /** While true, polling is only a safety net. */
+  get live() {
+    return this._live;
+  }
+  set live(up: boolean) {
+    if (this._live === up) return;
+    this._live = up;
+    // Shrinking the interval from 60s to polling must not fire immediately on
+    // every phone at once; let the caller's spread schedule the catch-up.
+    if (!up) this.from = Date.now();
   }
 
   private get active() {
@@ -47,7 +58,8 @@ export class Pace {
 
   /** Something changed. Everyone hearing it at once spreads out over `spread`. */
   nudge(spread = 0) {
-    const gap = this.active ? 1000 : this.every;
+    // A targeted ping is for this screen. A wide one keeps the old gap.
+    const gap = spread ? (this.active ? 1000 : this.every) : 1000;
     this.due = Math.min(this.due, Math.max(Date.now() + Math.random() * spread, this.last + gap));
     this.arm();
   }

@@ -11,6 +11,7 @@ import {
   type Initial,
 } from "@/lib/judging/client/snapshot";
 import { nextStop, reminderDue, type Stop } from "@/lib/judging/client/next-stop";
+import { patchToday } from "@/lib/judging/client/today";
 import type { Viewer } from "@/lib/judging/page";
 import type { ItineraryItem, TodayView } from "@/lib/judging/snapshots/team";
 import { formatTime } from "@/lib/judging/time";
@@ -25,7 +26,7 @@ type Project = NonNullable<TodayView["project"]>;
 export function Team({ viewer, initial }: { viewer: Viewer; initial: Initial<TodayView> }) {
   // Near a demo the answer matters more, so it is checked more often.
   const [near, setNear] = useState(false);
-  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, near ? 4000 : 8000);
+  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, near ? 4000 : 8000, patchToday);
   const { data } = live;
   return (
     <Frame

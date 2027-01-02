@@ -2,6 +2,7 @@
 
 import { LiveProvider, useNow, useSnapshot, type Initial } from "@/lib/judging/client/snapshot";
 import { nextStop } from "@/lib/judging/client/next-stop";
+import { patchToday } from "@/lib/judging/client/today";
 import type { TodayView } from "@/lib/judging/snapshots/team";
 import { Button } from "@/components/ui/button";
 
@@ -9,7 +10,7 @@ import { DoorSign, PlainSign, useReminders } from "./Team";
 
 /** The same sign as the judging page, leading the portal home. */
 export function HomeSign({ initial }: { initial: Initial<TodayView> }) {
-  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, 10_000);
+  const live = useSnapshot<TodayView>("/api/judging/view/today", initial, 10_000, patchToday);
   if (live.gone) return null;
   return (
     <LiveProvider live={live}>

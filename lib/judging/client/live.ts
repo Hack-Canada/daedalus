@@ -7,15 +7,17 @@ type Message = {
   connectionTimeoutMs?: number;
 };
 
-type Listener = { changed: (spread: number) => void; state: (up: boolean) => void };
+export type LiveNote = { spread: number; v?: number; patch?: unknown };
+
+type Listener = { changed: (note: LiveNote) => void; state: (up: boolean) => void };
 
 const encode = (value: unknown) =>
   btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 
 /**
- * Listens to AppSync Events for this screen's channels. Messages only say that
- * something changed, and the screen then asks our own server what. While this
- * is down the screen polls, and each poll brings a fresh pass to retry with.
+ * Listens to AppSync Events for this screen's channels. A message may carry a
+ * patch, or only say that something changed. While this is down the screen
+ * polls, and each poll brings a fresh pass to retry with.
  */
 export class LiveSocket {
   private pass: LivePass | null = null;
@@ -101,7 +103,7 @@ export class LiveSocket {
           this.report(true);
         }
       } else if (message.type === "data") {
-        this.on.changed(spreadOf(message.event));
+        this.on.changed(noteOf(message.event));
       } else if (message.type.endsWith("error")) {
         return this.failed(ws);
       }
@@ -121,10 +123,15 @@ export class LiveSocket {
   }
 }
 
-function spreadOf(event: Message["event"]) {
+function noteOf(event: Message["event"]): LiveNote {
   try {
-    return Number(JSON.parse([event].flat()[0] ?? "").spread) || 0;
+    const note = JSON.parse([event].flat()[0] ?? "");
+    return {
+      spread: Number(note.spread) || 0,
+      v: typeof note.v === "number" ? note.v : undefined,
+      patch: note.patch,
+    };
   } catch {
-    return 0;
+    return { spread: 0 };
   }
 }

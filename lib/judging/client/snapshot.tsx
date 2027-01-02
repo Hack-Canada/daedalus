@@ -15,6 +15,7 @@ import type { LivePass } from "../live/pass";
 import { LiveSocket } from "./live";
 import { Pace } from "./pace";
 import { SendError, sendCommand } from "./send";
+import { todayStep } from "./today";
 
 export type Initial<T> = { data: T; now: number };
 type Gone = { status: number; message: string };
@@ -59,7 +60,12 @@ export function useNow(every = 1000) {
  * connection, seldom with one. It rests while hidden, and reports when its
  * answer has gone stale.
  */
-export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) {
+export function useSnapshot<T>(
+  url: string,
+  initial: Initial<T>,
+  every: number,
+  apply?: (data: T, patch: any) => T,
+) {
   const [data, setData] = useState(initial.data);
   const [offset, setOffset] = useState(() => initial.now - Date.now());
   const [stale, setStale] = useState(false);
@@ -67,57 +73,81 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
   const tag = useRef<string | null>(null);
   const goodAt = useRef(0);
   const latest = useRef(0);
+  const version = useRef<{ channels: string; v: number } | null>(null);
   const pace = useRef<Pace>(undefined);
   const live = useRef<LiveSocket>(undefined);
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
 
-  const refresh = useCallback(async () => {
-    const turn = ++latest.current;
-    const sent = Date.now();
-    const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 10_000);
-    pace.current?.began();
-    try {
-      const res = await fetch(url, {
-        cache: "no-store",
-        headers: tag.current ? { "If-None-Match": tag.current } : {},
-        signal: abort.signal,
-      });
-      const body = res.status === 200 ? await res.json() : null;
-      // A slower, older answer never overwrites a newer one.
-      if (turn !== latest.current) return;
-      if (res.status === 200 || res.status === 304) {
-        const received = Date.now();
-        const server = Number(res.headers.get("X-Server-Now"));
-        if (server) {
-          const next = server + (received - sent) / 2 - received;
-          // Ignore network wobble, so countdowns don't twitch.
-          setOffset((o) => (Math.abs(o - next) > 400 ? next : o));
+  const refresh = useCallback(
+    async (retries = 0) => {
+      const turn = ++latest.current;
+      const owner = pace.current;
+      const sent = Date.now();
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 10_000);
+      owner?.began();
+      let again = false;
+      try {
+        const res = await fetch(url, {
+          cache: "no-store",
+          headers: tag.current ? { "If-None-Match": tag.current } : {},
+          signal: abort.signal,
+        });
+        const body = res.status === 200 ? await res.json() : null;
+        // A slower, older answer never overwrites a newer one.
+        if (turn !== latest.current || owner?.stopped) return;
+        if (res.status === 200 || res.status === 304) {
+          const received = Date.now();
+          const server = Number(res.headers.get("X-Server-Now"));
+          const pass: LivePass | null = JSON.parse(res.headers.get("X-Judging-Live") ?? "null");
+          const channels = pass?.channels.join() ?? "";
+          // A patch may already have moved the page past this answer.
+          if (
+            applyRef.current &&
+            typeof pass?.version === "number" &&
+            version.current &&
+            channels === version.current.channels &&
+            pass.version < version.current.v &&
+            retries < 2
+          ) {
+            again = true;
+            return;
+          }
+          if (server) {
+            const next = server + (received - sent) / 2 - received;
+            // Ignore network wobble, so countdowns don't twitch.
+            setOffset((o) => (Math.abs(o - next) > 400 ? next : o));
+          }
+          // An unchanged answer can still carry a newer tag.
+          tag.current = res.headers.get("ETag");
+          if (body) setData(body);
+          version.current = typeof pass?.version === "number" ? { channels, v: pass.version } : null;
+          goodAt.current = received;
+          setStale(false);
+          setGone(null);
+          live.current?.update(pass);
+          if (pass?.nextAt) pace.current?.at(received + pass.nextAt - server);
+        } else if ([401, 403, 404].includes(res.status)) {
+          const { message } = await res.json().catch(() => ({ message: "" }));
+          setGone({ status: res.status, message: message || "Your access ended." });
+          live.current?.update(null);
         }
-        // An unchanged answer can still carry a newer tag.
-        tag.current = res.headers.get("ETag");
-        if (body) setData(body);
-        goodAt.current = received;
-        setStale(false);
-        setGone(null);
-        const pass: LivePass | null = JSON.parse(res.headers.get("X-Judging-Live") ?? "null");
-        live.current?.update(pass);
-        if (pass?.nextAt) pace.current?.at(received + pass.nextAt - server);
-      } else if ([401, 403, 404].includes(res.status)) {
-        const { message } = await res.json().catch(() => ({ message: "" }));
-        setGone({ status: res.status, message: message || "Your access ended." });
-        live.current?.update(null);
+      } catch {
+        // The stale check below notices if this keeps happening.
+      } finally {
+        clearTimeout(timer);
+        owner?.ended();
+        if (again && turn === latest.current && !owner?.stopped) void refresh(retries + 1);
       }
-    } catch {
-      // The stale check below notices if this keeps happening.
-    } finally {
-      clearTimeout(timer);
-      pace.current?.ended();
-    }
-  }, [url]);
+    },
+    [url],
+  );
 
   useEffect(() => {
     goodAt.current = Date.now();
     tag.current = null;
+    version.current = null;
     const age = () => Date.now() - goodAt.current;
     const old = () => age() > Math.max(12_000, beat.interval * 3);
     const beat = new Pace(async () => {
@@ -125,11 +155,27 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
       if (old()) setStale(true);
     });
     const socket = new LiveSocket({
-      changed: (spread) => beat.nudge(spread),
+      changed: (note) => {
+        const apply = applyRef.current;
+        if (apply && note.patch != null) {
+          const step = todayStep(version.current?.v ?? null, note.v);
+          if (step === "apply") {
+            setData((data) => apply(data, note.patch));
+            version.current = { channels: version.current!.channels, v: note.v! };
+            // A later 304 must not confirm a page the phone no longer shows.
+            tag.current = null;
+            goodAt.current = Date.now();
+            setStale(false);
+            return;
+          }
+          if (step === "ignore") return;
+        }
+        beat.nudge(note.spread);
+      },
       // Catches up on anything missed while connecting, or while cut off.
       state: (up) => {
         beat.live = up;
-        beat.nudge();
+        beat.nudge(up ? 0 : 3000);
       },
     });
     pace.current = beat;
@@ -156,6 +202,8 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
       socket.drop();
     };
     beat.start();
+    // The first paint has no pass, so the socket would otherwise wait for the poll.
+    void refresh();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("focus", wake);
     window.addEventListener("online", back);
@@ -173,15 +221,8 @@ export function useSnapshot<T>(url: string, initial: Initial<T>, every: number) 
   // After the effect above, which makes a new pace when the url changes.
   useEffect(() => pace.current?.setEvery(every), [every, refresh]);
 
-  // A new url is a new question, so its first answer is fetched right away.
-  const first = useRef(url);
-  useEffect(() => {
-    if (first.current === url) return;
-    first.current = url;
-    void refresh();
-  }, [url, refresh]);
-
-  return { data, offset, stale, gone, refresh, setData };
+  const reload = useCallback(() => refresh(), [refresh]);
+  return { data, offset, stale, gone, refresh: reload, setData };
 }
 
 /** Runs commands for a page: one at a time per button, errors as a toast. */

@@ -32,6 +32,18 @@ export const EVENTS = [
 
 export type Event = (typeof EVENTS)[number];
 
+export const formatEventName = (event: string) => {
+  const text = event
+    .replace("hackathon-check-in", "hackathon-check--in")
+    .split("-")
+    .join(" ")
+    .replace("  ", "-");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
+/** Error code when someone under 18 is scanned at the door. */
+export const CONSENT_REQUIRED = "consent-required";
+
 export const SCANNER_CONFIG: ScannerConfig = {
   fps: 10,
   allowReset: true,

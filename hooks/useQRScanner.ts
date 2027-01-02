@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BrowserQRCodeReader } from "@zxing/library";
 import { toast } from "sonner";
 
 import { Event } from "@/config/qr-code";
 import { clarityEvent } from "@/lib/clarity";
 import { CheckIn } from "@/lib/db/schema";
+import { loadQRDecoder, watchForQRCodes } from "@/lib/qr-decoder";
 import type { UserVerifyData } from "@/app/api/check-ins/verify/route";
 
 export interface ShopRedeemData {
@@ -16,6 +16,7 @@ export interface ShopRedeemData {
 }
 
 import { useCameraPermission } from "./useCameraPermission";
+import { useCheckInQueue, type QueuedCheckIn } from "./useCheckInQueue";
 
 export interface CameraDevice {
   deviceId: string;
@@ -25,13 +26,39 @@ export interface CameraDevice {
 interface UseQRScannerProps {
   selectedEvent: Event | "";
   keepCameraOn: boolean;
+  /** At the door, stop and ask for ID before each person is checked in. */
+  confirmEach: boolean;
 }
 
 const STORAGE_KEY_CAMERA = "scanner-selected-camera";
+// A code has to leave the picture for this long before it counts as a new scan.
+const REPEAT_SCAN_MS = 2000;
+
+async function openCamera(deviceId: string | null) {
+  const size = { width: { ideal: 1280 }, height: { ideal: 720 } };
+  const backCamera = () =>
+    navigator.mediaDevices.getUserMedia({
+      video: { ...size, facingMode: "environment" },
+    });
+  if (!deviceId) return backCamera();
+
+  try {
+    return await navigator.mediaDevices.getUserMedia({
+      video: { ...size, deviceId: { exact: deviceId } },
+    });
+  } catch (error) {
+    // Safari can change camera ids between visits, so a saved one may be gone.
+    const name = error instanceof DOMException ? error.name : "";
+    if (name !== "OverconstrainedError" && name !== "NotFoundError")
+      throw error;
+    return backCamera();
+  }
+}
 
 export const useQRScanner = ({
   selectedEvent,
   keepCameraOn,
+  confirmEach,
 }: UseQRScannerProps) => {
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [startingCamera, setStartingCamera] = useState(false);
@@ -61,41 +88,14 @@ export const useQRScanner = ({
   const [isRedeemingShop, setIsRedeemingShop] = useState(false);
   
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const codeReader = useRef(new BrowserQRCodeReader());
   const isProcessing = useRef(false);
+  // Goes up on every start and stop, so a camera that opens late is dropped.
+  const cameraSession = useRef(0);
+  const stopWatching = useRef<(() => void) | null>(null);
+  const lastText = useRef("");
+  // Kept per code, so two phones in the picture at once are not read in turns.
+  const seenAt = useRef(new Map<string, number>());
   const { permissionState, requestPermission } = useCameraPermission();
-
-  // List available cameras on mount or when permission is granted
-  useEffect(() => {
-    const listCameras = async () => {
-      if (permissionState !== "granted") return;
-      
-      try {
-        const devices = await codeReader.current.listVideoInputDevices();
-        const cameras: CameraDevice[] = devices.map((device, index) => ({
-          deviceId: device.deviceId,
-          label: device.label || `Camera ${index + 1}`,
-        }));
-        setAvailableCameras(cameras);
-        
-        // If no camera is selected yet, select the first one (usually back camera on mobile)
-        if (!selectedCameraId && cameras.length > 0) {
-          // Try to find a back camera (usually contains "back" or "environment" in label)
-          const backCamera = cameras.find(
-            (c) => c.label.toLowerCase().includes("back") || 
-                   c.label.toLowerCase().includes("environment")
-          );
-          const defaultCamera = backCamera || cameras[0];
-          setSelectedCameraId(defaultCamera.deviceId);
-          localStorage.setItem(STORAGE_KEY_CAMERA, defaultCamera.deviceId);
-        }
-      } catch (error) {
-        console.error("Failed to list cameras:", error);
-      }
-    };
-
-    listCameras();
-  }, [permissionState, selectedCameraId]);
 
   // Save selected camera to localStorage
   const handleCameraChange = useCallback((deviceId: string) => {
@@ -127,7 +127,9 @@ export const useQRScanner = ({
   const stopCamera = useCallback((force = false) => {
     if (keepCameraOn && !force) return;
     try {
-      codeReader.current.reset();
+      cameraSession.current += 1;
+      stopWatching.current?.();
+      stopWatching.current = null;
       if (videoRef.current?.srcObject) {
         (videoRef.current.srcObject as MediaStream)
           .getTracks()
@@ -141,11 +143,29 @@ export const useQRScanner = ({
     }
   }, [keepCameraOn]);
 
-  useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
+  const resumeScanning = () => {
+    seenAt.current.set(lastText.current, Date.now());
+    isProcessing.current = false;
+  };
+
+  const flash = (result: "success" | "error") => {
+    void playSound(result);
+    setScanResult(result);
+    setTimeout(() => setScanResult(null), 500);
+  };
+
+  const {
+    queue: checkInQueue,
+    add: queueCheckIn,
+    resend: resendCheckIn,
+    remove: removeCheckIn,
+  } = useCheckInQueue(selectedEvent, (ok, response) => {
+    flash(ok ? "success" : "error");
+    if (ok) clarityEvent("check_in_success");
+    if (!response) return;
+    setScanData(response.data ?? []);
+    setScannedUserName(response.userName ?? null);
+  });
 
   // Fetch user details for hackathon check-in verification
   const verifyUserForHackathon = async (userId: string): Promise<UserVerifyData | null> => {
@@ -166,8 +186,8 @@ export const useQRScanner = ({
     }
   };
 
-  // Handle the actual check-in (called after confirmation for hackathon, directly for others)
-  const performCheckIn = async (userId: string, showFeedback = true) => {
+  // Saves a check-in the organizer confirmed in the dialog
+  const performCheckIn = async (userId: string) => {
     try {
       const response = await fetch("/api/check-ins", {
         method: "POST",
@@ -177,6 +197,8 @@ export const useQRScanner = ({
         body: JSON.stringify({
           userId,
           eventName: selectedEvent,
+          // The dialog shows the consent warning, so confirming covers it.
+          consentConfirmed: true,
         }),
       });
 
@@ -189,53 +211,33 @@ export const useQRScanner = ({
 
       setScannedUserName(data.userName || "No name found");
       clarityEvent("check_in_success");
-      if (showFeedback) {
-        await playSound("success");
-        setScanResult("success");
-        toast.success("Check-in successful!");
-      }
       return true;
     } catch (error) {
-      if (showFeedback) {
-        await playSound("error");
-        setScanResult("error");
-        toast.error(
-          error instanceof Error ? error.message : "Failed to check in",
-        );
-      }
+      toast.error(
+        error instanceof Error ? error.message : "Failed to check in",
+      );
       return false;
-    } finally {
-      if (showFeedback) {
-        stopCamera();
-        isProcessing.current = false;
-        setTimeout(() => setScanResult(null), 500);
-      }
     }
   };
 
-  // Handle check-in flow (with confirmation for hackathon)
   const handleCheckIn = async (userId: string) => {
-    // For hackathon check-in, show confirmation dialog first
-    if (selectedEvent === "hackathon-check-in") {
-      const userData = await verifyUserForHackathon(userId);
-      if (userData) {
-        setPendingUserId(userId);
-        setPendingUserData(userData);
-        setShowConfirmDialog(true);
-        // Keep camera paused but don't fully stop - user might cancel
-        codeReader.current.reset();
-      } else {
-        await playSound("error");
-        setScanResult("error");
-        stopCamera();
-        isProcessing.current = false;
-        setTimeout(() => setScanResult(null), 500);
-      }
+    if (selectedEvent !== "hackathon-check-in" || !confirmEach) {
+      queueCheckIn(userId);
+      stopCamera();
       return;
     }
 
-    // For other events, proceed directly
-    await performCheckIn(userId);
+    isProcessing.current = true;
+    const userData = await verifyUserForHackathon(userId);
+    if (userData) {
+      setPendingUserId(userId);
+      setPendingUserData(userData);
+      setShowConfirmDialog(true);
+    } else {
+      flash("error");
+      stopCamera();
+      resumeScanning();
+    }
   };
 
   // Confirm hackathon check-in from dialog
@@ -243,24 +245,17 @@ export const useQRScanner = ({
     if (!pendingUserId) return;
     
     setIsConfirming(true);
-    const success = await performCheckIn(pendingUserId, false);
-    
-    if (success) {
-      await playSound("success");
-      setScanResult("success");
-      toast.success("Check-in successful!");
-    } else {
-      await playSound("error");
-      setScanResult("error");
-    }
-    
+    const success = await performCheckIn(pendingUserId);
+
+    flash(success ? "success" : "error");
+    if (success) toast.success("Check-in successful!");
+
     setShowConfirmDialog(false);
     setPendingUserId(null);
     setPendingUserData(null);
     setIsConfirming(false);
     stopCamera();
-    isProcessing.current = false;
-    setTimeout(() => setScanResult(null), 500);
+    resumeScanning();
   };
 
   // Cancel hackathon check-in from dialog
@@ -268,13 +263,8 @@ export const useQRScanner = ({
     setShowConfirmDialog(false);
     setPendingUserId(null);
     setPendingUserData(null);
-    isProcessing.current = false;
-    // Optionally restart camera for another scan
-    if (keepCameraOn) {
-      startCamera();
-    } else {
-      stopCamera(true);
-    }
+    resumeScanning();
+    stopCamera();
   };
 
   // Handle shop redeem QR code scan
@@ -285,13 +275,11 @@ export const useQRScanner = ({
       setPendingShopRedeem(shopData);
       setPendingUserData(userData);
       setShowShopRedeemDialog(true);
-      // Keep camera paused but don't fully stop - user might cancel
-      codeReader.current.reset();
     } else {
-      await playSound("error");
+      void playSound("error");
       setScanResult("error");
       stopCamera();
-      isProcessing.current = false;
+      resumeScanning();
       setTimeout(() => setScanResult(null), 500);
     }
   };
@@ -320,11 +308,11 @@ export const useQRScanner = ({
       }
 
       setScannedUserName(data.userName || "No name found");
-      await playSound("success");
+      void playSound("success");
       setScanResult("success");
       toast.success(`Successfully redeemed ${pendingShopRedeem.itemName}!`);
     } catch (error) {
-      await playSound("error");
+      void playSound("error");
       setScanResult("error");
       toast.error(
         error instanceof Error ? error.message : "Failed to process redemption",
@@ -335,7 +323,7 @@ export const useQRScanner = ({
       setPendingUserData(null);
       setIsRedeemingShop(false);
       stopCamera();
-      isProcessing.current = false;
+      resumeScanning();
       setTimeout(() => setScanResult(null), 500);
     }
   };
@@ -345,13 +333,8 @@ export const useQRScanner = ({
     setShowShopRedeemDialog(false);
     setPendingShopRedeem(null);
     setPendingUserData(null);
-    isProcessing.current = false;
-    // Optionally restart camera for another scan
-    if (keepCameraOn) {
-      startCamera();
-    } else {
-      stopCamera(true);
-    }
+    resumeScanning();
+    stopCamera();
   };
 
   const handleChallengeSubmission = async (userData: {
@@ -378,11 +361,11 @@ export const useQRScanner = ({
       }
 
       setScannedUserName(data.userName || "No name found");
-      await playSound("success");
+      void playSound("success");
       setScanResult("success");
       toast.success("Challenge submission successful!");
     } catch (error) {
-      await playSound("error");
+      void playSound("error");
       setScanResult("error");
       toast.error(
         error instanceof Error
@@ -391,7 +374,7 @@ export const useQRScanner = ({
       );
     } finally {
       stopCamera();
-      isProcessing.current = false;
+      resumeScanning();
       setTimeout(() => setScanResult(null), 500);
     }
   };
@@ -430,12 +413,13 @@ export const useQRScanner = ({
       setScanData([
         ...scanData.filter(
           (checkIn) =>
-            checkIn.userId !== userIdToReset &&
+            checkIn.userId !== userIdToReset ||
             checkIn.eventName !== eventNameToReset,
         ),
       ]);
       setScannedUserName(null);
       toast.success("Event reset successful!");
+      return true;
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to reset event",
@@ -443,153 +427,185 @@ export const useQRScanner = ({
     }
   };
 
-  const startCamera = async () => {
+  const undoCheckIn = async (item: QueuedCheckIn) => {
+    if (await handleResetEvent(item.userId)) removeCheckIn(item);
+  };
+
+  const handleScannedText = async (scannedText: string) => {
+    if (isProcessing.current) return;
+
+    const now = Date.now();
+    const isRepeat =
+      now - (seenAt.current.get(scannedText) ?? 0) < REPEAT_SCAN_MS;
+    lastText.current = scannedText;
+    seenAt.current.set(scannedText, now);
+    if (isRepeat) return;
+
+    let userId: string | undefined;
+    let challengeId: string | undefined;
+    let shopRedeemData: ShopRedeemData | undefined;
+
+    // Determine QR code type
+    if (scannedText.startsWith("https://app.hackcanada.org/profile/")) {
+      // Regular profile URL
+      userId = scannedText.split("/profile/")[1];
+    } else {
+      // JSON QR code (for challenges or shop redemption)
+      try {
+        const parsed = JSON.parse(scannedText);
+        userId = parsed.userId;
+        challengeId = parsed.challengeId;
+
+        // Check if this is a shop-redeem QR code
+        if (parsed.type === "shop-redeem") {
+          shopRedeemData = parsed as ShopRedeemData;
+        }
+      } catch (e) {
+        console.error("Failed to parse QR code JSON:", e);
+      }
+    }
+
+    if (!userId) {
+      void playSound("error");
+      toast.error("Invalid QR code");
+      setScanResult("error");
+      setTimeout(() => setScanResult(null), 1000);
+      return;
+    }
+
+    // Validate event-specific requirements
+    if (selectedEvent === "challenge") {
+      if (!challengeId) {
+        void playSound("error");
+        toast.error(
+          "Please scan the challenge-specific QR code, not the profile QR code",
+        );
+        setScanResult("error");
+        setTimeout(() => setScanResult(null), 1000);
+        return;
+      }
+    }
+
+    if (selectedEvent === "shop-redeem") {
+      if (!shopRedeemData) {
+        void playSound("error");
+        toast.error(
+          "Please scan a shop redemption QR code from a hacker's shop page",
+        );
+        setScanResult("error");
+        setTimeout(() => setScanResult(null), 1000);
+        return;
+      }
+    }
+
+    setLastUserId(userId);
+
+    if (selectedEvent === "challenge") {
+      isProcessing.current = true;
+      await handleChallengeSubmission({
+        userId,
+        challengeId: challengeId!,
+      });
+    } else if (selectedEvent === "shop-redeem") {
+      isProcessing.current = true;
+      await handleShopRedeemScan(shopRedeemData!);
+    } else {
+      await handleCheckIn(userId);
+    }
+  };
+
+  // The camera outlives a render, so it reads the current handler from here.
+  const onScannedText = useRef(handleScannedText);
+  useEffect(() => {
+    onScannedText.current = handleScannedText;
+  });
+
+  const startCamera = useCallback(async (deviceId: string | null) => {
+    const video = videoRef.current;
+    if (!video) return;
+
+    const session = ++cameraSession.current;
     setStartingCamera(true);
 
-    if (!selectedEvent) {
-      toast.error("Please select an event first");
-      setStartingCamera(false);
-      return;
-    }
-
-    if (permissionState !== "granted") {
-      toast.error("Camera access is required for scanning QR codes");
-      setStartingCamera(false);
-      return;
-    }
-
-    let lastScan = new Date("1970-01-01");
-    let lastUserIdVar: String = ""; // to prevent double scans of the same user, we need this as react wont re-render in time to prevent double scans
-
-    try {
-      // Start the QR code reader with the selected camera
-      await codeReader.current.decodeFromVideoDevice(
-        selectedCameraId, // Use selected camera or null for default
-        videoRef.current,
-        async (
-          result: { getText(): string } | null,
-          error: Error | undefined,
-        ) => {
-          if (error || !result || isProcessing.current) return;
-
-          const scannedText = result.getText();
-          console.log(scannedText);
-          let userId: string | undefined;
-          let challengeId: string | undefined;
-          let shopRedeemData: ShopRedeemData | undefined;
-
-          // Determine QR code type
-          if (scannedText.startsWith("https://app.hackcanada.org/profile/")) {
-            // Regular profile URL
-            userId = scannedText.split("/profile/")[1];
-          } else {
-            // JSON QR code (for challenges or shop redemption)
-            try {
-              const parsed = JSON.parse(scannedText);
-              userId = parsed.userId;
-              challengeId = parsed.challengeId;
-
-              // Check if this is a shop-redeem QR code
-              if (parsed.type === "shop-redeem") {
-                shopRedeemData = parsed as ShopRedeemData;
-              }
-            } catch (e) {
-              console.error("Failed to parse QR code JSON:", e);
-            }
-          }
-
-          if (!userId) {
-            await playSound("error");
-            toast.error("Invalid QR code");
-            setScanResult("error");
-            setTimeout(() => setScanResult(null), 1000);
-            return;
-          }
-
-          // Validate event-specific requirements
-          if (selectedEvent === "challenge") {
-            if (!challengeId) {
-              await playSound("error");
-              toast.error(
-                "Please scan the challenge-specific QR code, not the profile QR code",
-              );
-              setScanResult("error");
-              setTimeout(() => setScanResult(null), 1000);
-              return;
-            }
-          }
-
-          if (selectedEvent === "shop-redeem") {
-            if (!shopRedeemData) {
-              await playSound("error");
-              toast.error(
-                "Please scan a shop redemption QR code from a hacker's shop page",
-              );
-              setScanResult("error");
-              setTimeout(() => setScanResult(null), 1000);
-              return;
-            }
-          }
-
-          // prevent double scans of the same user
-          if (
-            (lastUserId === userId || lastUserIdVar == userId) &&
-            new Date().getTime() - lastScan.getTime() < 3000
-          ) {
-            // 3 seconds between scans of the same user to prevent double scans
-            // console.table({ lastUserIdVar, userId, lastScan: lastScan.getTime(), now: new Date().getTime() });
-            return;
-          }
-
-          lastScan = new Date();
-          lastUserIdVar = userId; // Due to the lack of rendering, we need to set this here to prevent double scans
-          setLastUserId(userId);
-
-          isProcessing.current = true;
-          if (selectedEvent === "challenge") {
-            await handleChallengeSubmission({
-              userId,
-              challengeId: challengeId!,
-            });
-          } else if (selectedEvent === "shop-redeem") {
-            await handleShopRedeemScan(shopRedeemData!);
-          } else {
-            await handleCheckIn(userId);
-          }
-        },
+    const opening = openCamera(deviceId);
+    const release = () =>
+      opening.then(
+        (stream) => stream.getTracks().forEach((track) => track.stop()),
+        () => {},
       );
 
+    try {
+      const [stream] = await Promise.all([opening, loadQRDecoder()]);
+      if (session !== cameraSession.current) return void release();
+
+      video.muted = true;
+      video.playsInline = true;
+      video.srcObject = stream;
+      await video.play();
+      if (session !== cameraSession.current) return void release();
+
+      seenAt.current.clear();
+      stopWatching.current = watchForQRCodes(
+        video,
+        (text) => void onScannedText.current(text),
+        () => isProcessing.current,
+      );
       setIsCameraOn(true);
+
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      setAvailableCameras(
+        devices
+          .filter((device) => device.kind === "videoinput")
+          .map((device, index) => ({
+            deviceId: device.deviceId,
+            label: device.label || `Camera ${index + 1}`,
+          })),
+      );
+      setSelectedCameraId(
+        stream.getVideoTracks()[0]?.getSettings().deviceId ?? deviceId,
+      );
     } catch (err) {
+      void release();
+      if (session !== cameraSession.current) return;
       console.error("Scanner error:", err);
       toast.error(
-        "Failed to start camera. Please ensure you have granted camera permissions and try again.",
+        "Failed to start the scanner. Check your connection and camera permission, then try again.",
       );
       setIsCameraOn(false);
     } finally {
-      setStartingCamera(false);
+      if (session === cameraSession.current) setStartingCamera(false);
     }
-  };
+  }, []);
+
+  // Open the camera as soon as we may, and always release it on the way out.
+  useEffect(() => {
+    if (permissionState !== "granted") return;
+    const video = videoRef.current;
+    void startCamera(localStorage.getItem(STORAGE_KEY_CAMERA));
+
+    return () => {
+      cameraSession.current += 1;
+      stopWatching.current?.();
+      (video?.srcObject as MediaStream | null)
+        ?.getTracks()
+        .forEach((track) => track.stop());
+    };
+  }, [permissionState, startCamera]);
 
   const handleToggleCamera = async () => {
     if (isCameraOn) {
       stopCamera(true);
     } else {
-      await startCamera();
+      await startCamera(selectedCameraId);
     }
   };
 
-  // Switch camera - stop current and restart with new camera
-  const switchCamera = useCallback(async (deviceId: string) => {
+  const switchCamera = (deviceId: string) => {
     handleCameraChange(deviceId);
-    if (isCameraOn) {
-      stopCamera(true);
-      // Small delay to ensure camera is fully stopped
-      setTimeout(() => {
-        startCamera();
-      }, 100);
-    }
-  }, [isCameraOn, stopCamera, handleCameraChange]);
+    if (!isCameraOn) return;
+    stopCamera(true);
+    void startCamera(deviceId);
+  };
 
   return {
     isCameraOn,
@@ -602,6 +618,10 @@ export const useQRScanner = ({
     handleResetEvent,
     scanData,
     scannedUserName,
+    checkInQueue,
+    resendCheckIn,
+    removeCheckIn,
+    undoCheckIn,
     availableCameras,
     selectedCameraId,
     switchCamera,

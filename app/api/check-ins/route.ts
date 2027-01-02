@@ -1,31 +1,41 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
-import { EVENTS, type Event } from "@/config/qr-code";
+import { CONSENT_REQUIRED, EVENTS, type Event } from "@/config/qr-code";
 import { db } from "@/lib/db";
 import { getUserById } from "@/lib/db/queries/user";
-import { auditLogs, checkIns, type CheckIn } from "@/lib/db/schema";
+import {
+  auditLogs,
+  checkIns,
+  hackerApplications,
+  type CheckIn,
+} from "@/lib/db/schema";
 import { isVolunteer } from "@/lib/utils";
 import { syncWalletCheckIn } from "@/lib/wallet/sync";
 
 interface CheckInRequest {
   userId: string;
   eventName: Event;
+  /** The organizer has seen the signed parental consent form. */
+  consentConfirmed?: boolean;
 }
+
+export type CheckInResponse = ApiResponse<CheckIn[]> & { userName?: string };
 
 // Validate request body
 const checkInSchema: z.ZodType<CheckInRequest> = z.object({
   userId: z.string().uuid(),
   eventName: z.enum(EVENTS),
+  consentConfirmed: z.boolean().optional(),
 });
 
 export async function POST(
   req: NextRequest,
-): Promise<NextResponse<ApiResponse<CheckIn[]>>> {
+): Promise<NextResponse<CheckInResponse>> {
   try {
     const currentUser = await getCurrentUser();
 
@@ -43,9 +53,23 @@ export async function POST(
 
     // Parse and validate request body
     const body = await req.json();
-    const { userId, eventName } = checkInSchema.parse(body);
+    const { userId, eventName, consentConfirmed } = checkInSchema.parse(body);
+    const needsConsentCheck =
+      eventName === "hackathon-check-in" && !consentConfirmed;
 
-    const existingUser = await getUserById(userId);
+    const [existingUser, userCheckIns, application] = await Promise.all([
+      getUserById(userId),
+      db.query.checkIns.findMany({
+        where: eq(checkIns.userId, userId),
+        orderBy: (checkIns, { desc }) => [desc(checkIns.createdAt)],
+      }),
+      needsConsentCheck
+        ? db.query.hackerApplications.findFirst({
+            columns: { age: true },
+            where: eq(hackerApplications.userId, userId),
+          })
+        : undefined,
+    ]);
 
     if (!existingUser) {
       return NextResponse.json(
@@ -77,16 +101,11 @@ export async function POST(
           success: false,
           message: "User does not have an assigned role",
           error: "Invalid user role",
+          userName: existingUser.name,
         },
         { status: 400 },
       );
     }
-
-    // Get all check-ins for the user
-    const userCheckIns = await db.query.checkIns.findMany({
-      where: eq(checkIns.userId, userId),
-      orderBy: (checkIns, { desc }) => [desc(checkIns.createdAt)],
-    });
 
     // Check if user has already checked in for this event using the fetched data
     const alreadyCheckedIn = userCheckIns.some(
@@ -100,6 +119,7 @@ export async function POST(
           message: "User already checked in for this event",
           error: "Duplicate check-in",
           data: userCheckIns,
+          userName: existingUser.name,
         },
         { status: 400 },
       );
@@ -118,10 +138,24 @@ export async function POST(
             message: "User must check in for hackathon first",
             error: "Missing hackathon check-in",
             data: userCheckIns,
+            userName: existingUser.name,
           },
           { status: 400 },
         );
       }
+    }
+
+    if (application?.age != null && application.age < 18) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Under 18. Needs a signed parental consent form.",
+          error: CONSENT_REQUIRED,
+          data: userCheckIns,
+          userName: existingUser.name,
+        },
+        { status: 409 },
+      );
     }
 
     // Create new check-in
@@ -137,7 +171,7 @@ export async function POST(
     const updatedCheckIns = [...userCheckIns, newCheckIn];
 
     if (eventName === "hackathon-check-in") {
-      await syncWalletCheckIn(userId);
+      after(() => syncWalletCheckIn(userId));
     }
 
     return NextResponse.json({

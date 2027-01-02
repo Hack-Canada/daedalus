@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/auth";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import type { ApiResponse } from "@/types/api";
@@ -60,8 +60,16 @@ export async function GET(
 
     const validUserId = validation.data.userId;
 
-    // Fetch user details
-    const user = await getUserById(validUserId);
+    const [user, application, hackathonCheckIn] = await Promise.all([
+      getUserById(validUserId),
+      getHackerApplicationByUserId(validUserId),
+      db.query.checkIns.findFirst({
+        where: and(
+          eq(checkIns.userId, validUserId),
+          eq(checkIns.eventName, "hackathon-check-in"),
+        ),
+      }),
+    ]);
     if (!user) {
       return NextResponse.json(
         {
@@ -73,15 +81,6 @@ export async function GET(
       );
     }
 
-    // Fetch hacker application for age
-    const application = await getHackerApplicationByUserId(validUserId);
-
-    // Check if user already has hackathon check-in
-    const existingCheckIn = await db.query.checkIns.findFirst({
-      where: eq(checkIns.userId, validUserId),
-    });
-    const hasHackathonCheckIn = existingCheckIn?.eventName === "hackathon-check-in";
-
     const age = application?.age ?? null;
     const isUnder18 = age !== null && age < 18;
 
@@ -91,7 +90,7 @@ export async function GET(
       email: user.email || "No email",
       age,
       isUnder18,
-      hasHackathonCheckIn,
+      hasHackathonCheckIn: !!hackathonCheckIn,
     };
 
     return NextResponse.json({

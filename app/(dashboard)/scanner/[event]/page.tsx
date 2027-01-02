@@ -1,16 +1,11 @@
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser } from "@/auth";
 
-import { EVENTS, type Event } from "@/config/qr-code";
+import { EVENTS, formatEventName, type Event } from "@/config/qr-code";
 import { isVolunteer } from "@/lib/utils";
 import { BackButton } from "@/components/ui/back-button";
 import PageWrapper from "@/components/PageWrapper";
 import { Scanner } from "@/components/scanner/Scanner";
-
-const formatEventName = (event: string) => {
-  const text = event.replace("hackathon-check-in", "hackathon-check--in").split("-").join(" ").replace("  ", "-");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
 
 export default async function ScannerEventPage(props: {
   params: Promise<{ event: string }>;
